@@ -242,7 +242,7 @@ function welcomeEl() {
   const web = !!aiSt.web
   const sug = web
     ? [['summarize', 'book', 'Summarize this page'], ['keypoints', 'layers', 'What are the key points?'], ['chat:Explain the hardest idea on this page in simple words.', 'sparkle', 'Explain it simply'], ['tabs', 'tabs', 'Compare all my tabs']]
-    : [['tabs', 'tabs', 'Compare all my tabs'], ['chat:Help me write a short, friendly email to ', 'pen', 'Help me write an email'], ['chat:Explain how ', 'sparkle', 'Explain how something works']]
+    : [['tabs', 'tabs', 'Compare all my tabs'], ['chat:Help me write a short, friendly email to ', 'pen', 'Help me write an email'], ['chat:Explain how ', 'sparkle', 'Explain how something works'], ['chat:Help me plan ', 'clock', 'Help me plan something']]
   el.innerHTML = `<div class="a4-w-eye">${web ? 'Grounded in this page' : 'Your assistant'}</div><div class="a4-w-t">${web ? 'What would you like to know?' : 'How can I help?'}</div>
     <div class="a4-sugs">${sug.map(([k, i, t], n) => `<button class="a4-sug" data-run="${esc(k)}" style="--d:${n * 45}ms"><span>${aiIcon(i)}</span>${esc(t)}</button>`).join('')}</div>
     <div class="a4-tips"><span><kbd>${K.cmd}</kbd><kbd>K</kbd> then a question</span><span>Select text for quick actions</span></div>`

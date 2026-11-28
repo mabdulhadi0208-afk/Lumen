@@ -66,6 +66,8 @@ window.ICONS = {
   location: I(T('M8 14.2s4.6-4.3 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.3 4.6 7.6 4.6 7.6z', 0.2) + '<path d="M8 14.2s4.6-4.3 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.3 4.6 7.6 4.6 7.6z"/><circle cx="8" cy="6.6" r="1.7"/>'),
   keyboard: I(T('M3.4 4h9.2A1.4 1.4 0 0 1 14 5.4v5.2a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 10.6V5.4A1.4 1.4 0 0 1 3.4 4z', 0.14) + '<rect x="2" y="4" width="12" height="8" rx="1.6"/><path d="M5.6 9.6h4.8" />' + DOT(4.6, 6.6, 0.6) + DOT(6.9, 6.6, 0.6) + DOT(9.1, 6.6, 0.6) + DOT(11.4, 6.6, 0.6)),
   file: I(T('M4.2 1.8h5l3 3v8.4a1 1 0 0 1-1 1H4.2a1 1 0 0 1-1-1V2.8a1 1 0 0 1 1-1z', 0.16) + '<path d="M4.2 1.8h5l3 3v8.4a1 1 0 0 1-1 1H4.2a1 1 0 0 1-1-1V2.8a1 1 0 0 1 1-1z"/><path d="M9.2 1.8v3h3M5.6 8.6h4.8M5.6 11h3.2"/>'),
+  // 4.6.1: Reader mode has its own glyph (an article: a title bar and lines), so it is not the Read later book
+  reader: I('<rect x="2.6" y="2.2" width="10.8" height="11.6" rx="1.6"/><path d="M5 5.2h6M5 7.8h6M5 10.4h3.8"/>'),
   qr: I('<rect x="2.4" y="2.4" width="4.2" height="4.2" rx="1"/><rect x="9.4" y="2.4" width="4.2" height="4.2" rx="1"/><rect x="2.4" y="9.4" width="4.2" height="4.2" rx="1"/>' + DOT(4.5, 4.5, 0.8) + DOT(11.5, 4.5, 0.8) + DOT(4.5, 11.5, 0.8) + '<path d="M9.4 9.4h1.6v1.6M13.6 9.4v.1M9.4 13.6h4.2v-2"/>'),
 }
 

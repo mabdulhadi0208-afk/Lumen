@@ -24,7 +24,9 @@
   --m-line: rgba(21, 19, 15, .1); --m-line2: rgba(21, 19, 15, .2); --m-tint: rgba(21, 19, 15, .055);
   --m-solid: #15130f; --m-on-solid: #f6f3ed;
   --m-float: 0 18px 44px -22px rgba(21, 19, 15, .42);
-  --m-ease: cubic-bezier(.2, .8, .2, 1); --flow-t: .42s;
+  --m-ease: cubic-bezier(.2, .8, .2, 1);
+  /* 4.6.1: the flow's timing, shared by every flow control: in over .7 s, out over .45 s, the label flips at 30% of the fill (about 60 ms in, on this curve) */
+  --flow-in: .7s; --flow-out: .45s; --flow-ease: cubic-bezier(.2, .8, .2, 1); --flow-flip: .16s; --flow-flip-at: .06s; --flow-flip-out: .2s; --flow-t: var(--flow-in);
   --font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
   /* the old tokens, pointed at paper so every older layer that still reads them draws flat and calm */
@@ -407,3 +409,48 @@ body.themed .urlbar { background: color-mix(in srgb, var(--m-fg) 7%, transparent
 .ib:hover *, .newtab:hover *, .popover .item:hover *, .res:hover *, .res.sel *, .qa:hover *, .tg-close:hover *, .ta-btn:hover *, .tr-btn:hover *, .mm-tile:hover *,
 .clip:hover *, .clip.sel *, .update:hover *, .prompt .btn:hover *, .popover .btn:hover *, #toast button:hover * { color: inherit !important; -webkit-text-fill-color: currentColor !important; }
 .popover .item:hover kbd, .res:hover kbd, .res.sel kbd, .qa:hover kbd, .clip:hover kbd, .clip.sel kbd, .newtab:hover kbd { background: transparent !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent) !important; opacity: 1 !important; }
+
+/* ------------------------------------------------------------- 4.6.1: the flow, slower, and always inside its control
+   The owner: "make the flow hover slower so you can see it in action". The fill flows in over .7 s and out over .45 s
+   (--flow-in, --flow-out); the label, its icons and key caps flip at about 30% of the fill, when the circle already
+   covers them, so the words read the whole way. Parts of a control follow its colour live (no colour transition of
+   their own, which would lag behind it on a dark fill).
+   And the clip (a bug seen in Koi on a real Mac: a fill that was not clipped spread over the whole window): every flow
+   control is paint-contained, so it is the box its circle is placed and sized in, it clips the circle to its own
+   rounded shape, and it is its own stacking context, whatever position the springs give it. test/flowclip47.js. */
+.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #intro .go, #intro .btns button, #intro .skip { contain: paint; isolation: isolate; overflow: hidden;
+  transition: color var(--flow-flip-out) var(--flow-ease), -webkit-text-fill-color var(--flow-flip-out) var(--flow-ease), box-shadow var(--flow-out) var(--flow-ease); }
+.ib::before, .newtab::before, .tab::before, .popover .item::before, .res::before, .qa::before, .tg-close::before, .ta-btn::before, .tr-btn::before, .trm-go::before, .mm-tile::before, .clip::before, .bm::before, .pin::before, .update::before, .prompt .btn::before, .popover .btn::before, .np-main::before, #toast button::before, #intro .go::before, #intro .btns button::before, #intro .skip::before { transition: transform var(--flow-out) var(--flow-ease) !important; max-width: none !important; }
+.ib:hover, .newtab:hover, .tab:hover, .popover .item:hover, .res:hover, .res.sel, .qa:hover, .tg-close:hover, .ta-btn:hover, .tr-btn:hover, .trm-go:hover, .mm-tile:hover, .clip:hover, .clip.sel, .bm:hover, .pin:hover, .update:hover, .prompt .btn:hover, .popover .btn:hover, .np-main:hover, #toast button:hover, #intro .go:hover, #intro .btns button:hover, #intro .skip:hover {
+  transition: color var(--flow-flip) ease var(--flow-flip-at), -webkit-text-fill-color var(--flow-flip) ease var(--flow-flip-at), box-shadow var(--flow-in) var(--flow-ease); }
+.ib:hover::before, .newtab:hover::before, .tab:hover::before, .popover .item:hover::before, .res:hover::before, .res.sel::before, .qa:hover::before, .tg-close:hover::before, .ta-btn:hover::before, .tr-btn:hover::before, .trm-go:hover::before, .mm-tile:hover::before, .clip:hover::before, .clip.sel::before, .bm:hover::before, .pin:hover::before, .update:hover::before, .prompt .btn:hover::before, .popover .btn:hover::before, .np-main:hover::before, #toast button:hover::before, #intro .go:hover::before, #intro .btns button:hover::before, #intro .skip:hover::before { transition: transform var(--flow-in) var(--flow-ease) !important; }
+.ib:hover *, .newtab:hover *, .tab:hover *, .popover .item:hover *, .res:hover *, .res.sel *, .qa:hover *, .tg-close:hover *, .ta-btn:hover *, .tr-btn:hover *, .trm-go:hover *, .mm-tile:hover *, .clip:hover *, .clip.sel *, .bm:hover *, .pin:hover *, .update:hover *, .prompt .btn:hover *, .popover .btn:hover *, .np-main:hover *, #toast button:hover *, #intro .go:hover *, #intro .btns button:hover *, #intro .skip:hover * { transition-property: transform, opacity, background-color !important; }
+.res:hover .ru, .res.sel .ru, .res:hover .rk, .res.sel .rk, .popover .item:hover .sub, .popover .item:hover small, .clip:hover .clip-m, .clip.sel .clip-m { color: color-mix(in srgb, currentColor 62%, transparent) !important; }
+/* reduced motion and Motion Off: the fill and the flip are at once */
+@media (prefers-reduced-motion: reduce) { :root, body { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; } }
+body[data-motion="off"] { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; }
+
+/* ------------------------------------------------------------- 4.6.1: the inline completion is a ghost
+   The owner: "make prediction text a grey outline look, it looks like it's already there". The input holds only what
+   you typed (full ink); ui.js draws the rest of the prediction in a span laid over the input in the input's own font:
+   about 40% ink with a fine dashed underline, so it reads as a suggestion. Tab, Right arrow or End take it. */
+.cmdinput { position: relative; }
+#cmd-ghost { position: absolute; display: none; pointer-events: none; white-space: pre; overflow: hidden; z-index: 2; text-align: left; padding: 0; margin: 0; }
+#cmd-ghost.on { display: block; }
+#cmd-ghost .gt { color: transparent !important; -webkit-text-fill-color: transparent !important; display: inline-block; }
+#cmd-ghost .gc { display: inline-block; color: color-mix(in srgb, var(--m-fg) 40%, transparent) !important; -webkit-text-fill-color: currentColor !important;
+  text-decoration: underline dashed 1px color-mix(in srgb, var(--m-fg) 34%, transparent); text-underline-offset: .16em; text-decoration-skip-ink: none; }
+
+/* ------------------------------------------------------------- 4.6.1: the selection glides (ui.js, Glide)
+   The owner: "a smooth animation when switching this". One ink layer under the rows springs to the selected row
+   instead of each row filling on its own; the row's words, icon and key caps flip as it arrives. */
+#cmd-results { position: relative; isolation: isolate; }
+.glide-hl { position: absolute; left: 0; top: 0; height: 40px; z-index: 0; pointer-events: none; opacity: 0; border-radius: 8px; background: var(--m-solid);
+  transform-origin: 50% 50%; transition: opacity .18s var(--flow-ease); contain: strict; }
+#cmd-results .res { position: relative; z-index: 1; }
+#cmd-results .res::before { display: none !important; }
+#cmd-results .res.sel { transition: color .14s ease .05s, -webkit-text-fill-color .14s ease .05s; }
+#cmd-results .res:hover:not(.sel) { color: var(--m-fg) !important; }
+#cmd-results .res:hover:not(.sel) .ri { background: var(--m-tint) !important; }
+body[data-motion="off"] .glide-hl, body[data-motion="off"] #cmd-results .res.sel { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .glide-hl, #cmd-results .res.sel { transition: none !important; } }

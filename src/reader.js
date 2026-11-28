@@ -405,6 +405,26 @@
     @keyframes lbin{from{opacity:0}}@keyframes lbpop{from{transform:scale(.82);opacity:0}}
     @media (max-width:760px){.lr{padding:48px 20px 150px}.lr-tools .lr-left{display:none}.lr-byrow .st{display:none}}
     ${STILL ? '*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}' : ''}`
+  // 4.6.1: the reader's cover and its glass in Maison. The cover was a generative nebula of the page's colours with
+  // a pink and teal glow; now it is a noir cover with the title in the serif and paper type, the tools and pop-overs are
+  // flat cards with a hairline, and the one accent stays on small details. Nothing loops.
+  style.textContent += `
+    :root{--accent2:var(--accent);--accent3:var(--accent);--nova:var(--accent);--amb:var(--accent);--halo:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);
+      --display:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif}
+    .lr-hero,.lr-end{--g1:#15130f;--g2:#15130f;--g3:#15130f;--g4:#15130f;--g5:#15130f;background:#15130f!important;color:#f4efe5!important;box-shadow:inset 0 -1px 0 rgba(244,239,229,.14)!important;border-radius:0!important}
+    .lr-gen,.lr-hero::after{display:none!important}
+    .lr-hero,.lr-hero *:not(img),.lr-end,.lr-end *:not(img){background-image:none!important}
+    .lr-hero h1,.lr-hero h1 *{-webkit-background-clip:border-box!important;background-clip:border-box!important}
+    .lr-hero::before{background:none!important}
+    .lr-hero h1,.lr-end h2,.lr-hero .lr-title{font-family:var(--display)!important;font-weight:400!important;letter-spacing:-.01em!important;color:#f4efe5!important;background:none!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
+    .lr-hero *,.lr-end *{text-shadow:none!important}
+    .lr-ic,.lr-left i{background:transparent!important;background-image:none!important;box-shadow:inset 0 0 0 1px rgba(244,239,229,.22)!important;color:#f4efe5!important;filter:none!important}
+    .lr-left i::after{background:#15130f!important;box-shadow:none!important}
+    .lr-glass{background:var(--paper,#fcfbf8)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 0 0 1px var(--line),0 18px 44px -22px rgba(21,19,15,.42)!important}
+    .lr-glass::before,.lr-glass::after,.lr-tools button::before{display:none!important}
+    .lr-pop h4,.lr-side .big b{font-family:var(--display)!important;font-weight:400!important;background:none!important;-webkit-text-fill-color:currentColor!important;color:var(--fg)!important}
+    .lr-pop .lr-seg button[aria-pressed=true],.lr-tocp a.on,.lr-side .q.on{background:var(--fg)!important;background-image:none!important;color:var(--bg,#f6f3ed)!important;box-shadow:none!important}
+  `
   document.head.appendChild(style)
 
   const I = {

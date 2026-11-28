@@ -16,12 +16,12 @@ const NOVA_GLASS = false
 
 const ROOT = path.join(__dirname, '..')
 const PRELOAD = path.join(__dirname, 'preload-nova.js')
-let CFG = { accent: () => '#5b8cff', motion: () => 'jelly', dark: () => false, log: () => {} }
+let CFG = { accent: () => '#5b8cff', motion: () => 'jelly', dark: () => false, sounds: () => false, log: () => {} }
 const NATIVE = () => process.env.LUMEN_NATIVE_MENUS === '1'
 
 function configure(o) { CFG = { ...CFG, ...o } }
 function theme(host) {
-  return { accent: CFG.accent() || '#5b8cff', motion: CFG.motion() || 'jelly', dark: !!CFG.dark(), incognito: !!(host && host.incognito), platform: process.platform }
+  return { accent: CFG.accent() || '#5b8cff', motion: CFG.motion() || 'jelly', dark: !!CFG.dark(), sounds: !!CFG.sounds(), incognito: !!(host && host.incognito), platform: process.platform }
 }
 
 // ------------------------------------------------------------------ overlay views

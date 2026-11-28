@@ -230,8 +230,8 @@
         tile(ICONS.shield, 140, blocked, 'blocked today', widgetOn('stats') ? 'w:stats' : '', bars)
         tile(ICONS.book, 70, H.laterCount || 0, 'in Read later', widgetOn('later') ? 'w:later' : 'lumen://readlater', `<span class="hm-viz pages" aria-hidden="true"><i></i><i></i><i></i></span>`)
         const moving = (H.parcels || []).filter(p => p.status !== 'delivered').length
-        if (focusLeft() > 0) tile(ic('hourglass'), 320, mmss(focusLeft()), S.ntpFocus && S.ntpFocus.end ? 'focus left' : 'focus paused', 'w:focus')
-        else tile(ICONS.box, 200, moving, moving === 1 ? 'parcel on the way' : 'parcels on the way', 'lumen://parcels', `<span class="hm-viz road" aria-hidden="true"><i></i><i></i><i></i><b></b></span>`)
+        // 4.6.1: a focus session already shows in the ring beside these tiles, so the last tile is always your parcels
+        tile(ICONS.box, 200, moving, moving === 1 ? 'parcel on the way' : 'parcels on the way', 'lumen://parcels', `<span class="hm-viz road" aria-hidden="true"><i></i><i></i><i></i><b></b></span>`)
       }
       const html = tiles.join('')
       if (px.dataset.v !== html) { px.dataset.v = html; px.innerHTML = html; if (H.ready && !H.counted) { H.counted = true; countUp(px) } }
@@ -1100,7 +1100,7 @@
         <span class="hm-sic">${ICONS.search}</span>
         <input id="q" autofocus placeholder="${p ? 'Search privately' : 'Search ' + esc(eng)} or type an address" spellcheck="false" autocomplete="off" aria-label="Search or type an address">
         <button type="button" class="hm-eng" id="keng" title="Search engine" aria-haspopup="listbox"><span>${esc(eng)}</span>${XI.chev}</button>
-        <button type="button" class="hm-k" id="kcmd" title="Open the command bar">${cmdKey()} K</button>
+        <button type="button" class="hm-k" id="kcmd" title="Open the command bar" aria-label="${cmdKey()} K"><kbd>${cmdKey()}</kbd><kbd>K</kbd></button>
         <button type="button" class="hm-ask" id="kask" title="Ask Lumen AI">${ICONS.sparkle}<span>Ask</span></button>
       </form><div class="hm-sug hm-glass" id="sug" role="listbox"></div><div class="hm-engs hm-glass" id="engs" role="listbox" aria-label="Search engine"></div></div>
       <section class="hm-pulse" id="pulse" aria-label="Your day">

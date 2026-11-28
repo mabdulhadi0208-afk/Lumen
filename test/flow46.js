@@ -20,7 +20,11 @@ const PROBE = `(() => {
   return true })()`
 const CHECK = i => `(() => {
   const e = document.querySelector('[data-fi="${i}"]'); if (!e) return null
-  const f = __rgba(getComputedStyle(e, '::before').backgroundColor); if (f[3] < .5) return { skip: true }
+  // 4.6.1: rows whose selection glides (Cmd K, the Nova menus) have no fill of their own: the selected row is read
+  // against the gliding ink under it, the others are skipped
+  const pb = getComputedStyle(e, '::before'); let fc = pb.backgroundColor
+  if (pb.display === 'none') { const hl = e.matches('.res.sel, .row.on') && document.querySelector('#cmd-results .glide-hl, .panel .hl'); if (!hl) return { skip: true }; fc = getComputedStyle(hl).backgroundColor }
+  const f = __rgba(fc); if (f[3] < .5) return { skip: true }
   const name = (e.id ? '#' + e.id : '') + '.' + String(e.className).trim().split(/\\s+/).join('.') + ' "' + (e.textContent || e.getAttribute('aria-label') || e.title || '').trim().slice(0, 24) + '"'
   const bad = []
   const look = (el, what) => { const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return

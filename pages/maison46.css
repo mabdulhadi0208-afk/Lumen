@@ -124,3 +124,55 @@ body::before, body::after { display: none !important; }
 .hm-viz i.on, .hm-viz i.now, .hm-viz i:last-child { background-color: color-mix(in srgb, var(--m-fg) 70%, transparent) !important; }
 .st-bars i { background-image: none !important; background-color: color-mix(in srgb, var(--m-fg) 22%, transparent) !important; box-shadow: none !important; }
 .st-bars i:last-child, .st-bars i.today, .st-bars i.on { background-color: var(--m-fg) !important; }
+
+/* ---------------------------------------------------------------- 4.6.1: the UX audit (scratchpad audit, L-01 to L-20)
+   L-01: the clock's seconds line, its dot and AM/PM take the banner's ink or paper, on any banner */
+.hm-clock .ck-sec, .ck-sec { background: var(--ban-line, var(--m-line2)) !important; background-image: none !important; }
+.hm-clock .ck-run, .ck-run { background: var(--ban-fg, var(--m-fg)) !important; background-image: none !important; box-shadow: none !important; }
+.hm-clock .ck-tip::before, .ck-tip::before { background: var(--ban-fg, var(--m-fg)) !important; box-shadow: none !important; }
+.hm-ampm { color: var(--ban-fg2, var(--m-fg2)) !important; }
+/* L-02: the About tagline reads on paper; L-10: no gradient frame around the About hero */
+.abouthero .lead { color: var(--m-fg2) !important; -webkit-text-fill-color: currentColor !important; }
+.abouthero::after, .abouthero::before { display: none !important; }
+/* L-16: nothing downloaded is not good news: the count stays ink */
+.gl.good.zero b { color: var(--m-fg) !important; }
+/* L-15: buttons for an empty list are off */
+.btn[disabled], .chip[disabled], .fchip[disabled] { opacity: .45 !important; pointer-events: none !important; }
+/* L-20: the History stat cards line up, the top-site tile is ink, not a blue gradient */
+.glance { align-items: stretch !important; }
+.gl > div { align-self: end; }
+.gl .favs .fav, .gl .fav { background-image: none !important; }
+
+/* 4.6.1: the Settings sidebar's selection glides (app.js navGlide): one hairline card under the links */
+.nav-hl { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; border-radius: 8px; background: var(--m-card); box-shadow: inset 0 0 0 1px var(--m-line2);
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; }
+.nav-hl::before { content: ""; position: absolute; left: -12px; top: 9px; bottom: 9px; width: 2px; border-radius: 0 2px 2px 0; background: var(--m-fg); }
+.nav-hl.still { transition: none; }
+.nav a[data-sec] { position: relative; z-index: 1; }
+.nav a[data-sec].on { background: transparent !important; box-shadow: none !important; transition: color .2s ease .08s; }
+.nav a[data-sec].on::before { display: none !important; }
+body[data-motion="off"] .nav-hl { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .nav-hl { transition: none !important; } }
+
+/* ---------------------------------------------------------------- 4.6.1: New Tab, calm and modern (the owner's screenshot)
+   Numbers in Geist with tabular figures (the serif set "1,412" and "24:58" unevenly); no stray decorations in the
+   stat tiles; the search bar's engine, Cmd K and Ask in the UI face, Cmd K as two keycaps like the hero's; flat
+   shortcut tiles with a hairline, no coloured glow. */
+.hm-stat b, #ring b, .hm-big, .hm-card .hm-n, .gl b { font-family: var(--font) !important; font-weight: 500 !important; font-variant-numeric: tabular-nums !important; font-feature-settings: "tnum" 1 !important; letter-spacing: -.02em !important; }
+.hm-stat .hm-viz { display: none !important; }
+.hm-stat { align-items: center !important; }
+.hm-eng, .hm-eng span, .hm-k, .hm-ask, .hm-ask span { font-family: var(--font) !important; font-weight: 500 !important; font-size: 13px !important; letter-spacing: 0 !important; }
+.hm-k { display: inline-flex !important; align-items: center; gap: 3px; background: transparent !important; box-shadow: none !important; color: var(--m-fg2) !important; }
+.hm-k kbd { font: 500 11px/1 var(--font) !important; padding: 4px 6px !important; min-width: 20px; text-align: center; border-radius: 5px !important; background: transparent !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; color: var(--m-fg2) !important; }
+.tile .ti, .tile .ti .hm-face, .tile .ti img { box-shadow: inset 0 0 0 1px var(--m-line) !important; filter: none !important; }
+.tile .ti::before, .tile .ti::after, .tile:hover .ti::after { display: none !important; }
+.tile:hover .ti { box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+.tile.add:hover .ti { color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-fg) !important; }
+/* UI words are Geist: the stat labels, the ring's label, the section eyebrow and Customize */
+.hm-stat span:not(.hm-ic):not(.hm-viz), #ring span, .hm-cust, .hm-cust span, .hm-kicker { font-family: var(--font) !important; font-style: normal !important; font-weight: 500 !important; letter-spacing: 0 !important; }
+.hm-stat span:not(.hm-ic):not(.hm-viz), #ring span { font-size: 12px !important; color: var(--m-fg2) !important; }
+.hm-kicker { font-size: 10.5px !important; letter-spacing: .2em !important; text-transform: uppercase; }
+/* audit L-09: an empty state's ring carries a quiet glyph (an open tray), not a bare circle */
+.empty::before, .empty.big::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238f887b' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 13.5 6 5.5h12l2.5 8'/%3E%3Cpath d='M3.5 13.5v5h17v-5h-5.2a3.3 3.3 0 0 1-6.6 0z'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important; background-position: center !important; background-size: 30px 30px !important; }
+.empty:has(.pc-hero)::before { background-image: none !important; }

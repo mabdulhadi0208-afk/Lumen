@@ -230,7 +230,12 @@ function renderChrome() {
   if (!url || url.startsWith('lumen://newtab')) { ut.classList.add('empty'); host = 'Search or enter address' }
   else {
     ut.classList.remove('empty')
-    if (url.startsWith('lumen://')) { const p = url.slice(8).split('/')[0]; host = p.charAt(0).toUpperCase() + p.slice(1); path = '' }
+    if (url.startsWith('lumen://')) {
+      // 4.6.1 (audit L-07): the library pages and About live under lumen://settings, but each says its own name
+      const [p, sub] = url.slice(8).split(/[/?#]/)
+      const OWN = { history: 'History', downloads: 'Downloads', parcels: 'Parcels', bookmarks: 'Bookmarks', readlater: 'Read later', passwords: 'Passwords', extensions: 'Extensions', about: 'About Lumen', highlights: 'Highlights', archive: 'Archived tabs' }
+      host = (p === 'settings' && OWN[sub]) || OWN[p] || p.charAt(0).toUpperCase() + p.slice(1); path = ''
+    }
     else { try { const u = new URL(url); host = u.host.replace(/^www\./, ''); path = (u.pathname === '/' ? '' : u.pathname) + u.search } catch { host = url } }
   }
   ut.querySelector('.host').textContent = host
@@ -648,12 +653,22 @@ const COMMANDS = [
   { t: 'Mute or Unmute Tab', k: ['mute', 'unmute', 'sound', 'silence this'], i: 'muted', run: () => api.do('mute', S.activeId) },
   { t: 'Reload All Tabs', k: ['reload all', 'refresh all', 'refresh tabs'], i: 'reload', run: () => api.do('reloadAll').then(n => toast(n ? `Reloaded ${n} tab${n === 1 ? '' : 's'}` : 'Nothing to reload')) },
   { t: 'Export or Import Settings', k: ['export', 'import', 'backup', 'settings file', 'move settings', 'restore settings'], i: 'gear', run: () => api.do('openPage', 'settings/general#' + encodeURIComponent('Take your settings with you')) },
+  { t: 'Search Tabs', s: () => `${K.sh} ${K.cmd} L`, k: ['find tab', 'switch tab', 'all tabs', 'fuzzy', 'other window'], i: 'search', run: () => setTimeout(() => openCmd('tabs', ''), 60) },
+  { t: 'Wake All Sleeping Tabs', k: ['wake', 'sleeping', 'asleep', 'load all', 'memory'], i: 'bolt', run: () => api.do('wakeAll') },
+  { t: 'Put Other Tabs to Sleep', k: ['sleep', 'memory saver', 'free memory', 'discard', 'suspend'], i: 'moon', run: () => api.do('sleepOthers') },
+  { t: 'Zoom In', s: () => `${K.cmd} +`, k: ['zoom', 'bigger', 'larger', 'text size'], i: 'plus', run: async () => { const z = await api.do('zoom', 0.5); if (z) toast(`Zoom ${z}%`) } },
+  { t: 'Zoom Out', s: () => `${K.cmd} -`, k: ['zoom', 'smaller', 'text size'], i: 'minus', run: async () => { const z = await api.do('zoom', -0.5); if (z) toast(`Zoom ${z}%`) } },
+  { t: 'Actual Size', s: () => `${K.cmd} 0`, k: ['zoom', 'reset zoom', '100%'], i: 'search', run: async () => { const z = await api.do('zoom', 0); if (z) toast(`Zoom ${z}%`) } },
+  ...[['General', 'general', ['startup', 'search engine', 'default browser']], ['Appearance', 'appearance', ['theme', 'dark', 'tabs', 'motion', 'sounds', 'accent']], ['Lumen AI', 'ai', ['ai', 'model']],
+    ['Privacy and security', 'privacy', ['ad block', 'trackers', 'cookies', 'permissions', 'https']], ['Passwords', 'passwords', ['passkeys', 'logins']], ['Sync', 'sync', ['phone', 'devices']],
+    ['Import', 'import', ['chrome', 'safari', 'bookmarks import']], ['Extensions', 'extensions', ['add-ons', 'plugins']], ['About Lumen', 'about', ['version', 'updates']]]
+    .map(([n, p, k]) => ({ t: 'Settings: ' + n, k: ['settings', 'preferences', n.toLowerCase(), ...k], i: 'gear', run: () => api.do('openPage', 'settings/' + p) })),
   { t: 'Close Duplicate Tabs', k: ['duplicate', 'dupes', 'clean up tabs'], i: 'tabs', run: () => api.do('closeDuplicates') },
   { t: 'Close Other Tabs', k: ['close other', 'close all'], i: 'close', run: () => api.do('closeOthers') },
   { t: 'Mute Other Tabs', k: ['mute', 'silence', 'quiet'], i: 'muted', run: () => api.do('muteOthers') },
   { t: 'Copy Clean Link', s: () => `${K.sh} ${K.cmd} C`, k: ['copy link', 'share', 'clean link', 'trackers'], i: 'link', run: () => api.do('copyPageLink', false) },
   { t: 'Copy Link with Title', s: () => `${K.alt || K.opt || 'Alt'} ${K.cmd} C`, k: ['copy link', 'markdown', 'title', 'share'], i: 'link', run: () => api.do('copyPageLink', true) },
-  { t: 'Translate Page', s: () => `${K.opt} ${K.cmd} T`, k: ['translate', 'translation', 'language'], i: 'globe', run: () => api.do('translate') },
+  { t: 'Translate Page', s: () => `${K.opt} ${K.cmd} T`, k: ['translate', 'translation', 'language'], i: 'translate', run: () => api.do('translate') },
   { t: 'Send Page to Phone', s: () => `${K.sh} ${K.cmd} Y`, k: ['qr', 'phone', 'share', 'send'], i: 'phone', run: () => openQR() },
   { t: 'Paste and Go', s: () => `${K.sh} ${K.cmd} V`, k: ['paste', 'clipboard'], i: 'link', run: () => api.do('pasteGo') },
   { t: 'Duplicate Tab', s: () => `${K.sh} ${K.cmd} K`, k: ['duplicate', 'copy tab', 'clone'], i: 'tabs', run: () => api.do('duplicateTab') },
@@ -665,7 +680,7 @@ const COMMANDS = [
   { t: 'Summarize Page', k: ['summarize', 'summary', 'tldr', 'ai'], i: 'book', run: () => { openAI(); aiRun('summarize') } },
   { t: 'Sort Tabs into Groups', s: () => `${K.opt} ${K.cmd} G`, k: ['group', 'sort tabs', 'organize', 'tidy'], i: 'tabs', run: () => api.do('autoGroup') },
   { t: 'Ungroup All Tabs', k: ['ungroup', 'remove groups'], i: 'tabs', run: () => api.do('ungroupAll') },
-  { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'book', run: () => api.do('reader') },
+  { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'reader', run: () => api.do('reader') },
   { t: 'Get Surge and Koi', k: ['surge', 'koi', 'notes', 'app switcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
   { t: 'Parcels', s: () => `${K.opt} ${K.cmd} P`, k: ['parcels', 'packages', 'orders', 'delivery', 'shipping', 'tracking'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Track a Parcel', k: ['track', 'tracking number', 'parcel', 'package', 'ups', 'fedex', 'dhl', 'aramex', 'smsa'], i: 'box', run: () => api.do('openPage', 'parcels') },
@@ -696,7 +711,8 @@ async function openCmd(mode, prefill) {
   cmdMode = mode
   if (prefill === undefined && mode === 'location') { const u = S.url || ''; prefill = u.startsWith('lumen://newtab') ? '' : u }
   cmdInput.value = prefill || ''
-  cmdInput.placeholder = mode === 'location' ? 'Search or enter address' : 'Search, enter address, or type a command'
+  cmdInput.placeholder = mode === 'location' ? 'Search or enter address' : mode === 'tabs' ? 'Search your tabs in every window' : 'Search, enter address, or type a command'
+  cmd.classList.toggle('tabsearch', mode === 'tabs')
   showOverlay('cmd')
   cmd.classList.add('show')
   cmdG.set({ s: 0.86, o: 0, y: -28 }).to({ s: 1, o: 1, y: 0 })
@@ -715,6 +731,7 @@ function closeCmd(instant) {
   if (overlayOpen !== 'cmd') return
   overlayOpen = 'closing'
   scrimS.to(0)
+  setGhost('', ''); ghostRow = null
   const done = () => { cmd.classList.remove('show'); cmdResults.innerHTML = ''; if (window.Glass) Glass.underOff(); if (overlayOpen === 'closing') hideOverlay() }
   if (instant || getMotion() === 'off') { cmdG.set({ o: 0 }); done(); return }
   cmdG.to({ s: 0.98, o: 0, y: -4 })
@@ -774,7 +791,7 @@ function buildResults(q, data) {
     out.push({ sec: qq ? 'History' : 'Frequently visited', icon: favHTML({ url: h.url, favicon: '' }), title: h.title || h.url, sub: hostOf(h.url), key: '', go: () => go(h.url) })
   }
   for (const s of (data.search || [])) if (s.toLowerCase() !== lq) out.push({ sec: 'Suggestions', icon: ICONS.search, title: s, sub: '', key: '', go: () => go(s) })
-  if (!qq) for (const c of COMMANDS.slice(0, 4)) out.push({ sec: 'Actions', icon: ICONS[c.i], title: c.t, sub: '', key: '', go: () => { closeCmd(true); c.run() } })
+  if (!qq) for (const c of COMMANDS.filter(x => !QUICK.includes(x.t)).slice(0, 4)) out.push({ sec: 'Actions', icon: ICONS[c.i], title: c.t, sub: '', key: '', go: () => { closeCmd(true); c.run() } })
   return out
 }
 
@@ -791,8 +808,49 @@ function renderQuick() {
     const c = COMMANDS.find(x => x.t === b.dataset.t); if (c) c.run()
   })
 }
+// 4.6.1: the selection glides. One ink layer sits under the rows and springs to the selected one (transform only:
+// translateY, and a little stretch on long, fast jumps), critically damped, about 260 ms; the row's words flip as it
+// arrives. A new key press retargets the same spring, so flicking the arrows never queues anything. Motion Off and
+// reduced motion: it jumps. will-change only while it moves.
+const Glide = (() => {
+  const K = 484, C = 44   // omega 22: critically damped, settles in about 260 ms
+  function make(box, cls) {
+    const el = document.createElement('div'); el.className = 'glide-hl ' + (cls || ''); el.setAttribute('aria-hidden', 'true')
+    let y = 0, v = 0, t = 0, h = 0, shown = false, raf = 0, last = 0, row = null
+    const still = () => getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const paint = () => { const st = Math.min(.14, Math.abs(v) / 9000); el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${(1 - st * .25).toFixed(4)}, ${(1 + st).toFixed(4)})` }
+    const step = now => {
+      const dt = Math.min(.032, (now - (last || now)) / 1000 || .016); last = now
+      const a = -K * (y - t) - C * v; v += a * dt; y += v * dt
+      if (Math.abs(y - t) < .3 && Math.abs(v) < 8) { y = t; v = 0; paint(); raf = 0; last = 0; el.style.willChange = ''; el.classList.remove('moving'); return }
+      paint(); raf = requestAnimationFrame(step)
+    }
+    function to(r, { instant = false } = {}) {
+      if (!el.isConnected || el.parentNode !== box) box.prepend(el)
+      row = r
+      if (!r) { el.style.opacity = '0'; shown = false; return }
+      const top = r.offsetTop, hh = r.offsetHeight
+      if (hh !== h) { h = hh; el.style.height = hh + 'px' }
+      el.style.left = r.offsetLeft + 'px'; el.style.width = r.offsetWidth + 'px'
+      t = top
+      if (instant || !shown || still()) { y = t; v = 0; if (raf) { cancelAnimationFrame(raf); raf = 0; last = 0 } paint(); el.style.opacity = '1'; shown = true; return }
+      if (!raf) { el.style.willChange = 'transform'; el.classList.add('moving'); raf = requestAnimationFrame(step) }
+    }
+    return { el, to, get moving() { return !!raf }, get y() { return y }, get target() { return t }, hide: () => to(null) }
+  }
+  return { make }
+})()
+const cmdGlide = Glide.make(cmdResults, 'cmd')
+// moves the keyboard or pointer selection without rebuilding the list
+function moveSel(i) {
+  i = Math.max(0, Math.min(results.length - 1, i)); if (i === sel && cmdResults.querySelector('.res.sel')) return
+  const o = cmdResults.querySelector('.res.sel'); if (o) o.classList.remove('sel')
+  sel = i; const r = cmdResults.querySelector(`.res[data-i="${i}"]`)
+  if (r) { r.classList.add('sel'); r.scrollIntoView({ block: 'nearest' }) }
+  cmdGlide.to(r)
+}
 function renderResults() {
-  renderQuick(); $('#cmd-quick').classList.toggle('show', !cmdInput.value.trim())
+  renderQuick(); $('#cmd-quick').classList.toggle('show', !cmdInput.value.trim() && cmdMode !== 'tabs')
   cmd.classList.toggle('typed', !!cmdInput.value.trim())
   let html = '', lastSec = null
   results.forEach((r, i) => {
@@ -802,6 +860,7 @@ function renderResults() {
   })
   cmdResults.innerHTML = html
   const s = cmdResults.querySelector('.res.sel'); if (s) s.scrollIntoView({ block: 'nearest' })
+  cmdGlide.to(s)
 }
 
 // ---- the chrome's own copy of history and bookmarks, searched as you type: the local results are drawn in the same
@@ -859,8 +918,70 @@ function localSuggest(typed) {
 }
 const sameList = (a, b, k) => (a || []).length === (b || []).length && (a || []).every((x, i) => x[k] === b[i][k] && (x.title || '') === (b[i].title || ''))
 
+// 4.6.1: the inline completion is a ghost. The owner: "make prediction text a grey outline look, it looks like it's
+// already there". The input holds only what you typed; the rest of the prediction is drawn after it in a span over the
+// input, in the input's own font, in grey with a dashed underline (ui/maison45.css, #cmd-ghost). Tab, Right arrow or End
+// take it, Enter opens it (it is the first result), Backspace or Left arrow drop it.
+let ghostText = '', ghostRow = null
+const cmdGhost = (() => { const g = document.createElement('span'); g.id = 'cmd-ghost'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<span class="gt"></span><span class="gc"></span>'; cmdInput.insertAdjacentElement('afterend', g); return g })()
+function paintGhost() {
+  cmdGhost.classList.toggle('on', !!ghostText)
+  if (!ghostText) return
+  const box = cmdInput.parentElement.getBoundingClientRect(), r = cmdInput.getBoundingClientRect(), cs = getComputedStyle(cmdInput)
+  const pl = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), pt = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth)
+  const w = cmdInput.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = cmdInput.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+  Object.assign(cmdGhost.style, { left: (r.left - box.left + pl) + 'px', top: (r.top - box.top + pt) + 'px', width: w + 'px', height: h + 'px', lineHeight: h + 'px',
+    font: cs.font, letterSpacing: cs.letterSpacing, fontKerning: cs.fontKerning, fontFeatureSettings: cs.fontFeatureSettings })
+  cmdGhost.firstChild.style.transform = cmdGhost.lastChild.style.transform = cmdInput.scrollLeft ? `translateX(${-cmdInput.scrollLeft}px)` : ''
+}
+function setGhost(typed, rest) {
+  ghostText = rest || ''
+  cmdGhost.firstChild.textContent = ghostText ? typed : ''; cmdGhost.lastChild.textContent = ghostText
+  paintGhost()
+}
+function dropGhost() {
+  if (!ghostText) return false
+  const row = ghostRow; setGhost('', ''); ghostRow = null
+  if (row && results[0] === row) { results.shift(); sel = Math.max(0, Math.min(sel, results.length - 1)); renderResults() }
+  return true
+}
+function takeGhost() {
+  if (!ghostText) return false
+  cmdInput.value += ghostText; setGhost('', ''); ghostRow = null
+  cmdInput.setSelectionRange(cmdInput.value.length, cmdInput.value.length)
+  return true
+}
+cmdInput.addEventListener('scroll', paintGhost, { passive: true })
+// 4.6.1: Search Tabs (Shift Cmd L, or "Search Tabs" in Cmd K): every tab in every window, matched loosely (the letters in
+// order, so "gml" finds Gmail), best first: a run of letters, the start of a word, the title before the address
+function fuzzyScore(q, text) {
+  const t = text.toLowerCase(); let i = 0, score = 0, run = 0, last = -2
+  for (const ch of q) {
+    const j = t.indexOf(ch, i); if (j < 0) return -1
+    run = j === last + 1 ? run + 1 : 0; score += 1 + run * 2 + (j === 0 || /[\s./:_-]/.test(t[j - 1]) ? 3 : 0) - Math.min(j - i, 6) * .1
+    last = j; i = j + 1
+  }
+  return score + (t.startsWith(q) ? 8 : 0)
+}
+async function refreshTabs(q) {
+  const my = suggestSeq
+  const all = await api.do('allTabs') || []
+  if (my !== suggestSeq || cmdMode !== 'tabs' || overlayOpen !== 'cmd') return
+  const s = q.trim().toLowerCase().replace(/\s+/g, ' ')
+  const rows = all.map(t => { const title = titleOf(t), host = hostOf(t.url); const sc = !s ? 0 : Math.max(fuzzyScore(s, title), fuzzyScore(s, host) - 1); return { t, title, host, sc } })
+    .filter(r => !s || r.sc >= 0)
+  if (s) rows.sort((a, b) => b.sc - a.sc)
+  const wins = new Set(all.map(t => t.win)).size
+  results = rows.slice(0, 60).map(({ t, title, host }) => ({ sec: !s ? (t.here ? 'This window' : 'Window ' + (t.win + 1)) : (rows.length + ' ' + (rows.length === 1 ? 'tab' : 'tabs')), icon: favHTML(t), title,
+    sub: [host, t.asleep ? 'Sleeping' : '', t.audible ? 'Playing' : '', !t.here && s && wins > 1 ? 'Window ' + (t.win + 1) : ''].filter(Boolean).join('  ·  '), key: t.active && t.here ? 'Current' : 'Switch',
+    go: () => { closeCmd(true); api.do('switchTab', t.id, t.win) } }))
+  if (!results.length) results = [{ sec: '', icon: ICONS.search, title: `No tab matches "${q.trim()}"`, sub: 'Search the web instead', key: 'Search', go: () => go(q.trim()) }]
+  sel = 0; renderResults()
+}
 function refresh(q) {
+  if (cmdMode === 'tabs') { ++suggestSeq; setGhost('', ''); ghostRow = null; return refreshTabs(q) }
   const my = ++suggestSeq
+  setGhost('', ''); ghostRow = null
   const typed = q.slice(0, cmdInput.selectionStart === cmdInput.selectionEnd ? q.length : cmdInput.selectionStart)
   // history, bookmarks and this window's tabs, from the chrome's own copy: drawn now, in this task
   const loc = localSuggest(typed)
@@ -875,16 +996,15 @@ function refresh(q) {
         const host = bare.split('/')[0]
         const completion = host.toLowerCase().startsWith(t) ? host : bare
         if (completion.length > typed.length && cmdInput.value === typed) {
-          cmdInput.value = typed + completion.slice(typed.length)
-          cmdInput.setSelectionRange(typed.length, cmdInput.value.length)
-          inlineRow = { sec: '', icon: ICONS.globe, title: completion, sub: '', key: 'Open', go: () => go(completion) }
+          inlineRow = ghostRow = { sec: '', icon: ICONS.globe, title: completion, sub: '', key: 'Open', go: () => go(completion) }
+          setGhost(typed, completion.slice(typed.length))
         }
         break
       }
     }
   }
   const withInline = () => {
-    if (inlineRow && cmdInput.value.startsWith(typed) && cmdInput.value.length > typed.length) { results.unshift(inlineRow); results = results.filter((r, i) => i === 0 || r.title !== typed) }
+    if (inlineRow && inlineRow === ghostRow && ghostText && cmdInput.value === typed) { results.unshift(inlineRow); results = results.filter((r, i) => i === 0 || r.title !== typed) }
   }
   inline(); withInline(); renderResults()
   // the main process adds what only it knows (the calculator, units, parcels, other windows' tabs), then the
@@ -920,8 +1040,8 @@ let refreshT
 // the local results are drawn in the same task as the key (see refresh)
 cmdInput.addEventListener('input', () => { clearTimeout(refreshT); refresh(cmdInput.value) })
 cmdInput.addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(results.length - 1, sel + 1); renderResults() }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); renderResults() }
+  if (e.key === 'ArrowDown') { e.preventDefault(); moveSel(sel + 1) }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveSel(sel - 1) }
   else if (e.key === 'Escape') { e.preventDefault(); closeCmd() }
   else if (e.key === 'Enter') {
     e.preventDefault()
@@ -929,11 +1049,17 @@ cmdInput.addEventListener('keydown', e => {
     const r = results[sel]
     if (r) r.go(); else if (cmdInput.value.trim()) go(cmdInput.value.trim())
     else if (cmdMode === 'newtab') { closeCmd(true); api.do('newTab') }
+  } else if ((e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'End') && ghostText && !e.shiftKey && cmdInput.selectionStart === cmdInput.value.length) {
+    e.preventDefault(); takeGhost()
   } else if (e.key === 'Tab' && cmdInput.selectionStart !== cmdInput.selectionEnd) {
     e.preventDefault(); cmdInput.setSelectionRange(cmdInput.value.length, cmdInput.value.length)
+  } else if ((e.key === 'Backspace' || e.key === 'Delete' || e.key === 'ArrowLeft' || e.key === 'Home') && ghostText) {
+    // the first press only takes the suggestion away; what you typed stays
+    if (e.key === 'Backspace' || e.key === 'Delete') e.preventDefault()
+    dropGhost()
   }
 })
-cmdResults.addEventListener('mousemove', e => { const r = e.target.closest('.res'); if (r && +r.dataset.i !== sel) { sel = +r.dataset.i; renderResults() } })
+cmdResults.addEventListener('mousemove', e => { const r = e.target.closest('.res'); if (r && +r.dataset.i !== sel) moveSel(+r.dataset.i) })
 cmdResults.addEventListener('mousedown', e => { const r = e.target.closest('.res'); if (r) { e.preventDefault(); forceNewTab = e.metaKey || e.ctrlKey; results[+r.dataset.i].go() } })
 let forceNewTab = false
 function go(text) {
@@ -1111,7 +1237,7 @@ setInterval(() => renderNowPlaying(), 30000)
 // ---------------------------------------------------------------- keyboard shortcuts sheet
 function openShortcuts() {
   const groups = [
-    ['Tabs', [['New tab', `${K.cmd} T`], ['Close tab', `${K.cmd} W`], ['Reopen closed tab', `${K.sh} ${K.cmd} T`], ['Next / previous tab', `Ctrl Tab`], ['Go to tab 1 to 8', `${K.cmd} 1-8`], ['Pin or unpin', 'Double-click tab']]],
+    ['Tabs', [['New tab', `${K.cmd} T`], ['Close tab', `${K.cmd} W`], ['Reopen closed tab', `${K.sh} ${K.cmd} T`], ['Search tabs in every window', `${K.sh} ${K.cmd} L`], ['Tab overview', `${K.sh} ${K.cmd} O`], ['Next / previous tab', `Ctrl Tab`], ['Go to tab 1 to 8', `${K.cmd} 1-8`], ['Pin or unpin', 'Double-click tab']]],
     ['Navigate', [['Command bar', `${K.cmd} K`], ['Edit address', `${K.cmd} L`], ['Back / forward', `${K.cmd} [  ]`], ['Peek a link', 'Shift click'], ['Swipe back / forward', 'Two fingers']]],
     ['Page', [['Find', `${K.cmd} F`], ['Translate', `${K.opt} ${K.cmd} T`], ['Reader mode', `${K.sh} ${K.cmd} E`], ['Save to Read later', `${K.sh} ${K.cmd} D`], ['Picture in picture', `${K.sh} ${K.cmd} P`], ['Video speed', 'Shift  >  <'], ['Screenshot', `${K.sh} ${K.cmd} 2`], ['Zoom', `${K.cmd} +  -  0`]]],
     ['Lumen', [['Split view', `${K.sh} ${K.cmd} \\`], ['Toggle sidebar', `${K.sh} ${K.cmd} S`], ['Focus mode', `${K.sh} ${K.cmd} F`], ['Tabs on top / side', `${K.opt} ${K.cmd} S`], ['Lumen AI', `${K.sh} ${K.cmd} A`], ['AI: Ask / Do it for me', `${K.opt} ${K.cmd} A`], ['Copy clean link', `${K.sh} ${K.cmd} C`], ['Private window', `${K.sh} ${K.cmd} N`], ['This sheet', `${K.cmd} /`]]],
@@ -1229,8 +1355,8 @@ function mainMenuHTML(info) {
     ${item('extensions', 'puzzle', 'Extensions', '')}
     </div><div class="mm-card" data-c="1"><div class="mm-label">This page</div>
     ${item('find', 'search', 'Find in page', `${K.cmd} F`)}
-    ${item('translate', 'globe', 'Translate page', `${K.opt} ${K.cmd} T`)}
-    ${item('reader', 'book', 'Reader mode', `${K.sh} ${K.cmd} E`)}
+    ${item('translate', 'translate', 'Translate page', `${K.opt} ${K.cmd} T`)}
+    ${item('reader', 'reader', 'Reader mode', `${K.sh} ${K.cmd} E`)}
     ${item('pip', 'pip', 'Picture in picture', `${K.sh} ${K.cmd} P`)}
     ${item('split', 'split', S.splitId ? 'Exit split view' : 'Split view', `${K.sh} ${K.cmd} \\`)}
     ${item('screenshot', 'camera', 'Take screenshot', `${K.sh} ${K.cmd} 2`)}
@@ -1496,6 +1622,7 @@ api.on('command', c => {
   if (c && typeof c === 'object' && c.find) { findInput.value = c.find; openFind(); return }
   if (c === 'qr') { openQR(); return }
   if (c === 'tabgrid') { tgOpen ? closeTabGrid() : openTabGrid(); return }
+  if (c === 'searchtabs') { if (tgOpen) closeTabGrid(); openCmd('tabs', ''); return }
   if (c === 'ai') { toggleAI(); return }
   if (c === 'aimode') { if (typeof agentSwitchMode === 'function') agentSwitchMode(); return }
   if (c === 'clipboard') { overlayOpen === 'pop' && pop.classList.contains('clipz') ? closePopover() : openClipboard(); return }
@@ -1958,7 +2085,8 @@ let sfxCtx = null, sfxPrev = null
 function sfx(kind) {
   if (!settings.uiSounds) return
   try {
-    sfxCtx = sfxCtx || new AudioContext()
+    // the tab pops share the one context ui/sounds.js makes on the first gesture (never at load)
+    sfxCtx = window.LumenSounds && LumenSounds.context; if (!sfxCtx) return
     const t = sfxCtx.currentTime, o = sfxCtx.createOscillator(), g = sfxCtx.createGain()
     const [f0, f1, dur, vol] = kind === 'open' ? [420, 760, 0.11, 0.05] : kind === 'close' ? [520, 260, 0.12, 0.045] : [640, 700, 0.05, 0.025]
     o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur)
@@ -1966,6 +2094,10 @@ function sfx(kind) {
     o.connect(g).connect(sfxCtx.destination); o.start(t); o.stop(t + dur + 0.08)
   } catch {}
 }
+// 4.6.1: a soft tick when the pointer comes onto a flow control, a soft tock when you press a control (ui/sounds.js)
+LumenSounds.init({ enabled: () => !!settings.uiSounds,
+  hover: '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #intro .go, #intro .btns button, #intro .skip',
+  press: 'button, .ib, .tab, .pin, .bm, .popover .item, .res, .qa, .clip, .mm-tile, .tg-card, .np-main, [role=button]', toggle: 'input[type=checkbox]' })
 api.on('state', s => {
   const cur = { n: s.tabs.length, a: s.activeId }
   if (sfxPrev) { if (cur.n > sfxPrev.n) sfx('open'); else if (cur.n < sfxPrev.n) sfx('close'); else if (cur.a !== sfxPrev.a) sfx('switch') }
@@ -2126,7 +2258,7 @@ var Tips = window.Tips = (() => {
 // went out (ui/maison45.css draws it with transform only); this just tells it where. One passive listener, no layout
 // reads while the pointer moves inside an element.
 ;(() => {
-  const FLOW = '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button'
+  const FLOW = '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #intro .go, #intro .btns button, #intro .skip, #aipanel .ai-chip, #aipanel .a4-sug'
   const at = e => {
     const t = e.target && e.target.closest ? e.target.closest(FLOW) : null
     if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return

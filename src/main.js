@@ -443,6 +443,7 @@ async function serveInternal(req) {
   let file
   if (u.host === 'assets' && u.pathname === '/themes.js') { const f = path.join(ROOT, 'ui', 'themes.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets' && u.pathname === '/jelly.js') { const f = path.join(ROOT, 'ui', 'jelly.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
+  if (u.host === 'assets' && u.pathname === '/sounds.js') { const f = path.join(ROOT, 'ui', 'sounds.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets' && u.pathname === '/icons.js') { const f = path.join(ROOT, 'ui', 'icons.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets') file = path.join(ROOT, 'pages', path.normalize(u.pathname).replace(/^(\.\.[/\\])+/, ''))
   else if (PAGES.includes(u.host)) file = path.join(ROOT, 'pages', 'app.html')
@@ -1300,7 +1301,7 @@ class BrowserWin {
       items.push({ label: 'Copy', role: 'copy' })
       if (Parcels.looksLikeTracking(p.selectionText.trim()) && p.selectionText.trim().length < 40) items.push({ label: `Track Parcel ${Parcels.clean(p.selectionText)} (${Parcels.carrierName(Parcels.detect(p.selectionText))})`, click: () => trackNumber(this, p.selectionText.trim(), wc.getURL()) })
       if (web) items.push({ label: 'Highlight', submenu: Object.keys(HL.COLORS).map(c => ({ label: c[0].toUpperCase() + c.slice(1), click: () => addHighlight(this, t, c) })) })
-      if (/^https?:/.test(wc.getURL()) && p.selectionText.trim().length < 300) items.push({ label: 'Copy Link to Highlight', click: () => { const u = cleanURL(wc.getURL()).split('#')[0]; const txt = p.selectionText.trim().replace(/\s+/g, ' '); const words = txt.split(' '); const frag = words.length > 8 ? encodeURIComponent(words.slice(0, 4).join(' ')).replace(/-/g, '%2D') + ',' + encodeURIComponent(words.slice(-4).join(' ')).replace(/-/g, '%2D') : encodeURIComponent(txt).replace(/-/g, '%2D'); clipboard.writeText(u + '#:~:text=' + frag); this.send('toast', 'Link to highlight copied') } })
+      if (/^https?:/.test(wc.getURL()) && p.selectionText.trim().length < 300) items.push({ label: 'Copy link to highlight', click: () => { const u = cleanURL(wc.getURL()).split('#')[0]; const txt = p.selectionText.trim().replace(/\s+/g, ' '); const words = txt.split(' '); const frag = words.length > 8 ? encodeURIComponent(words.slice(0, 4).join(' ')).replace(/-/g, '%2D') + ',' + encodeURIComponent(words.slice(-4).join(' ')).replace(/-/g, '%2D') : encodeURIComponent(txt).replace(/-/g, '%2D'); clipboard.writeText(u + '#:~:text=' + frag); this.send('toast', 'Link to highlight copied') } })
       { const st = p.selectionText.slice(0, 6000), ai = mode => () => this.send('command', { ai: mode, text: st, tabId: t.id }), words = st.trim().split(/\s+/).length
         items.push({ label: 'Lumen AI', submenu: [{ label: 'Explain', click: ai('explain') }, ...(words <= 4 ? [{ label: 'Define', click: ai('define') }] : []), ...(words >= 25 ? [{ label: 'Summarize', click: ai('summarize') }] : []), { label: 'Rewrite More Clearly', click: ai('rewrite') }, { label: `Translate to ${Translate.langName(Translate.target(D.settings))}`, click: ai('translate') }, { type: 'separator' }, { label: 'Ask About This...', click: ai('ask') }] }) }
       items.push({ label: `Translate to ${Translate.langName(Translate.target(D.settings))}`, click: () => Translate.bubble(wc, p.selectionText.slice(0, 4000), Translate.target(D.settings), { accent: D.settings.get('accent'), dark: nativeTheme.shouldUseDarkColors, motion: D.settings.get('motion') }).catch(e => this.send('toast', 'Translation failed')) })
@@ -2046,6 +2047,11 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'reopenAt': return reopenAt(w, a[0])
       case 'closeDuplicates': { const urlOf = x => samePage(x.view ? x.view.webContents.getURL() : x.url); const seen = new Set(t ? [urlOf(t)] : []), dup = []; for (const id of [...w.order]) { if (id === w.activeId) continue; const x = w.tabs.get(id); const u = urlOf(x); if (seen.has(u) && !x.pinned) dup.push(id); else seen.add(u) } if (!dup.length) { w.send('toast', 'No duplicate tabs'); return 0 } return closeMany(w, dup, 'duplicates') }
       case 'closeOthers': return closeMany(w, w.order.filter(id => id !== w.activeId && !w.tabs.get(id).pinned))
+      // 4.6.1: every tab in every window, for Search Tabs (Cmd K, Shift Cmd L); a private window only sees itself
+      case 'allTabs': return windows.filter(x => x.incognito === w.incognito).flatMap(x => x.order.map(id => x.tabs.get(id)).filter(Boolean).map(x2 => ({ id: x2.id, win: windows.indexOf(x), here: x === w, active: x.activeId === x2.id, title: x2.title || '', url: (x2.view && !x2.view.webContents.isDestroyed() ? x2.view.webContents.getURL() : x2.url) || '', favicon: x2.favicon || '', asleep: !!x2.asleep, audible: !!x2.audible, pinned: !!x2.pinned })))
+      // 4.6.1: wake every sleeping tab in this window, or put every other tab to sleep (memory saver, now)
+      case 'wakeAll': { let n = 0; for (const id of w.order) { const x = w.tabs.get(id); if (x && !x.view && !x.spare) { w.makeView(x); n++ } } if (n) { w.layout(); w.pushState() } w.send('toast', n ? `Woke ${n} sleeping ${n === 1 ? 'tab' : 'tabs'}` : 'No tabs are sleeping'); return n }
+      case 'sleepOthers': { let n = 0; for (const id of w.order) { const x = w.tabs.get(id); if (x && x.view && !x.asleep && id !== w.activeId && id !== w.splitId && !x.audible) { w.sleep(x); if (x.asleep) n++ } } w.send('toast', n ? `${n} ${n === 1 ? 'tab is' : 'tabs are'} asleep, saving memory` : 'No other tabs to put to sleep'); return n }
       // 4.6: reload every awake tab in this window (sleeping tabs load fresh when you open them anyway)
       case 'reloadAll': { let n = 0; for (const x of w.tabs.values()) if (x.view && !x.asleep && !x.view.webContents.isDestroyed()) { try { x.view.webContents.reload(); n++ } catch {} } return n }
       case 'muteOthers': { for (const x of w.tabs.values()) if (x.id !== w.activeId && x.view) { x.muted = true; x.view.webContents.setAudioMuted(true) } w.pushState(); return }
@@ -2061,7 +2067,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'readLaterOpen': { const url = String(a[0] || ''); if (!D.isReadLater(url)) return; D.removeReadLater(url); w.createTab(url, { active: true }); return }
       case 'readLaterRemove': return D.removeReadLater(String(a[0] || ''))
       case 'menuInfo': return { parcels: Parcels.active().length, readLater: readLaterList(6), readLaterCount: D.readLater.get().length, saved: !!t && D.isReadLater(t.view ? t.view.webContents.getURL() : t.url), sessions: (D.settings.get('savedSessions') || []).map(s => ({ id: s.id, name: s.name, count: s.tabs.length })), closed: closedList(5), version: app.getVersion(), update: Updater.getState(), zoom: t ? Math.round(Math.pow(1.2, t.zoom || 0) * 100) : 100, incognito: w.incognito, tabLayout: D.settings.get('tabLayout'), fullscreen: w.win.isFullScreen(), passkeys: Passkeys.list().length, passwords: D.listPasswords().length }
-      case 'zoom': return t && w.zoom(t.id, a[0])
+      case 'zoom': { if (!t) return; w.zoom(t.id, a[0]); const z = t.view ? t.view.webContents.getZoomLevel() : 0; return Math.round(Math.pow(1.2, z) * 100) }
       // a Settings section goes to the open Settings tab (switched in place) when there is one
       case 'openPage': { const pg = String(a[0] || ''); if (/^settings(\/|$)/.test(pg)) { openSettings(w, pg.replace(/^settings\/?/, '')); return } return w.createTab('lumen://' + pg) }
       case 'reader': return wc && readerMode(wc)
@@ -2363,7 +2369,7 @@ ipcMain.handle('lumen:qol', e => {
   const a = String(D.settings.get('accent') || '#5b8cff')
   let pw = false
   try { const o = frameOrigin(e); pw = !!o && /^https?:/.test(o) && D.passwords.get().some(p => !p.deleted && p.origin === o) } catch {}
-  return { swipe: !!D.settings.get('swipeNav'), speed: !!D.settings.get('videoSpeedKeys'), accent: /^#[0-9a-f]{3,8}$/i.test(a) ? a : '#5b8cff', motion: D.settings.get('motion') || 'jelly', pw, ai: AI.ready() && D.settings.get('aiSelBubble') !== false }
+  return { maison: require('./maison-inpage.js').CSS, swipe: !!D.settings.get('swipeNav'), speed: !!D.settings.get('videoSpeedKeys'), accent: /^#[0-9a-f]{3,8}$/i.test(a) ? a : '#5b8cff', motion: D.settings.get('motion') || 'jelly', pw, ai: AI.ready() && D.settings.get('aiSelBubble') !== false }
 })
 ipcMain.on('lumen:auth-ua', e => { e.returnValue = googleCompat() && isGoogleSignIn(e.senderFrame && e.senderFrame.url) ? firefoxUA() : '' })
 
@@ -2727,6 +2733,7 @@ function buildMenu() {
       { label: 'Send Page to Phone', accelerator: 'CmdOrCtrl+Shift+Y', click: focused(w => w.send('command', 'qr')) },
       { label: 'Bookmarks Bar', accelerator: 'CmdOrCtrl+Shift+B', click: () => setSetting('bookmarksBar', D.settings.get('bookmarksBar') === false) },
       { label: 'Tab Overview', accelerator: 'CmdOrCtrl+Shift+O', click: focused(w => w.send('command', 'tabgrid')) },
+      { label: 'Search Tabs', accelerator: 'CmdOrCtrl+Shift+L', click: focused(w => w.send('command', 'searchtabs')) },
       { label: 'Lumen AI', accelerator: 'CmdOrCtrl+Shift+A', click: focused(w => w.send('command', 'ai')) },
       { label: 'Switch Ask / Do it for Me', accelerator: 'CmdOrCtrl+Alt+A', click: focused(w => w.send('command', 'aimode')) },
       { label: 'Sort Tabs into Groups', accelerator: 'CmdOrCtrl+Alt+G', click: focused(w => autoGroupWindow(w)) },
@@ -3121,7 +3128,7 @@ process.on('unhandledRejection', err => { console.error('unhandled', err); log('
 
 app.whenReady().then(async () => {
   nativeTheme.themeSource = D.settings.get('theme') || 'system'
-  Nova.configure({ accent: () => D.settings.get('accent'), motion: () => D.settings.get('motion'), dark: () => nativeTheme.shouldUseDarkColors, log })
+  Nova.configure({ accent: () => D.settings.get('accent'), motion: () => D.settings.get('motion'), sounds: () => D.settings.get('uiSounds') !== false, dark: () => nativeTheme.shouldUseDarkColors, log })
   app.userAgentFallback = chromeUA(app.userAgentFallback)
   mainSession = session.fromPartition('persist:lumen')
   setupSession(mainSession)
@@ -3152,6 +3159,7 @@ app.whenReady().then(async () => {
     toast: msg => broadcast('toast', msg),
     appIcon: () => D.settings.get('appIcon'),
     accent: () => D.settings.get('accent'),
+    sounds: () => D.settings.get('uiSounds') !== false,
     notify: (title, body) => { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title, body, silent: true }).show() } catch {} },
   })
   // the windows opened in the restart screen's ink: back to the normal background once the arrival has played

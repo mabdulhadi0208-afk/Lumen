@@ -175,11 +175,18 @@ if (location.protocol === 'lumen:') {
     if (STILL) return
     el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); el.style.setProperty('--gx', Math.round(e.clientX - r.left) + 'px'); el.style.setProperty('--gy', Math.round(e.clientY - r.top) + 'px') })
   }
+  let maisonSheet = null
+  function maisonInto(sh) {
+    const put = q => { try { if (!q || !q.maison) return; if (!maisonSheet) { maisonSheet = new CSSStyleSheet(); maisonSheet.replaceSync(q.maison) } if (!sh.adoptedStyleSheets.includes(maisonSheet)) sh.adoptedStyleSheets = [...sh.adoptedStyleSheets, maisonSheet] } catch {} }
+    if (maisonSheet) put({ maison: 1 }); else qolReady.then(put)
+  }
   // a host element for one in-page surface: fixed, topmost, invisible to the page's styles
   function surface(cssText) {
     const host = document.createElement('div')
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;top:0;left:0;' + (cssText || '')
     const sh = host.attachShadow({ mode: 'closed' })
+    // 4.6.1: Maison over the old glass kit (src/maison-inpage.js), adopted after the surface's own CSS
+    maisonInto(sh)
     return { host, sh }
   }
   // a liquid glass account menu under a sign-in field, shared by Lumen Passwords, Lumen Passkeys and the strong

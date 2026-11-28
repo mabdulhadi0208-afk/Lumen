@@ -304,10 +304,10 @@ h1 { font: 400 34px/1.08 var(--display); letter-spacing: -.005em; color: var(--m
 .check .box { background: var(--m-bg2); box-shadow: inset 0 0 0 1.5px var(--m-line2); border-radius: 5px; }
 .check input:checked + .box { background: var(--m-solid); color: var(--m-on-solid); box-shadow: none; }
 .buttons .btn, .btn { height: 46px; border-radius: 999px; font: 500 14px var(--font); letter-spacing: 0; color: var(--m-fg); background: transparent; filter: none;
-  box-shadow: inset 0 0 0 1px var(--m-line2); overflow: hidden; isolation: isolate; transition: color .42s var(--m-ease), box-shadow .42s var(--m-ease); }
+  box-shadow: inset 0 0 0 1px var(--m-line2); overflow: hidden; isolation: isolate; contain: paint; transition: color var(--flow-flip-out) var(--flow-ease), box-shadow var(--flow-out) var(--flow-ease); }
 .btn::after, .btn.primary::after { display: none; }
 .btn::before { content: ""; position: absolute; z-index: -1; left: var(--fx, 50%); top: var(--fy, 100%); width: 260%; aspect-ratio: 1; min-width: 120px; border-radius: 50%; pointer-events: none;
-  background: var(--m-solid); transform: translate(-50%, -50%) scale(0); transition: transform .42s var(--m-ease); }
+  background: var(--m-solid); transform: translate(-50%, -50%) scale(0); transition: transform var(--flow-out) var(--flow-ease); }
 .btn:hover, .btn:focus-visible { color: var(--m-on-solid); background: transparent; box-shadow: inset 0 0 0 1px var(--m-solid); transform: none; filter: none; }
 .btn:hover::before, .btn:focus-visible::before { transform: translate(-50%, -50%) scale(1); }
 .btn.primary, .btn.danger.primary { color: var(--m-on-solid); background: var(--m-solid); box-shadow: none; }
@@ -318,14 +318,22 @@ h1 { font: 400 34px/1.08 var(--display); letter-spacing: -.005em; color: var(--m
 @media (prefers-reduced-motion: reduce) { .btn, .btn::before { transition: none; } }
 /* 4.6: the account list (passkeys, choices) gets the flow too: ink grows from the pointer and the name, the initial
    and the arrow flip to paper with it */
-.choice { position: relative; overflow: hidden; isolation: isolate; transition: color .42s var(--m-ease), box-shadow .42s var(--m-ease); }
+.choice { position: relative; overflow: hidden; isolation: isolate; contain: paint; transition: color var(--flow-flip-out) var(--flow-ease), box-shadow var(--flow-out) var(--flow-ease); }
 .choice::before { content: ""; position: absolute; z-index: -1; left: var(--fx, 50%); top: var(--fy, 100%); width: 260%; aspect-ratio: 1; min-width: 120px; border-radius: 50%; pointer-events: none;
-  background: var(--m-solid); transform: translate(-50%, -50%) scale(0); transition: transform .42s var(--m-ease); }
+  background: var(--m-solid); transform: translate(-50%, -50%) scale(0); transition: transform var(--flow-out) var(--flow-ease); }
 .choice:hover, .choice:focus-visible { background: transparent; color: var(--m-on-solid); box-shadow: inset 0 0 0 1px var(--m-solid); }
 .choice:hover::before, .choice:focus-visible::before { transform: translate(-50%, -50%) scale(1); }
 .choice:hover .av, .choice:focus-visible .av { background: var(--m-on-solid); color: var(--m-solid); }
 .choice:hover .go, .choice:focus-visible .go, .choice:hover .who, .choice:hover * { color: var(--m-on-solid); }
 @media (prefers-reduced-motion: reduce) { .choice, .choice::before { transition: none; } }
+/* 4.6.1: slower, so you see it flow: in over .7 s, out over .45 s; the label, the initial and the arrow flip at about 30%
+   of the fill, when the ink already covers them (their colours are set, so they flip on the same clock as the label) */
+:root { --flow-in: .7s; --flow-out: .45s; --flow-ease: cubic-bezier(.2, .8, .2, 1); --flow-flip: .16s; --flow-flip-at: .06s; --flow-flip-out: .2s; }
+.btn:hover::before, .btn:focus-visible::before, .choice:hover::before, .choice:focus-visible::before { transition: transform var(--flow-in) var(--flow-ease); }
+.btn:hover, .btn:focus-visible, .choice:hover, .choice:focus-visible, .choice:hover *, .choice:focus-visible * { transition: color var(--flow-flip) ease var(--flow-flip-at), background-color var(--flow-flip) ease var(--flow-flip-at), box-shadow var(--flow-in) var(--flow-ease); }
+.choice * { transition: color var(--flow-flip-out) var(--flow-ease), background-color var(--flow-flip-out) var(--flow-ease); }
+@media (prefers-reduced-motion: reduce) { :root { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; } }
+.off { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; }
 </style>
 <link rel="stylesheet" href="perf.css">
 </head>
@@ -345,6 +353,7 @@ h1 { font: 400 34px/1.08 var(--display); letter-spacing: -.005em; color: var(--m
   <div class="buttons"></div>
 </div>
 <script src="jelly.js"></script>
+<script src="sounds.js"></script>
 <script>
 // 4.5: the flow fill on the answers grows from where the pointer came in
 document.addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('.btn, .choice'); if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
@@ -356,7 +365,8 @@ document.addEventListener('pointerout', e => { const b = e.target.closest && e.t
 if (window.Jelly) Jelly.init({ buttons: '.btn', cards: '.choice', press: '.check' })
 // ---------------------------------------------------------------- springs (Jelly, toned down)
 const PRE = { jelly: { k: 300, c: 22 }, calm: { k: 240, c: 25.5 } }
-let MOTION = 'jelly'
+let MOTION = 'jelly', SOUNDS = false
+LumenSounds.init({ enabled: () => SOUNDS, hover: '.btn, .choice', press: '.btn, .choice, button', toggle: 'input[type=checkbox]' })
 const live = new Set(); let raf = 0, last = 0
 function frame(t) { const dt = Math.min(0.04, (t - (last || t)) / 1000); last = t; for (const s of [...live]) s.step(dt); if (live.size) raf = requestAnimationFrame(frame); else { raf = 0; last = 0 } }
 class Spring {
@@ -451,6 +461,7 @@ function open(d) {
   const th = d.theme || {}
   document.documentElement.className = (th.dark || th.incognito ? 'dark' : '') + (th.incognito ? ' incognito' : '') + (th.motion === 'off' ? ' off' : '')
   document.documentElement.style.setProperty('--accent', th.incognito ? '#a77dff' : (th.accent || '#5b8cff'))
+  SOUNDS = !!th.sounds
   MOTION = th.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : th.motion === 'calm' ? 'calm' : 'jelly'
   if (window.Jelly) Jelly.setMode(MOTION)
   document.body.dataset.kind = d.kind || ''

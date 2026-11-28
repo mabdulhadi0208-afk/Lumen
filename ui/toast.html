@@ -110,24 +110,31 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .orb::before, .orb::after { display: none; }
 .orb svg { width: 15px; height: 15px; filter: none; }
 .msg { font: 500 13.5px var(--font); letter-spacing: 0; color: var(--m-fg); }
-.btn, .bad .btn { background: var(--m-solid); color: var(--m-on-solid); font: 500 12.5px var(--font); letter-spacing: .01em; box-shadow: none; filter: none; isolation: isolate;
-  transition: color .42s var(--m-ease); }
+.btn, .bad .btn { background: var(--m-solid); color: var(--m-on-solid); font: 500 12.5px var(--font); letter-spacing: .01em; box-shadow: none; filter: none; isolation: isolate; contain: paint;
+  transition: color var(--flow-flip-out) var(--flow-ease); }
 .btn::after { display: none; }
 .btn::before { content: ""; position: absolute; z-index: -1; left: var(--fx, 50%); top: var(--fy, 100%); width: 260%; aspect-ratio: 1; min-width: 100px; border-radius: 50%; pointer-events: none;
-  background: var(--accent); transform: translate(-50%, -50%) scale(0); transition: transform .42s var(--m-ease); }
+  background: var(--accent); transform: translate(-50%, -50%) scale(0); transition: transform var(--flow-out) var(--flow-ease); }
 .btn:hover { filter: none; color: #fff; }
-.btn:hover::before { transform: translate(-50%, -50%) scale(1); }
+.btn:hover::before { transform: translate(-50%, -50%) scale(1); transition: transform var(--flow-in) var(--flow-ease); }
+/* 4.6.1: slower, so you see it flow; the label flips at about 30% of the fill */
+:root { --flow-in: .7s; --flow-out: .45s; --flow-ease: cubic-bezier(.2, .8, .2, 1); --flow-flip: .16s; --flow-flip-at: .06s; --flow-flip-out: .2s; }
+.btn:hover { transition: color var(--flow-flip) ease var(--flow-flip-at); }
+.off { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; }
 .time i, .bad .time i { background: var(--m-fg); box-shadow: none; opacity: .3; }
-@media (prefers-reduced-motion: reduce) { .btn, .btn::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .btn, .btn::before { transition: none !important; } }
 </style>
 </head>
 <body>
 <div id="t" role="status" aria-live="polite"><div class="glass"><div class="under"></div><div class="tint"></div><div class="lit"></div></div><span class="orb"></span><span class="msg"></span><button class="btn" hidden></button><span class="time"><i></i></span></div>
 <script src="jelly.js"></script>
+<script src="sounds.js"></script>
 <script>
 'use strict'
 if (window.Jelly) Jelly.init({ buttons: '.btn' })
 const t = document.getElementById('t')
+let SOUNDS = false
+LumenSounds.init({ enabled: () => SOUNDS, hover: '.btn', press: '.btn' })
 let MOTION = 'jelly', hideT = 0, raf = 0, left = 0, ms = 2200, endAt = 0, paused = false, id = 0
 // one spring, Jelly toned down (zeta ~0.64); still under Motion Off and reduced motion
 const S = { v: 0, to: 0, vel: 0 }
@@ -160,6 +167,7 @@ window.nova.on('nova:toast', d => {
   const th = d.theme || {}
   document.documentElement.className = (th.dark || th.incognito ? 'dark' : '') + (th.incognito ? ' incognito' : '')
   if (!th.incognito) document.documentElement.style.setProperty('--accent', th.accent || '#5b8cff')
+  SOUNDS = !!th.sounds
   MOTION = th.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : th.motion === 'calm' ? 'calm' : 'jelly'; if (window.Jelly) Jelly.setMode(MOTION)
   t.classList.toggle('bad', d.kind === 'bad'); t.classList.toggle('act', !!d.label)
   t.querySelector('.orb').innerHTML = d.icon || ''

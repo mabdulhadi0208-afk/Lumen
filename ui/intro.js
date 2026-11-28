@@ -23,14 +23,16 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.0',
+    version: '4.6.1',
     items: [
-      { icon: 'check', text: 'Every Settings and library page is finished in paper and ink: stat tiles you can read, quiet empty states, no colour washes' },
-      { icon: 'gear', text: 'Export your settings to a file and import them on another computer, with Undo' },
-      { icon: 'keyboard', text: 'Search the keyboard shortcut sheet: press Cmd / (Ctrl / on Windows) and type' },
-      { icon: 'moon', text: 'Calm wallpapers and themes: Linen, Ink, Umber, Slate, Sage, Clay and Moss' },
-      { icon: 'download', text: 'The update card shows each step and counts the download; Return updates and Esc waits' },
-      { icon: 'bolt', text: 'Menus, dialogs and toasts open without copying the window behind them, and Cmd K can pin, mute and reload all tabs' },
+      { icon: 'sparkle', text: 'Everything moves smoothly: selections glide, menus and panels open with springs, tabs slide into place' },
+      { icon: 'search', text: 'Search Tabs finds any tab in any window as you type a few letters: Shift Cmd L (Shift Ctrl L on Windows)' },
+      { icon: 'moon', text: 'Put Other Tabs to Sleep and Wake All Sleeping Tabs, from Cmd K' },
+      { icon: 'speaker', text: 'Soft sounds when you point at and click buttons (Settings, Interface sounds to turn them off)' },
+      { icon: 'keyboard', text: 'Suggested completions in the command bar and address bar now show in grey, so you can tell them from what you typed' },
+      { icon: 'check', text: 'The fill that flows into buttons is slower so you can see it, and it always stays inside its button' },
+      { icon: 'clock', text: 'History understands site:, before:, after:, today and yesterday; Cmd K opens any Settings section and zooms' },
+      { icon: 'file', text: 'Lumen AI, Translate, Reader and the password cards are finished in paper and ink, plus many small fixes' },
     ],
   }
 
@@ -641,6 +643,18 @@
   #intro .skip{background:transparent!important;background-image:none!important;box-shadow:inset 0 0 0 1px rgba(244,239,229,.22)!important;color:rgba(244,239,229,.8)!important;font:500 11.5px var(--font)!important;filter:none!important}
   #intro .skip::before,#intro .skip::after{display:none!important}
   #intro .skip kbd{background:transparent!important;box-shadow:inset 0 0 0 1px rgba(244,239,229,.3)!important;color:inherit!important}
+  #intro h1 .flowin{position:absolute;z-index:-1;left:0;top:50%;width:260%;aspect-ratio:1;border-radius:50%;background:rgba(244,239,229,.14);pointer-events:none;opacity:0}
+  /* 4.6.1: the intro's buttons get the flow: ink flows into the paper pill, paper into the hairline Skip (timing: ui/maison45.css) */
+  #intro .go::after,#intro .btns button::after{display:none!important}
+
+  #intro .go::before, #intro .btns button::before, #intro .skip::before { all: initial !important; content: "" !important; display: block !important; position: absolute !important; z-index: -1 !important;
+    left: var(--fx, 50%) !important; top: var(--fy, 100%) !important; width: 260% !important; height: auto !important; aspect-ratio: 1 !important; min-width: 90px !important; border-radius: 50% !important;
+    pointer-events: none !important; background: #0d0c0a !important; transform: translate(-50%, -50%) scale(0) !important; transition: transform var(--flow-out) var(--flow-ease) !important; }
+  #intro .skip::before { background: #f4efe5 !important; }
+  #intro .go:hover::before, #intro .btns button:hover::before, #intro .skip:hover::before { transform: translate(-50%, -50%) scale(1) !important; transition: transform var(--flow-in) var(--flow-ease) !important; }
+  #intro .go:hover, #intro .btns button:hover { color: #f4efe5 !important; -webkit-text-fill-color: #f4efe5 !important; box-shadow: inset 0 0 0 1px rgba(244, 239, 229, .5) !important; transform: none !important; filter: none !important; }
+  #intro .skip:hover, #intro .skip:hover * { color: #0d0c0a !important; -webkit-text-fill-color: #0d0c0a !important; }
+  #intro .skip:hover kbd { box-shadow: inset 0 0 0 1px rgba(13, 12, 10, .4) !important; }
   #intro .chrome{background:transparent!important;background-image:none!important;-webkit-text-fill-color:currentColor!important}
   #intro .applogo,#intro .logo img,#intro img{filter:none!important;box-shadow:none!important}
   #intro .desk,#intro .home{filter:grayscale(1) contrast(1.02)!important}
@@ -1891,7 +1905,7 @@
     const items = WHATS_NEW.items
     tween(sky, 'bokeh', .6, 1500); focus(2, 1100); leak(.6, -1, 1800)
     const V = esc(version || WHATS_NEW.version)
-    const s = scene(`<div class="new nw4"><div class="lh"><span class="eyebrow chrome">New in Lumen ${V}</span><div class="bigv">${V}</div><h1>Finished, in paper and ink.</h1><p class="lede">${items.length} things to try first, all of them already waiting in your browser.</p></div>
+    const s = scene(`<div class="new nw4"><div class="lh"><span class="eyebrow chrome">New in Lumen ${V}</span><div class="bigv">${V}</div><h1>Smoother, softer, clearer.</h1><p class="lede">${items.length} things to try first, all of them already waiting in your browser.</p></div>
       <div class="bento">${items.map((it, i) => `<div class="it glass sweep${i === 0 ? ' hero' : ''}${i === items.length - 1 && items.length % 2 === 0 ? ' last' : ''}" style="--sd:${1.3 + i * .08}s"><div class="k">${ICONS[it.icon] || ''}</div><span>${esc(it.text)}</span><b class="no2">${String(i + 1).padStart(2, '0')}</b><i class="wmk">${ICONS[it.icon] || ''}</i></div>`).join('')}</div></div>`, 'flat')
     lensAll(s)
     // 4.4.10: a long version (4.4.10) eases down in size to fit its column, so the note cards never cover it
@@ -1903,6 +1917,11 @@
     anim(s.querySelector('.bigv'), [{ opacity: 0, transform: 'translateX(-40px) scale(1.5)' }, { opacity: 1, transform: 'scale(.98)', offset: .5 }, { opacity: 1, transform: 'none' }], { duration: 1100, delay: 120, easing: 'cubic-bezier(.16,1,.3,1)' })
     setTimeout(() => { if (!skip) { SFX.count(3); pop(.16, 4) } }, 260)
     slamIn(s.querySelector('h1'), { from: 1.2, ms: 900, k: 10 }); setTimeout(() => { if (!skip) { SFX.hit(1); pop(.1, 2) } }, 60)
+    // 4.6.1: the title is wiped in by the new, slower flow: a paper circle grows from the left of the headline over
+    // .7 s, then the words show through it as it leaves (transform and opacity only, once)
+    if (!still) { const h = s.querySelector('h1'); h.style.position = 'relative'; h.style.isolation = 'isolate'; h.style.overflow = 'hidden'; h.style.paddingBottom = '.12em'
+      const f = document.createElement('i'); f.className = 'flowin'; f.setAttribute('aria-hidden', 'true'); h.appendChild(f)
+      anim(f, [{ transform: 'translate(-50%,-50%) scale(0)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: .55 }, { transform: 'translate(-50%,-50%) scale(1.02)', opacity: 0 }], { duration: 1300, delay: 520, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' }) }
     anim(s.querySelector('.lede'), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 900, delay: 700 })
     s.querySelectorAll('.it').forEach((el, i) => {
       const fromX = 60 + (i % 2) * 30

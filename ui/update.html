@@ -665,16 +665,21 @@
   @keyframes mli{from{transform:translateX(-8px);opacity:0}}
   .meta,#m1,#m2,.lft{color:var(--m-fg3)!important;font-family:var(--sans)!important}
   /* buttons: an ink pill and a hairline pill; colour flows up into them from the pointer */
-  .btn,.row .lnk{position:relative;overflow:hidden;isolation:isolate;border-radius:999px!important;font:500 13px var(--sans)!important;letter-spacing:0!important;filter:none!important;animation:none!important;
-    transition:color .42s var(--m-ease),box-shadow .42s var(--m-ease)!important}
+  .btn,.row .lnk{position:relative;overflow:hidden;isolation:isolate;contain:paint;border-radius:999px!important;font:500 13px var(--sans)!important;letter-spacing:0!important;filter:none!important;animation:none!important;
+    transition:color var(--flow-flip-out) var(--flow-ease),box-shadow var(--flow-out) var(--flow-ease)!important}
   .btn{background:var(--m-solid)!important;color:var(--m-on-solid)!important;box-shadow:none!important}
   .row .lnk{background:transparent!important;color:var(--m-fg)!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important}
   .btn::after,.row .lnk::after{display:none!important}
   .btn::before,.row .lnk::before{content:""!important;display:block!important;position:absolute!important;z-index:-1!important;left:var(--fx,50%)!important;top:var(--fy,100%)!important;inset:auto!important;width:260%!important;height:auto!important;aspect-ratio:1;min-width:120px;
-    border-radius:50%!important;pointer-events:none;background:var(--accent)!important;opacity:1!important;filter:none!important;mask:none!important;-webkit-mask:none!important;animation:none!important;transform:translate(-50%,-50%) scale(0)!important;transition:transform .42s var(--m-ease)!important}
+    border-radius:50%!important;pointer-events:none;background:var(--accent)!important;opacity:1!important;filter:none!important;mask:none!important;-webkit-mask:none!important;animation:none!important;transform:translate(-50%,-50%) scale(0)!important;transition:transform var(--flow-out) var(--flow-ease)!important}
   .btn::before{left:var(--fx,50%)!important;top:var(--fy,100%)!important}
   .row .lnk::before{background:var(--m-solid)!important;left:var(--fx,50%)!important;top:var(--fy,100%)!important}
-  .btn:hover::before,.row .lnk:hover::before{transform:translate(-50%,-50%) scale(1)!important}
+  .btn:hover::before,.row .lnk:hover::before{transform:translate(-50%,-50%) scale(1)!important;transition:transform var(--flow-in) var(--flow-ease)!important}
+  /* 4.6.1: slower, so you see it flow: in over .7 s, out over .45 s; the label flips at about 30% of the fill */
+  :root{--flow-in: .7s; --flow-out: .45s; --flow-ease: cubic-bezier(.2, .8, .2, 1); --flow-flip: .16s; --flow-flip-at: .06s; --flow-flip-out: .2s;}
+  :where(.btn,.row .lnk):hover{transition:color var(--flow-flip) ease var(--flow-flip-at),box-shadow var(--flow-in) var(--flow-ease)!important}
+  :where(.btn,.row .lnk):hover *{transition-property:transform,opacity!important}
+  @media (prefers-reduced-motion:reduce){:root{--flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s;}}
   .btn:hover{color:#fff!important}
   .row .lnk:hover{color:var(--m-on-solid)!important;box-shadow:inset 0 0 0 1px var(--m-solid)!important}
   .error .btn{background:#a8323f!important;color:#fff!important}
@@ -729,6 +734,16 @@
   .hint{display:inline-flex;align-items:center;gap:5px;font:400 11px var(--sans);color:var(--m-fg3)}
   .hint kbd{font:500 10px var(--sans);padding:2px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--m-line2);color:var(--m-fg2);background:none}
   @media (prefers-reduced-motion:reduce){.stp li,.stp li::after,.ppct{transition:none!important}}
+  /* 4.6.1 (audit L-04, L-12): while the update downloads, Later is the filled button and Cancel download a quiet text
+     button; the verified check is ink with an emerald tick, never bright blue (a long note keeps its full text as its title) */
+  .dl-busy #go{background:transparent!important;color:var(--m-fg2)!important;box-shadow:none!important;padding:0 12px!important}
+  .dl-busy #go::before{background:var(--m-tint,rgba(21,19,15,.06))!important}
+  .dl-busy #go:hover{color:var(--m-fg)!important}
+  .dl-busy #later{background:var(--m-solid)!important;color:var(--m-on-solid)!important;box-shadow:none!important}
+  .dl-busy #later::before{background:color-mix(in srgb,var(--accent) 72%,#000)!important}
+  .dl-busy #later:hover{color:#fff!important}
+  .chip.ok,.verified .chip.ok{background:transparent!important;background-image:none!important;color:var(--m-fg)!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important;text-shadow:none!important}
+  .chip.ok svg{color:#1f6b52!important}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">
@@ -753,7 +768,7 @@
         <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="ver gl" id="ver"><span class="chip" id="from"></span><div class="bar" id="bar"><i id="fill"></i></div><svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5"/></svg><span class="chip v" id="to"></span></div>
-    <div class="np gl"><div class="nh"><span id="nh">What is new</span><em id="nc"></em></div><ul class="notes" id="notes"></ul></div>
+    <div class="np gl"><div class="nh"><span id="nh">What's new</span><em id="nc"></em></div><ul class="notes" id="notes"></ul></div>
     <div class="row">
       <div class="lft"><div class="meta" id="m1"></div><span id="m2"></span></div>
       <button class="lnk gl" id="later">Later</button>
@@ -769,6 +784,7 @@
       <div class="cv"><span class="chip" id="dfrom"></span><svg class="arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5"/></svg><span class="chip v" id="dto"></span></div></div></div>
   <div class="rail" id="rail"><div class="rl"><i id="rfill"></i></div><span class="on">Install</span><span>Swap in</span><span>Restart</span></div>
   <i class="flash"></i><i class="ana"></i><i class="pt"></i></div>
+<script src="sounds.js"></script>
 <script>
 // 4.5: the flow fill on the buttons grows from where the pointer came in, and leaves where it went out
 for (const ev of ['pointerover', 'pointerout']) document.addEventListener(ev, e => { const b = e.target.closest && e.target.closest('.btn, .row .lnk'); if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
@@ -840,7 +856,11 @@ function curtainTimeline(u) {
     outT = setTimeout(() => $('#curtain').classList.add('out'), Math.max(0, left - 430))
   } else { arc.style.transition = 'stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)'; arc.style.strokeDashoffset = '0' }
 }
+// 4.6.1: interface sounds on the card's buttons (Settings, Appearance, Interface sounds)
+let SOUNDS = false
+if (window.LumenSounds) LumenSounds.init({ enabled: () => SOUNDS, hover: '.btn, .row .lnk', press: '.btn, .row .lnk, button' })
 function paint(u) {
+  if (u && 'sounds' in u) SOUNDS = !!u.sounds
   U = u
   if (/^#[0-9a-f]{6}$/i.test(u.accent || '')) document.documentElement.style.setProperty('--accent', u.accent)
   if (u.status === 'ready' && lastStatus && lastStatus !== 'ready') { setTimeout(() => { card.classList.add('ready-now'); burst(); setTimeout(() => card.classList.remove('ready-now'), 1200) }, 30) }
@@ -881,7 +901,7 @@ function paint(u) {
   $('#fill').style.width = pct + '%'; $('#edge').style.width = (u.status === 'uptodate' ? 0 : pct) + '%'
   $('#m1').textContent = u.status === 'downloading' && u.size ? `${fmt(u.bytes || 0)} of ${fmt(u.size)}  ·  ${u.progress || 0}%` : u.status === 'checking' ? 'Asking GitHub' : u.status === 'verifying' ? 'Checking the fingerprint' : u.status === 'unpacking' ? 'Unpacking' : ''
   $('#m2').textContent = u.lastCheck ? `Checked ${new Date(u.lastCheck).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''
-  $('#nh').textContent = u.latest && u.status !== 'uptodate' ? `What is new in ${v(u.latest)}` : 'What is new'
+  $('#nh').textContent = u.latest && u.status !== 'uptodate' ? `What\'s new in ${v(u.latest)}` : 'What\'s new'
   $('#nc').textContent = notes.length ? `${notes.length} ${notes.length === 1 ? 'change' : 'changes'}` : ''
   const key = v(u.latest) + notes.join('|')
   if (key !== notesKey) { notesKey = key; $('#notes').innerHTML = notes.map((n, i) => `<li style="animation-delay:${.15 + i * .06}s" title="${esc(n)}">${esc(n)}</li>`).join('') }
@@ -894,12 +914,14 @@ function paint(u) {
   if (hint && u.status !== 'uptodate') $('#m2').innerHTML = `<span class="hint"><kbd>Return</kbd>${hint}${u.status === 'ready' ? '' : '<kbd>Esc</kbd>later'}</span>`
   const b = $('#go'); b.disabled = false
   if (u.status === 'ready') b.textContent = 'Restart now'
-  else if (busy && u.status !== 'checking') b.textContent = 'Cancel'
+  else if (busy && u.status !== 'checking') b.textContent = 'Cancel download'
   else if (u.status === 'error') b.textContent = 'Try again'
   else if (u.status === 'checking') { b.textContent = 'Checking'; b.disabled = true }
   else if (u.status === 'uptodate') b.textContent = 'Done'
   else b.textContent = 'Update now'
   $('#later').textContent = u.status === 'ready' ? 'When I quit' : 'Later'
+  // 4.6.1: while it downloads, Later is the filled button and Cancel download a quiet one (audit L-04)
+  document.body.classList.toggle('dl-busy', !!busy && u.status !== 'checking' && u.status !== 'ready')
   $('#later').style.display = u.status === 'uptodate' ? 'none' : ''
   $('#skip').style.display = (u.status === 'available' || u.status === 'ready') ? '' : 'none'
 }

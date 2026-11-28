@@ -319,8 +319,8 @@
 .synccap span { display: block; margin-top: 4px; color: var(--fg2); font-size: 13.5px; }
 .whatsyncs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 26px 22px; }
 .steps { counter-reset: st; }
-.steps > .row { padding-left: 74px; }
-.steps > .row::after { counter-increment: st; content: counter(st); position: absolute; left: 26px; top: 50%; margin-top: -16px; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center;
+.steps > .row { padding-left: 74px; counter-increment: st; }
+.steps > .row::after { content: counter(st); position: absolute; left: 26px; top: 50%; margin-top: -16px; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center;
   font: 800 14px/1 var(--display); color: var(--on-accent, #fff); background: linear-gradient(180deg, rgba(255,255,255,.3), transparent 55%), var(--nova); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 5px 14px var(--a30); }
 .folderchip { display: inline-flex; align-items: center; gap: 7px; max-width: 240px; height: 34px; padding: 0 12px 0 8px; border-radius: 999px; background: var(--glass2); box-shadow: var(--spec), var(--rim); color: var(--fg2); overflow: hidden; }
 .folderchip svg { width: 16px; height: 16px; flex: none; color: var(--accent); }

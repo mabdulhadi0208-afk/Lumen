@@ -138,14 +138,29 @@ function shell(active) {
     const old = $('#main'), m = document.createElement('main'); m.className = 'main rise'; m.id = 'main'
     old.replaceWith(m)
     document.title = active === 'general' ? 'Settings' : (SECTIONS.find(s => s[0] === active) || [, 'Settings'])[1]
-    stagger(m); hashGlow()
+    stagger(m); hashGlow(); navGlide(keep)
     return m
   }
   root.innerHTML = `<div class="shell"><nav class="nav"><div class="navhead"><img class="navlogo" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><h1>Lumen</h1></div><div class="navsearch">${ICONS.search}<input type="search" id="setq" placeholder="Search settings" spellcheck="false" autocomplete="off"><kbd>/</kbd></div>${SECTIONS.map(([id, label, icon]) => `${NAV_GROUPS[id] ? `<div class="navgrp">${NAV_GROUPS[id]}</div>` : ''}<a data-sec="${id}" title="${label}" href="${id === 'history' || id === 'bookmarks' || id === 'readlater' || id === 'downloads' || id === 'passwords' || id === 'extensions' || id === 'parcels' ? 'lumen://' + id : 'lumen://settings/' + id}" class="${id === active ? 'on' : ''}" style="--ic:${SEC_HUE[id] || 'var(--accent)'}">${ICONS[icon]}${label}</a>`).join('')}<div class="navfoot"><b>Lumen ${esc(VERSION || '')}</b></div></nav><main class="main rise" id="main"></main></div>`
   document.title = active === 'general' ? 'Settings' : (SECTIONS.find(s => s[0] === active) || [, 'Settings'])[1]
   bindSettingsSearch(active)
-  stagger($('#main')); hashGlow()
+  stagger($('#main')); hashGlow(); navGlide(root.querySelector('.shell > .nav'), true)
   return $('#main')
+}
+// 4.6.1: the Settings sidebar's selection glides from section to section: one card under the links moves with a
+// transform (pages/maison46.css, .nav-hl), the links stay still. Motion Off and reduced motion: it jumps.
+function navGlide(nav, instant) {
+  if (!nav) return
+  let hl = nav.querySelector(':scope > .nav-hl')
+  if (!hl) { hl = document.createElement('i'); hl.className = 'nav-hl'; hl.setAttribute('aria-hidden', 'true'); nav.prepend(hl); instant = true }
+  const a = nav.querySelector('a[data-sec].on'); if (!a) { hl.style.opacity = '0'; return }
+  const nb = nav.getBoundingClientRect(), ab = a.getBoundingClientRect()
+  const x = ab.left - nb.left + nav.scrollLeft - nav.clientLeft, y = ab.top - nb.top + nav.scrollTop - nav.clientTop
+  const still = instant || document.body.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  hl.classList.toggle('still', still)
+  hl.style.width = ab.width + 'px'; hl.style.height = ab.height + 'px'
+  hl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`; hl.style.opacity = '1'
+  if (still) { void hl.offsetWidth; requestAnimationFrame(() => hl.classList.remove('still')) }
 }
 // arriving from a search result: scroll to that setting and make it glow
 function hashGlow() {
@@ -414,7 +429,7 @@ function appearance(m) {
     <div class="ftiles">
       ${ft('compact', !!S.compact, 'Compact mode', 'Thinner bars and tabs, more room for the page.', 'minus', 40, '<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>')}
       ${ft('bookmarksBar', S.bookmarksBar !== false, 'Bookmarks bar', 'Shows your bookmarks under the address bar when tabs are on top.', 'star', 90, `${chip(ICONS.star + 'Docs')}${chip(ICONS.star + 'Mail')}${chip(ICONS.star + 'News')}`)}
-      ${ft('uiSounds', !!S.uiSounds, 'Interface sounds', 'Soft pops when you open, close and switch tabs.', 'speaker', 140, `${faIc('speaker')}${chip('pop', 'ac')}${chip('tick')}`)}
+      ${ft('uiSounds', !!S.uiSounds, 'Interface sounds', 'Soft ticks when you point at buttons, soft clicks when you press them, and pops when you open, close and switch tabs.', 'speaker', 140, `${faIc('speaker')}${chip('pop', 'ac')}${chip('tick')}`)}
     </div>
   </div>
   <div class="card"><h3>BROWSER THEME</h3>
@@ -683,6 +698,23 @@ function weekBars(all) {
 function topHosts(list, n) { const c = new Map(); for (const h of list) { const k = hostOf(h.url); if (k) c.set(k, (c.get(k) || 0) + (h.visits || 1)) } return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]) }
 // 4.4.22: one time formatter for every row (toLocaleTimeString made a new one for each of up to 500 rows)
 const HTIME = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })
+// site:github.com before:2026-11-01 after:2026-10-01 today yesterday, in any order, mixed with words
+function histOps(q) {
+  const o = { text: '', site: '', before: null, after: null }, words = []
+  const day = s => { const m = String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!m) return null; return new Date(+m[1], +m[2] - 1, +m[3]).getTime() }
+  const d0 = new Date().setHours(0, 0, 0, 0)
+  for (const w of String(q).trim().split(/\s+/).filter(Boolean)) {
+    let m
+    if ((m = w.match(/^site:(.+)$/i))) o.site = m[1].toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')
+    else if ((m = w.match(/^before:(.+)$/i)) && day(m[1]) != null) o.before = day(m[1])
+    else if ((m = w.match(/^after:(.+)$/i)) && day(m[1]) != null) o.after = day(m[1])
+    else if (/^today$/i.test(w)) o.after = d0
+    else if (/^yesterday$/i.test(w)) { o.after = d0 - 864e5; o.before = d0 }
+    else words.push(w)
+  }
+  o.text = words.join(' ')
+  return o
+}
 async function historyPage(m) {
   if (location.hash === '#archive') return archivePage(m)
   if (location.hash === '#highlights') return highlightsPage(m)
@@ -691,10 +723,15 @@ async function historyPage(m) {
   const top = topHosts(all.filter(h => h.t >= day0 - 6 * 864e5), 5)
   m.innerHTML = `<h2>History</h2><p class="lead">Everything you have visited, searchable. It stays on this device.</p>${libTabs('history')}
     ${glance([[String(today), today === 1 ? 'Page today' : 'Pages today', 'clock', 0], [String(week), week === 1 ? 'Page this week' : 'Pages this week', 'layers', 60, 'wkgl', weekBars(all)], [top.length ? esc(top[0].replace(/^www\./, '')) : 'Nothing yet', 'Where you spend time', 'star', 120, '', top.length ? `<span class="favs">${top.map(h => fav('https://' + h)).join('')}</span>` : '']])}
-    <div class="toolbar"><input type="search" id="q" placeholder="Search history"><button class="btn" id="clr">${ICONS.trash}Clear browsing data</button></div><div id="out"></div>`
+    <div class="toolbar"><input type="search" id="q" placeholder="Search history, or try site:github.com, today, before:2026-11-01" title="Operators: site:example.com, before:YYYY-MM-DD, after:YYYY-MM-DD, today, yesterday"><button class="btn" id="clr">${ICONS.trash}Clear browsing data</button></div><div id="out"></div>`
   bindLibTabs(m)
   const draw = async q => {
-    const list = q ? await L.invoke('history', q) : all
+    // 4.6.1: search operators. site:host, before:date, after:date, today, yesterday; the rest is the usual search
+    const op = histOps(q || '')
+    let list = op.text ? await L.invoke('history', op.text) : all
+    if (op.site) list = list.filter(h => hostOf(h.url).replace(/^www\./, '').toLowerCase().endsWith(op.site))
+    if (op.before != null) list = list.filter(h => h.t < op.before)
+    if (op.after != null) list = list.filter(h => h.t >= op.after)
     if (!list.length) { $('#out').innerHTML = `<div class="empty">${q ? noMatch(q) : 'Nothing here yet. Pages you visit show up here, newest first.'}</div>`; return }
     let html = '', cur = null, n = 0, run = null
     const days = new Map(); for (const h of list) { const lab = dayLabel(h.t); days.set(lab, (days.get(lab) || 0) + 1) }
@@ -802,7 +839,7 @@ async function parcelsPage(m) {
       <button class="btn sm primary" data-act="open">${p.url ? 'Open order' : 'Track'}</button>
       <div class="pmore"><button class="ib" data-act="edit" title="Edit">${ICONS.tune || ICONS.gear}</button>${p.number ? `<button class="ib" data-act="copy" title="Copy tracking number">${ICONS.link || ''}</button>` : ''}${p.url && p.track ? `<button class="ib" data-act="track" title="Carrier page">${ICONS.globe}</button>` : ''}<button class="ib" data-act="${p.status === 'delivered' ? 'undeliver' : 'deliver'}" title="${p.status === 'delivered' ? 'Not delivered yet' : 'Mark delivered'}">${p.status === 'delivered' ? ICONS.reload : ICONS.check || ICONS.starFill}</button><button class="ib" data-act="del" title="Remove">${ICONS.close}</button></div></div>` }
     $('#plist').innerHTML = list.length ? (act.length ? `<div class="daylabel">On the way  <b>${act.length}</b></div><div class="card list">${act.map(row).join('')}</div>` : (q ? '' : `<div class="empty">Nothing on the way right now.</div>`)) + (done.length ? `<div class="daylabel">Delivered</div><div class="card list">${done.map(row).join('')}</div>` : '') + (q && !f.length ? '<div class="empty">No parcels match that.</div>' : '')
-      : `<div class="empty big"><div class="pc-hero">${ICONS.box}</div>Nothing on the way. ${S.parcelsAuto === true ? 'Orders you place will show up here.' : 'Add a tracking number, or turn on saving orders automatically.'}<div class="ptips"><b>Tips</b><span>Right-click a tracking number on any page and pick Track Parcel.</span><span>Paste a tracking number in the address bar or command bar.</span><span>Lumen knows ${'over 160'} carriers and finds most of them by the number alone.</span></div></div>`
+      : `<div class="empty big"><div class="pc-hero">${ICONS.box}</div>Nothing on the way. ${S.parcelsAuto === true ? 'Orders you place will show up here.' : 'Add a tracking number, or turn on saving orders automatically.'}<div class="ptips"><b>Tips</b><span>Right-click a tracking number on any page and pick Track Parcel.</span><span>Paste a tracking number in the address bar or command bar.</span><span>Lumen knows ${'more than 400'} carriers and finds most of them by the number alone.</span></div></div>`
   }
   m.innerHTML = `<h2>Parcels</h2><p class="lead">Everything on its way to you. Parcels stay here until they are delivered.</p>
     <div class="toolbar"><button class="btn primary" id="padd">${ICONS.plus} Track a parcel</button><input type="search" id="pq" placeholder="Search parcels"><button class="btn" id="pref">Check all now</button>
@@ -925,7 +962,7 @@ async function readLaterPage(m) {
   const draw = () => {
     const sites = new Set(list.map(x => hostOf(x.url))).size, oldest = list.length ? Math.min(...list.map(x => x.t)) : 0
     $('#rlglance').innerHTML = glance([[String(list.length), list.length === 1 ? 'Page saved' : 'Pages saved', 'book', 70], [String(sites), sites === 1 ? 'Site' : 'Sites', 'globe', 130], [oldest ? shortAgo(oldest) : 'Nothing yet', 'Oldest one saved', 'clock', 200, oldest && Date.now() - oldest > 7 * 864e5 ? 'warn' : '']])
-    $('#rlall').disabled = !list.length
+    $('#rlall').disabled = !list.length; document.querySelectorAll('#rlsort button').forEach(b => { b.disabled = !list.length })
     const f = list.filter(x => !q || (x.title + ' ' + x.url).toLowerCase().includes(q)).sort((a, b) => sort === 'new' ? b.t - a.t : a.t - b.t)
     $('#out').innerHTML = f.length ? `<div class="rlgrid">${f.map(x => pageTile(x, 'rlc' + (Date.now() - x.t > 7 * 864e5 ? ' old' : ''), `<span class="grow">${esc(hostOf(x.url).replace(/^www\./, ''))}</span><button class="btn sm primary" data-open>Read now</button>`, `<span class="rl-age"><i></i>Saved ${shortAgo(x.t)}</span>`).replace('<div class="d">' + esc(hostOf(x.url).replace(/^www\./, '')) + '</div>', '')).join('')}</div>`
       : `<div class="empty">${q ? noMatch(q) : `Nothing saved for later. On any page press ${MOD()} Shift D, and it waits here until you are ready.`}</div>`
@@ -1044,7 +1081,8 @@ async function downloadsPage(m) {
   const paint = () => {
     const busy = list.filter(d => d.state === 'progressing'), total = list.filter(d => d.state === 'completed').reduce((s, d) => s + (d.total || d.received || 0), 0)
     const rate = busy.reduce((s, d) => s + (d.paused ? 0 : d.speed || 0), 0)
-    const g = glance([[String(list.length), list.length === 1 ? 'File' : 'Files', 'download', 0], [fmtBytes(total), 'Downloaded', 'box', 70], [String(busy.length), busy.length ? (rate > 0 ? fmtRate(rate) + ' right now' : 'Downloading now') : 'All done', 'reload', 150, busy.length ? 'dlbusy' : 'good']])
+    const g = glance([[String(list.length), list.length === 1 ? 'File' : 'Files', 'download', 0], [fmtBytes(total), 'Downloaded', 'box', 70], [String(busy.length), busy.length ? (rate > 0 ? fmtRate(rate) + ' right now' : 'Downloading now') : list.length ? 'All done' : 'Nothing yet', 'reload', 150, busy.length ? 'dlbusy' : list.length ? 'good' : 'zero']])
+    { const c = $('#clr'); if (c) c.disabled = !list.some(d => d.state !== 'progressing') }
     if (g !== lastG) { lastG = g; $('#dlglance').innerHTML = g }
     // the kind filters: only kinds you have, each with its count (drawn again only when a count changes)
     const counts = {}; for (const d of list) { const k = dlKindOf(d); counts[k] = (counts[k] || 0) + 1 }
@@ -1333,3 +1371,5 @@ new MutationObserver(decorate).observe(root, { childList: true, subtree: true })
   const at = e => { const t = e.target && e.target.closest ? e.target.closest(FLOW) : null; if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return; const r = t.getBoundingClientRect(); t.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); t.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }
   document.addEventListener('pointerover', at, { passive: true }); document.addEventListener('pointerout', at, { passive: true })
 })()
+// 4.6.1: interface sounds on Lumen's own pages (ui/sounds.js; Settings, Appearance, Interface sounds)
+if (window.LumenSounds) LumenSounds.init({ enabled: () => S.uiSounds !== false && !!S.uiSounds, hover: '.btn, .chip, .fchip, .allowchip, .hm-act, .pill, .getapp, .hm-cust', press: 'button, .btn, .chip, .fchip, .allowchip, .pill, .hm-act, .getapp, .hm-cust, .ftile, .navitem, a[role=button], [role=button], [data-seg] > *', toggle: 'input[type=checkbox]' })

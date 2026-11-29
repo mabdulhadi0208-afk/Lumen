@@ -44,7 +44,7 @@
     shortcuts: { name: 'Shortcuts', icon: 'star', span: 4, hue: 0 },
     stats: { name: 'Blocked today', icon: 'shield', span: 2, hue: 140 },
     recent: { name: 'Jump back in', icon: 'clock', span: 4, hue: 40, key: 'ntpRecent' },
-    apps: { name: 'Surge and Koi', icon: 'bolt', span: 2, hue: 290 },
+    apps: { name: 'Koi', icon: 'bolt', span: 2, hue: 290 },
     later: { name: 'Read later', icon: 'book', span: 3, hue: 70, key: 'ntpReadLater' },
     parcels: { name: 'Parcels', icon: 'box', span: 3, hue: 200, key: 'ntpParcels' },
     focus: { name: 'Focus', icon: 'hourglass', span: 2, hue: 320 },
@@ -367,7 +367,7 @@
     const list = tab === 'closed' ? closed.slice(0, 4).map(c => rowHTML({ url: c.url, title: c.title, t: 0 }, false, 'Reopen')) : H.recent.map(h => rowHTML(h))
     return `${head('recent', 'Pick up where you left off', seg)}<div class="hm-rows">${list.length ? list.join('') : '<p class="hm-empty">Pages you visit show up here.</p>'}</div>`
   }
-  R.later = () => `${head('later', 'Read later', H.laterCount > 4 ? `<span class="hm-note">${H.laterCount} saved</span>` : '')}<div class="hm-rows" id="rl">${H.later.length ? H.later.map(h => rowHTML(h, true)).join('') : `<p class="hm-empty">Press ${cmdKey()} Shift S on any page to save it for later.</p>`}</div>`
+  R.later = () => `${head('later', 'Read later', H.laterCount > 4 ? `<span class="hm-note">${H.laterCount} saved</span>` : '')}<div class="hm-rows" id="rl">${H.later.length ? H.later.map(h => rowHTML(h, true)).join('') : `<p class="hm-empty">Press ${LKeys.caps('Cmd Shift D')} on any page to save it for later.</p>`}</div>`
   R.parcels = () => {
     const auto = S.parcelsAuto === true, list = H.parcels
     return `${head('parcels', 'Parcels', `<a class="hm-more" href="lumen://parcels">See all</a>`)}<div class="pc-list" id="pc">
@@ -379,7 +379,7 @@
     </div>`
   }
   const appState = a => a.running ? ['Running', 'on'] : a.enabled ? ['Starting after restart', 'wait'] : ['Off', 'off']
-  R.apps = () => `${head('apps', 'Surge and Koi', `<a class="hm-more hm-icob" href="lumen://settings/apps" title="Surge and Koi settings" aria-label="Surge and Koi settings">${ICONS.gear}</a>`)}<div class="ap-list" id="apps">${H.apps.map(a => { const [t, c] = appState(a); return `<button class="ap ${c}" data-app="${esc(a.id)}"><span class="ap-logo">${appLogo(a.id)}</span><span class="ap-b"><b>${esc(a.name)}</b><i class="ap-st"><s></s>${t}</i></span></button>` }).join('')}</div>`
+  R.apps = () => `${head('apps', 'Koi', `<a class="hm-more hm-icob" href="lumen://settings/apps" title="Get Koi" aria-label="Get Koi">${ICONS.gear}</a>`)}<div class="ap-list" id="apps">${H.apps.map(a => { const [t, c] = appState(a); return `<button class="ap ${c}" data-app="${esc(a.id)}"><span class="ap-logo">${appLogo(a.id)}</span><span class="ap-b"><b>${esc(a.name)}</b><i class="ap-st"><s></s>${t}</i></span></button>` }).join('')}</div>`
   R.weather = () => {
     const w = H.weather, city = (S.ntpWeather || '').trim()
     if (!city || (w && w.error === 'notfound')) return `${head('weather')}<form class="wx-set" id="wxform"><p>${w && w.error === 'notfound' ? `No place called ${esc(city)}. Try another spelling.` : 'Type your city. Lumen asks Open-Meteo for its weather; it never uses your location.'}</p><div><input id="wxcity" placeholder="City" value="${esc(city)}" spellcheck="false" autocomplete="off" maxlength="80"><button class="btn primary">Show</button></div></form>`
@@ -495,9 +495,9 @@
     if (!n || still()) return
     const to = +n.dataset.n; if (!to) { n.textContent = '0'; return }
     // counts up on the wall clock (an ease-out with a tiny overshoot), so a slow frame never leaves it short
-    const t0 = performance.now(), dur = 1100
+    const t0 = performance.now(), dur = 1300
     const step = now => {
-      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3)
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4)
       n.textContent = Math.round(to * e).toLocaleString('en-US')
       if (k < 1 && n.isConnected) requestAnimationFrame(step)
     }
@@ -889,7 +889,7 @@
     <div id="wlist">${all.map(id => `<div class="drow wrow"><label class="wr-top"><span><em style="--ic:oklch(from var(--accent) l c calc(h + ${WIDGETS[id].hue}))">${ic(WIDGETS[id].icon)}</em>${esc(WIDGETS[id].name)}</span><span class="switch"><input type="checkbox" data-wsw="${id}" ${widgetOn(id) ? 'checked' : ''}><span></span></span></label><div class="wsz" aria-label="Size of ${esc(WIDGETS[id].name)}">${SIZES.map(([n, l]) => `<button data-wsz="${id}" data-v="${n}" class="${spanOf(id) === n ? 'on' : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>
     <label class="dfield ${widgetOn('weather') ? '' : 'hidden'}" id="wxrow"><span>Weather city</span><input id="hmcity" placeholder="City" maxlength="80" value="${esc(S.ntpWeather || '')}" spellcheck="false" autocomplete="off"></label>
     <div class="dl">Keys</div>
-    <div class="dkeys"><span><kbd>/</kbd>Search</span><span><kbd>${cmdKey()} K</kbd>Command bar</span><span><kbd>${PLATFORM === 'darwin' ? 'Option' : 'Alt'} 1-9</kbd>Open a shortcut</span><span><kbd>Arrows</kbd>Move a widget by its grip</span></div>
+    <div class="dkeys"><span><kbd>/</kbd>Search</span><span>${LKeys.caps('Cmd K')}Command bar</span><span>${LKeys.caps('Option 1-9')}Open a shortcut</span><span><kbd>Arrows</kbd>Move a widget by its grip</span></div>
     <button class="btn dreset" id="hmreset">${ICONS.reload}Reset the layout</button>
   </aside>`
   }
@@ -1093,14 +1093,14 @@
           ${p ? `<span class="hm-badge" data-in>${ICONS.mask}Private window</span>` : `<p class="hm-date" id="date" data-in></p>`}
           ${p ? `<h1 class="hm-greet" id="greet" data-in>Browse <em>privately</em></h1>` : `<h1 class="hm-greet" id="greet" data-in></h1>`}
           <p class="hm-sub" id="hsub" data-in></p>
-          ${p ? '' : `<div class="hm-acts" id="acts"><button class="hm-act pri" data-act="ask" style="--i:0">${ICONS.sparkle}Ask Lumen</button><button class="hm-act" data-act="cmd" style="--i:1" aria-label="Command bar, ${cmdKey()} K">${ICONS.search}<kbd>${cmdKey()}</kbd><kbd>K</kbd></button><button class="hm-act" data-act="focus" style="--i:2">${ic('hourglass')}Focus</button><a class="hm-act" href="lumen://readlater" style="--i:3">${ICONS.book}Read later</a></div>`}
+          ${p ? '' : `<div class="hm-acts" id="acts"><button class="hm-act pri" data-act="ask" style="--i:0">${ICONS.sparkle}Ask Lumen</button><button class="hm-act" data-act="cmd" style="--i:1" title="Command bar (${LKeys.text('Cmd K')})">${ICONS.search}Commands</button><button class="hm-act" data-act="focus" style="--i:2">${ic('hourglass')}Focus</button><a class="hm-act" href="lumen://readlater" style="--i:3">${ICONS.book}Read later</a></div>`}
         </div>
       </header>
       <div class="hm-sbox" data-in><form class="hm-search hm-lq" id="sf" role="search">
         <span class="hm-sic">${ICONS.search}</span>
         <input id="q" autofocus placeholder="${p ? 'Search privately' : 'Search ' + esc(eng)} or type an address" spellcheck="false" autocomplete="off" aria-label="Search or type an address">
         <button type="button" class="hm-eng" id="keng" title="Search engine" aria-haspopup="listbox"><span>${esc(eng)}</span>${XI.chev}</button>
-        <button type="button" class="hm-k" id="kcmd" title="Open the command bar" aria-label="${cmdKey()} K"><kbd>${cmdKey()}</kbd><kbd>K</kbd></button>
+        <button type="button" class="hm-k" id="kcmd" title="Open the command bar" aria-label="${LKeys.text('Cmd K')}">${LKeys.caps('Cmd K')}</button>
         <button type="button" class="hm-ask" id="kask" title="Ask Lumen AI">${ICONS.sparkle}<span>Ask</span></button>
       </form><div class="hm-sug hm-glass" id="sug" role="listbox"></div><div class="hm-engs hm-glass" id="engs" role="listbox" aria-label="Search engine"></div></div>
       <section class="hm-pulse" id="pulse" aria-label="Your day">

@@ -33,8 +33,10 @@ $('#find-ic').innerHTML = ICONS.search
 if (INCOGNITO) { const pc = $('#privchip'); pc.innerHTML = `${ICONS.mask}<span>Private</span>`; pc.classList.add('show') }
 $('#btn-update').innerHTML = `<i class="up-orb">${ICONS.download}</i><span class="up-l">Restart</span><span class="up-more">&nbsp;to update</span>`
 $('#btn-update').title = 'A new Lumen is ready. Restart to update.'
-$('#kbd-newtab').textContent = IS_MAC ? 'Cmd T' : 'Ctrl T'
-$('#uhint').innerHTML = IS_MAC ? '<kbd>⌘</kbd><kbd>K</kbd>' : '<kbd>Ctrl</kbd><kbd>K</kbd>'
+LKeys.mac = IS_MAC
+// 4.6.2: every shortcut hint goes through LKeys (ui/icons.js): one order, one keycap per key
+$('#kbd-newtab').outerHTML = LKeys.caps('Cmd T').replace('<span class="keys"', '<span id="kbd-newtab" class="keys nt-keys"')
+$('#uhint').innerHTML = LKeys.caps('Cmd K')
 $('#uhint').addEventListener('click', e => { e.stopPropagation(); openCmd('newtab') })
 if (!IS_MAC) {
   $('#wincontrols').innerHTML = `<button data-w="close" class="x" title="Close">${ICONS.winClose}</button><button data-w="min" title="Minimize">${ICONS.winMin}</button><button data-w="max" title="Maximize">${ICONS.winMax}</button>`
@@ -681,7 +683,7 @@ const COMMANDS = [
   { t: 'Sort Tabs into Groups', s: () => `${K.opt} ${K.cmd} G`, k: ['group', 'sort tabs', 'organize', 'tidy'], i: 'tabs', run: () => api.do('autoGroup') },
   { t: 'Ungroup All Tabs', k: ['ungroup', 'remove groups'], i: 'tabs', run: () => api.do('ungroupAll') },
   { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'reader', run: () => api.do('reader') },
-  { t: 'Get Surge and Koi', k: ['surge', 'koi', 'notes', 'app switcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
+  { t: 'Get Koi', k: ['koi', 'app switcher', 'launcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
   { t: 'Parcels', s: () => `${K.opt} ${K.cmd} P`, k: ['parcels', 'packages', 'orders', 'delivery', 'shipping', 'tracking'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Track a Parcel', k: ['track', 'tracking number', 'parcel', 'package', 'ups', 'fedex', 'dhl', 'aramex', 'smsa'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Focus Mode', s: () => `${K.sh} ${K.cmd} F`, k: ['focus', 'zen', 'distraction', 'hide tabs', 'full'], i: 'sidebar', run: () => api.do('focusMode') },
@@ -856,7 +858,7 @@ function renderResults() {
   results.forEach((r, i) => {
     if (r.sec !== lastSec && r.sec) html += `<div class="sec">${esc(r.sec)}</div>`
     lastSec = r.sec
-    html += `<div class="res${i === sel ? ' sel' : ''}" data-i="${i}"><span class="ri">${r.icon}</span><span class="rt">${esc(r.title)}</span><span class="ru">${r.sub ? esc(r.sub) : ''}</span><span class="rk">${esc(r.key || '')}</span></div>`
+    html += `<div class="res${i === sel ? ' sel' : ''}" data-i="${i}"><span class="ri">${r.icon}</span><span class="rt">${esc(r.title)}</span><span class="ru">${r.sub ? esc(r.sub) : ''}</span><span class="rk">${/^(Cmd|Ctrl|Shift|Opt|Option|Alt)\b/.test(r.key || '') ? LKeys.caps(r.key) : esc(r.key || '')}</span></div>`
   })
   cmdResults.innerHTML = html
   const s = cmdResults.querySelector('.res.sel'); if (s) s.scrollIntoView({ block: 'nearest' })
@@ -1243,7 +1245,7 @@ function openShortcuts() {
     ['Lumen', [['Split view', `${K.sh} ${K.cmd} \\`], ['Toggle sidebar', `${K.sh} ${K.cmd} S`], ['Focus mode', `${K.sh} ${K.cmd} F`], ['Tabs on top / side', `${K.opt} ${K.cmd} S`], ['Lumen AI', `${K.sh} ${K.cmd} A`], ['AI: Ask / Do it for me', `${K.opt} ${K.cmd} A`], ['Copy clean link', `${K.sh} ${K.cmd} C`], ['Private window', `${K.sh} ${K.cmd} N`], ['This sheet', `${K.cmd} /`]]],
   ]
   // every key is its own keycap; gestures (clicks, swipes) get one soft chip
-  const keys = k => /click|finger/i.test(k) ? `<kbd class="gesture">${esc(k)}</kbd>` : `<span class="keys">${k.split(/\s+/).filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span>`
+  const keys = k => /click|finger/i.test(k) ? `<kbd class="gesture">${esc(k)}</kbd>` : /^Shift\s+[<>]/.test(k) ? `<span class="keys">${k.split(/\s+/).filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span>` : LKeys.caps(k)
   const gi = { Tabs: 'tabs', Navigate: 'arrowRight', Page: 'file', Lumen: 'sparkle' }
   const html = `<div class="sc-head chero">${heroBits('keyboard')}<span class="sc-orb">${ICONS.keyboard}</span><div class="grow"><b>Keyboard shortcuts</b><div class="sc-sub">Everything Lumen does, one keystroke away. Press ${K.cmd} / any time.</div></div><button class="ib sm" data-sc="close" title="Close">${ICONS.close}</button></div><label class="sc-find">${ICONS.search}<input id="scq" type="text" placeholder="Search shortcuts, like tab, find or split" autocomplete="off" spellcheck="false" aria-label="Search shortcuts"><kbd>Esc</kbd></label><div class="sc-grid">${groups.map(([g, rows]) => `<div class="sc-sec"><div class="mm-label sc-label"><span class="sc-gi">${ICONS[gi[g]]}</span>${g}</div>${rows.map(([l, k]) => `<div class="sc-row" data-find="${esc((g + ' ' + l + ' ' + k).toLowerCase())}"><span>${esc(l)}</span>${keys(k)}</div>`).join('')}</div>`).join('')}</div><div class="sc-none">No shortcut matches<small>Try a word like tab, find, split or reader</small></div>`
   if (overlayOpen === 'cmd') closeCmd(true)
@@ -1257,6 +1259,7 @@ function openShortcuts() {
   showOverlay('pop'); scrimS.to(0.4)
   popG.set({ s: 0.9, o: 0, y: 10 }).to({ s: 1, o: 1, y: 0 })
   novaStagger(pop.querySelectorAll('.sc-sec'), { step: 50, y: 8 })
+  if (window.LumenGlide) LumenGlide.track(pop.querySelector('.sc-grid'), '.sc-row', { cls: 'sc' })   // 4.6.2: the selection glides
   glassUnder(pop)
   api.do('focusUI')
   pop.onclick = e => { if (e.target.closest('[data-sc="close"]')) closePopover() }
@@ -1281,7 +1284,7 @@ function filterShortcuts(text) {
 }
 
 // ---------------------------------------------------------------- main menu
-const K = IS_MAC ? { cmd: 'Cmd', sh: 'Shift', opt: 'Opt' } : { cmd: 'Ctrl', sh: 'Shift', opt: 'Alt' }
+const K = IS_MAC ? { cmd: 'Cmd', sh: 'Shift', opt: 'Option' } : { cmd: 'Ctrl', sh: 'Shift', opt: 'Alt' }
 // ---------------------------------------------------------------- clipboard history (4.4.21)
 // Option V or Option C: what you copied lately, newest first. Enter or a click pastes it into the page, 1 to 9 paste
 // straight away, Shift Enter only copies, and Delete forgets one.
@@ -1336,7 +1339,7 @@ function mainMenuHTML(info) {
   const up = info.update || {}
   const updateLine = up.status === 'ready' ? `<div class="mm-update" data-mm="install">${ICONS.download}<span>Lumen ${esc(String(up.latest || '').replace(/^v/, ''))} is ready</span><b>Restart</b></div>`
     : up.status === 'downloading' ? `<div class="mm-update quiet">${ICONS.download}<span>Downloading update  ${Math.round((up.progress || 0))}%</span></div>` : ''
-  const item = (act, icon, label, keys, extra = '') => `<div class="item mm" data-mm="${act}"><span class="ri">${ICONS[icon]}</span><div class="grow">${label}</div>${extra}${keys ? `<kbd>${keys}</kbd>` : ''}</div>`
+  const item = (act, icon, label, keys, extra = '') => `<div class="item mm" data-mm="${act}"><span class="ri">${ICONS[icon]}</span><div class="grow">${label}</div>${extra}${keys ? LKeys.caps(keys) : ''}</div>`
   const html = `
     <div class="mm-head chero">${heroBits('sparkle')}<img class="mm-logo img" src="../pages/icon-${esc(settings.appIcon || 'default')}.png" alt=""><div class="grow"><div class="mm-title">Lumen${info.incognito ? ' <span class="mm-pill">Private</span>' : ''}</div><div class="mm-sub">Version ${esc(info.version || '')}</div></div><button class="ib sm" data-mm="settings" title="Settings">${ICONS.gear}</button></div>
     ${updateLine}
@@ -2058,6 +2061,7 @@ async function openTabGrid() {
   if (overlayOpen === 'cmd') closeCmd(true); else if (overlayOpen) closePopover(true)
   tcHide(); tgOpen = true; tgQ.value = ''
   tgRender(); tgEl.classList.add('show'); api.do('overlay', true)
+  if (window.LumenGlide) { const g = LumenGlide.track($('#tg-list'), '.tg-card', { cls: 'tg', pad: 4 }); if (g) g.hide() }   // 4.6.2: the selection glides
   requestAnimationFrame(() => { tgEl.classList.add('in'); tgQ.focus() })
   for (const t of S.tabs) api.do('tabThumb', t.id).then(d => { if (!d || !tgOpen) return; tgThumbs.set(t.id, d); const c = tgEl.querySelector(`.tg-card[data-id="${t.id}"] .tg-thumb`); const ph = c && c.querySelector('.tg-ph'); if (ph) ph.outerHTML = `<img src="${d}" alt="">` }).catch(() => {})
 }
@@ -2164,7 +2168,7 @@ var Tips = window.Tips = (() => {
     const m = String(s || '').match(/^(.*?)\s*\(([^()]+)\)\s*$/)
     if (m) {
       const parts = m[2].trim().split(/[+\s]+/).filter(Boolean)
-      if (parts.length && parts.length <= 5 && parts.every(p => KEYWORD.test(p)) && parts.some(p => /^(cmd|ctrl|shift|opt|alt|option|esc|enter|tab|space)$/i.test(p))) return { text: m[1], keys: parts.map(key) }
+      if (parts.length && parts.length <= 5 && parts.every(p => KEYWORD.test(p)) && parts.some(p => /^(cmd|ctrl|shift|opt|alt|option|esc|enter|tab|space)$/i.test(p))) return { text: m[1], keys: LKeys.list(parts.map(p => NAMED[p.toLowerCase()] || p)) }
     }
     return { text: String(s || ''), keys: [] }
   }

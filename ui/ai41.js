@@ -168,7 +168,7 @@ panel.innerHTML = `
       <div class="grow"><div class="a4-eye">Lumen AI<b id="ai-tier">Fast</b></div><div class="a4-title" id="ai-title">Ask anything</div></div>
       <button class="a4-ib" id="ai-clear" title="New chat">${ICONS.plus}</button><button class="a4-ib" id="ai-close" title="Close Lumen AI">${ICONS.close}</button>
     </div>
-    <div class="a4-ctx" id="ai-ctx"><span class="a4-fav" id="ai-fav"></span><span class="a4-ctx-t" id="ai-page"></span></div>
+    <div class="a4-ctx" id="ai-ctx"><span class="a4-fav" id="ai-fav"></span><span class="a4-ctx-t" id="ai-page"></span><button type="button" class="a4-ctx-x" id="ai-ctx-x" title="Leave this page out" aria-label="Leave this page out">${ICONS.close}</button></div>
   </div>
   <div class="ai-actions a4-chips">
     <button class="ai-chip" data-ai="summarize">${ICONS.book}<span>Summarize</span></button>
@@ -187,7 +187,7 @@ panel.innerHTML = `
     </div>
   </div>
   <div class="a4-quote" id="ai-quote" hidden><span>${AI_IC.quote}</span><div class="a4-quote-t" id="ai-quote-t"></div><button class="a4-ib sm" id="ai-quote-x" title="Remove">${ICONS.close}</button></div>
-  <form class="ai-input" id="ai-form"><textarea id="ai-q" rows="1" placeholder="Ask about this page"></textarea><button class="ai-send" id="ai-send" type="submit" title="Send">${ICONS.arrowRight}</button></form>
+  <form class="ai-input" id="ai-form"><textarea id="ai-q" rows="1" placeholder="Ask anything"></textarea><button class="ai-send" id="ai-send" type="submit" title="Send">${ICONS.arrowRight}</button></form>
   <div class="a4-foot">Answers can be wrong. Check what matters.</div>`
 const aiLog = $('#ai-log'), aiQ = $('#ai-q')
 
@@ -203,11 +203,14 @@ async function refreshAI(opts) {
 function paintCtx() {
   const c = convs.get(aiShown)
   const tabs = c && c.ctx === 'tabs'
-  $('#ai-title').textContent = tabs ? 'Your open tabs' : aiSt.web ? 'Ask this page' : 'Ask anything'
+  // 4.6.2: Lumen AI is an assistant first. The page is optional context under the title, with an x to leave it out
+  $('#ai-title').textContent = tabs ? 'Your open tabs' : 'Ask anything'
+  const off = !tabs && (!aiSt.web || (c && c.noPage))
+  $('#ai-ctx').hidden = off; $('#ai-ctx-x').hidden = tabs
   const t = (typeof S !== 'undefined' && S.tabs.find(x => x.id === aiShown)) || null
   $('#ai-page').textContent = tabs ? `${aiSt.tabs || ''} tabs in this window` : (aiSt.title || hostOf(aiSt.url || '') || 'New Tab')
   $('#ai-fav').innerHTML = tabs ? AI_IC.tabs : t ? favHTML(t) : ICONS.globe
-  aiQ.placeholder = tabs ? 'Ask about all your tabs' : aiSt.web ? 'Ask about this page' : 'Ask Lumen AI anything'
+  aiQ.placeholder = tabs ? 'Ask about all your tabs' : 'Ask anything'
   panel.querySelector('[data-ai="summarize"]').disabled = panel.querySelector('[data-ai="keypoints"]').disabled = !aiSt.web
 }
 function openAI() {
@@ -297,9 +300,20 @@ function paintMsg(m) {
   paintSources(m)
   paintBar(m)
 }
+// 4.6.2: a small line while Lumen AI searches the web, which stays as "Searched the web" once the answer starts
+function paintSearch(m) {
+  if (!m.el) return
+  let s = m.el.querySelector('.a4-searching')
+  if (!s) { s = document.createElement('div'); s.className = 'a4-searching'; s.innerHTML = `<span class="a4-sg">${ICONS.globe}</span><span class="a4-st"></span>`; m.el.insertBefore(s, m.el.firstChild) }
+  const done = !!m.searched || (m.state !== 'wait' && m.state !== 'stream')
+  s.classList.toggle('done', done)
+  s.querySelector('.a4-st').textContent = (done ? 'Searched the web' : 'Searching the web') + (m.search ? ' for "' + m.search.slice(0, 80) + '"' : '')
+}
 function paintSources(m) {
   const box = m.el.querySelector('.a4-src')
   const done = m.state !== 'stream' && m.state !== 'wait'
+  // web results the answer did not cite by passage still show as its sources
+  if (done && !m.cites.length && m.results && m.results.length && m.search != null) m.cites = [...new Map(m.results.map(r => [r.url, r])).values()].slice(0, 5).map((r, i) => ({ n: i + 1, web: true, url: r.url, title: r.title, quote: '' }))
   if (!m.cites.length || !done) { if (box.childNodes.length) box.textContent = ''; return }
   if (box.dataset.n === String(m.cites.length)) return
   box.dataset.n = m.cites.length; box.textContent = ''
@@ -309,7 +323,9 @@ function paintSources(m) {
   for (const c of m.cites.slice(0, 12)) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'a4-srcq'; b.dataset.n = c.n
     const n = document.createElement('b'); n.textContent = c.n
-    const q = document.createElement('span'); q.textContent = c.quote.length > 150 ? c.quote.slice(0, 150) + '...' : c.quote
+    const q = document.createElement('span')
+    if (c.web) { b.classList.add('web'); b.title = c.url; q.textContent = c.title || hostOf(c.url); const h = document.createElement('em'); h.textContent = hostOf(c.url); b.append(n, q, h); box.appendChild(b); continue }
+    q.textContent = c.quote.length > 150 ? c.quote.slice(0, 150) + '...' : c.quote
     b.append(n, q)
     if (multi && c.title) { const t = document.createElement('em'); t.textContent = c.title; b.appendChild(t) }
     box.appendChild(b)
@@ -402,7 +418,8 @@ async function aiRun(mode, text, opts = {}) {
   let c = convFor(tabId)
   if (mode === 'tabs' && c.ctx && c.ctx !== 'tabs') c = convFor(tabId, true)
   else if (c.ctx === 'tabs' && PAGE_MODES.has(mode)) c = convFor(tabId, true)
-  if (!c.ctx) c.ctx = mode === 'tabs' ? 'tabs' : TOOL.has(mode) ? (st.web ? 'page' : 'none') : st.web ? 'page' : 'none'
+  if (c.noPage && PAGE_MODES.has(mode)) { c = convFor(tabId, true) }
+  if (!c.ctx) c.ctx = mode === 'tabs' ? 'tabs' : TOOL.has(mode) ? (st.web ? 'page' : 'none') : st.web && !c.noPage ? 'page' : 'none'
   if (c.busy) api.do('aiStop', c.busy)
   let shown = mode === 'chat' ? text : LABELS[mode] || text, quote = ''
   if (['explain', 'define', 'rewrite', 'translate'].includes(mode) || TOOL.has(mode)) quote = text
@@ -416,7 +433,8 @@ function send(c, u, bot) {
   for (const m of c.msgs) m.last = false
   const id = 'r' + (++aiSeq)
   const b = bot || { role: 'bot' }
-  Object.assign(b, { req: id, raw: '', shown: 0, cites: [], state: 'wait', err: null, last: true, write: u.write, user: u, tabId: u.tabId })
+  if (b.el) { const sg = b.el.querySelector('.a4-searching'); if (sg) sg.remove() }
+  Object.assign(b, { search: undefined, searched: false, results: null, req: id, raw: '', shown: 0, cites: [], state: 'wait', err: null, last: true, write: u.write, user: u, tabId: u.tabId })
   if (b.md) { b.md._md = null; b.md.textContent = ''; b.md.dataset.err = '' ; b.el.querySelector('.a4-src').dataset.n = '' }
   if (b.el) b.el.dataset.id = id
   if (!bot) c.msgs.push(b)
@@ -442,6 +460,9 @@ api.on('ai', ev => {
   const m = reqs.get(ev.id)
   if (!m) return
   if (ev.start) { m.docs = ev.docs; return }
+  if (ev.searching != null) { m.search = ev.searching || m.search || ''; paintSearch(m); return }
+  if (ev.results) { m.results = (m.results || []).concat(ev.results); return }
+  if (ev.delta && m.search != null && !m.searched) { m.searched = true; paintSearch(m) }
   if (ev.delta) { m.raw += ev.delta.replace(/[\uE000\uE001]/g, ''); if (m.state === 'wait') m.state = 'stream'; if (onScreen(m)) kickReveal(); return }
   if (ev.cite) {
     if (!m.cites.some(c => c.n === ev.cite.n)) m.cites.push(ev.cite)
@@ -455,6 +476,7 @@ api.on('ai', ev => {
     else if (ev.stopped) m.state = 'stopped'
     else { m.state = 'done'; if (m.user && ev.prompt) m.user.prompt = ev.prompt }
     reqs.delete(ev.id)
+    if (m.search != null) { m.searched = true; paintSearch(m) }
     if (m.onDone) m.onDone(m)
     if (c && aiOpen && aiShown === c.tabId) panel.classList.remove('busy')
     if (onScreen(m)) {
@@ -487,6 +509,12 @@ aiQ.addEventListener('input', () => { aiQ.style.height = ''; aiQ.style.height = 
 $('#ai-send').addEventListener('click', e => { const c = convs.get(S.activeId); if (c && c.busy && !aiQ.value.trim()) { e.preventDefault(); api.do('aiStop', c.busy) } })
 panel.querySelector('.ai-actions').addEventListener('click', e => { const b = e.target.closest('[data-ai]'); if (b && !b.disabled) aiRun(b.dataset.ai) })
 $('#ai-close').onclick = closeAI
+$('#ai-ctx-x').onclick = e => {
+  e.stopPropagation()
+  // leave the page out of this chat from now on: a fresh conversation id, so its documents are not sent again
+  const c = convFor(aiShown != null ? aiShown : S.activeId); c.noPage = true; if (c.ctx === 'page') c.ctx = 'none'; c.id = 'c' + (++aiSeq) + '-' + c.tabId
+  paintCtx(); aiQ.focus()
+}
 $('#ai-clear').onclick = () => { const id = S.activeId; convFor(id, true); setQuote(''); showConv(true); aiQ.focus() }
 $('#ai-addkey').onclick = () => api.do('openPage', 'settings/ai')
 $('#ai-console').onclick = () => api.do('navigate', 'https://console.anthropic.com/settings/keys', true)
@@ -507,6 +535,7 @@ function handleMsgClick(e, m, c) {
   const cite = e.target.closest('.a4-cite, .a4-srcq')
   if (cite) {
     const q = m.cites.find(x => x.n === +cite.dataset.n)
+    if (q && q.web) { if (/^https?:/.test(q.url)) api.do('navigate', q.url, true); return true }
     if (q) { cite.classList.add('hit'); api.do('aiCite', { tabId: q.tabId, quote: q.quote }).then(r => { cite.classList.remove('hit'); if (r && !r.found) toast(r.gone ? 'That tab is closed' : 'Could not find that passage on the page') }) }
     return true
   }

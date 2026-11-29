@@ -265,14 +265,14 @@ h1 { background: linear-gradient(120deg, var(--fg) 0%, var(--fg) 45%, color-mix(
 @font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
 @font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif.woff2") format("woff2"); font-weight: 400; font-display: block; }
 :root {
-  --m-card: #fcfbf8; --m-bg2: #eeeae1; --m-fg: #15130f; --m-fg2: #5d574c; --m-fg3: #8f887b; --m-line: rgba(21, 19, 15, .1); --m-line2: rgba(21, 19, 15, .2);
+  --m-card: #fcfbf8; --m-bg2: #eeeae1; --m-fg: #15130f; --m-fg2: #5d574c; --m-fg3: #67615a; --m-line: rgba(21, 19, 15, .1); --m-line2: rgba(21, 19, 15, .2);
   --m-solid: #15130f; --m-on-solid: #f6f3ed; --m-noir: #15130f; --m-on-noir: #f4efe5; --m-ease: cubic-bezier(.2, .8, .2, 1);
   --fg: var(--m-fg); --fg2: var(--m-fg2); --fg3: var(--m-fg3); --line: var(--m-line); --field: var(--m-bg2); --btn: transparent;
   --font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --display: "Instrument Serif", Georgia, serif;
   --dim: rgba(21, 19, 15, .28);
 }
-.dark { --m-card: #151411; --m-bg2: #1d1b17; --m-fg: #f2eee5; --m-fg2: #aba495; --m-fg3: #6f695e; --m-line: rgba(242, 238, 229, .11); --m-line2: rgba(242, 238, 229, .22);
+.dark { --m-card: #151411; --m-bg2: #1d1b17; --m-fg: #f2eee5; --m-fg2: #aba495; --m-fg3: #938d80; --m-line: rgba(242, 238, 229, .11); --m-line2: rgba(242, 238, 229, .22);
   --m-solid: #f2eee5; --m-on-solid: #0d0c0a; --m-noir: #050504; --dim: rgba(0, 0, 0, .55); }
 .incognito { --m-card: #1d1727; --m-bg2: #261f31; --m-fg: #f1ecf8; --m-fg2: #b3a8c4; --m-line: rgba(241, 236, 248, .12); --m-solid: #f1ecf8; --m-on-solid: #17121f; --m-noir: #0f0b16; --dim: rgba(10, 6, 18, .6); }
 html, body { font-family: var(--font); color: var(--m-fg); }
@@ -334,6 +334,20 @@ h1 { font: 400 34px/1.08 var(--display); letter-spacing: -.005em; color: var(--m
 .choice * { transition: color var(--flow-flip-out) var(--flow-ease), background-color var(--flow-flip-out) var(--flow-ease); }
 @media (prefers-reduced-motion: reduce) { :root { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; } }
 .off { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; }
+/* 4.6.2: the account list's selection glides (ui/glide.js): one ink card springs to the account under the pointer
+   or the keys, and that row's name, initial and arrow read in paper on it; the rows no longer fill one by one */
+.list.lg-box { position: relative; isolation: isolate; }
+.lg-glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; background: var(--m-solid); transform-origin: 50% 50%; transition: opacity .18s var(--flow-ease); }
+.list.lg-box .choice { z-index: 1; background: transparent !important; }
+.list.lg-box .choice::before { display: none !important; }
+.list.lg-box .choice:hover, .list.lg-box .choice:focus-visible { box-shadow: inset 0 0 0 1px var(--m-line); color: inherit; }
+.list.lg-box .choice:hover * { color: inherit; }
+.list.lg-box .choice:hover .av { background: var(--m-solid); color: var(--m-on-solid); }
+.list.lg-box .choice.lg-on, .list.lg-box .choice.lg-on * { color: var(--m-on-solid) !important; transition: color .14s ease .05s; }
+.list.lg-box .choice.lg-on { box-shadow: none !important; }
+.list.lg-box .choice.lg-on .av { background: var(--m-on-solid) !important; color: var(--m-solid) !important; }
+.off .lg-glide { transition: none; }
+@media (prefers-reduced-motion: reduce) { .lg-glide { transition: none; } }
 </style>
 <link rel="stylesheet" href="perf.css">
 </head>
@@ -354,6 +368,7 @@ h1 { font: 400 34px/1.08 var(--display); letter-spacing: -.005em; color: var(--m
 </div>
 <script src="jelly.js"></script>
 <script src="sounds.js"></script>
+<script src="glide.js"></script>
 <script>
 // 4.5: the flow fill on the answers grows from where the pointer came in
 document.addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('.btn, .choice'); if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
@@ -495,6 +510,7 @@ function open(d) {
     b.onclick = () => answer(i)
     list.appendChild(b)
   }
+  if (asList.length && window.LumenGlide) { const g = LumenGlide.track(list, '.choice', { cls: 'acc' }); if (g) g.hide() }
   // like the system: the default answer sits on the right, cancel to its left
   for (const i of idx.filter(i => !asList.includes(i)).reverse()) {
     const b = document.createElement('button'); b.className = 'btn' + (i === d.defaultId && !d.list ? ' primary' : '')

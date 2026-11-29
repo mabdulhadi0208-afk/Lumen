@@ -1,0 +1,55 @@
+/* =====================================================================
+   Lumen 4.6.2 for the browser chrome. Linked after ui/maison46.css.
+   One keycap everywhere (each key its own cap, words not symbols, one order: LKeys in ui/icons.js), and the one
+   sliding selection layer (ui/glide.js) in the tab grid and the shortcut sheet.
+   ===================================================================== */
+.keys { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; flex: none; }
+kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 19px; height: 19px; padding: 0 5px !important; border-radius: 5px !important;
+  font: 500 10.5px/1 var(--font) !important; letter-spacing: 0 !important; text-transform: none !important; vertical-align: middle; opacity: 1;
+  background: transparent !important; background-image: none !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent) !important; transform: none !important; }
+kbd + kbd { margin-left: 3px; }
+.keys > kbd + kbd { margin-left: 0; }
+.res .rk:has(.keys) { padding: 0 !important; box-shadow: none !important; background: none !important; }
+.popover .item.mm .keys { margin-left: 8px; color: var(--m-fg3); }
+.popover .item.mm .keys kbd { color: inherit !important; }
+.newtab .nt-keys { margin-left: auto; opacity: .7; }
+body.toplayout .newtab .nt-keys { display: none; }
+#uhint .keys { gap: 3px; }
+
+/* ---------------------------------------------------------------- the glide in the tab grid and the shortcut sheet */
+.lg-box { position: relative; isolation: isolate; }
+.lg-glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; transform-origin: 50% 50%; transition: opacity .18s var(--flow-ease); }
+.lg-glide.tg { background: transparent; box-shadow: 0 0 0 1.5px var(--m-fg); }
+#tg-list.lg-box .tg-card { position: relative; z-index: 1; }
+#tg-list.lg-box .tg-card:hover { transform: none !important; }
+.lg-glide.sc { background: var(--m-solid); }
+.sc-grid.lg-box .sc-row { position: relative; z-index: 1; background: transparent !important; transition: color .14s ease .05s; }
+.sc-grid.lg-box .sc-row.lg-on, .sc-grid.lg-box .sc-row.lg-on * { color: var(--m-on-solid) !important; }
+.sc-grid.lg-box .sc-row.lg-on kbd { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-on-solid) 40%, transparent) !important; }
+body[data-motion="off"] .lg-glide { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .lg-glide { transition: none !important; } }
+
+/* ---------------------------------------------------------------- 4.6.2: Lumen AI is an assistant first
+   The question is flat ink with paper type (no sheen, no glow, at most a hairline shadow); the page under the title is
+   an optional chip with an x; a quiet line says when it searched the web; web sources show their title and site. */
+#aipanel .ai-msg.user { background: var(--m-solid) !important; background-image: none !important; color: var(--m-on-solid) !important; box-shadow: 0 1px 1px rgba(0, 0, 0, .06) !important; filter: none !important; }
+#aipanel .ai-msg.user::before, #aipanel .ai-msg.user::after { display: none !important; }
+#aipanel .ai-msg.user .a4-u { background: none !important; color: inherit !important; }
+#aipanel .ai-msg.user blockquote { background: color-mix(in srgb, var(--m-on-solid) 12%, transparent) !important; color: inherit !important; }
+#aipanel .a4-ctx[hidden] { display: none !important; }
+#aipanel .a4-ctx-x { flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin-left: 2px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--m-fg3) !important; cursor: default; }
+#aipanel .a4-ctx-x svg { width: 10px; height: 10px; }
+#aipanel .a4-ctx-x:hover { color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-line2); }
+#aipanel .a4-ctx-x[hidden] { display: none; }
+#aipanel .a4-searching { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font: 500 11.5px/1.3 var(--font); color: var(--m-fg2); }
+#aipanel .a4-searching .a4-sg { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--m-line2); }
+#aipanel .a4-searching .a4-sg svg { width: 11px; height: 11px; }
+#aipanel .a4-searching:not(.done) .a4-sg { animation: a4-sg 1.1s ease-in-out infinite alternate; }
+@keyframes a4-sg { from { opacity: .45; } to { opacity: 1; } }
+#aipanel .a4-searching.done { color: var(--m-fg3); }
+#aipanel .a4-srcq.web span { font-weight: 550; color: var(--m-fg); }
+#aipanel .a4-srcq.web em { display: block; font-style: normal; color: var(--m-fg3); }
+body[data-motion="off"] #aipanel .a4-searching .a4-sg { animation: none; }
+@media (prefers-reduced-motion: reduce) { #aipanel .a4-searching .a4-sg { animation: none; } }
+/* the citation numbers: ink with paper digits in light, paper with ink digits in dark (they were white on white in dark) */
+#aipanel .a4-cite, #aipanel .a4-srcq b { background: var(--m-solid) !important; background-image: none !important; color: var(--m-on-solid) !important; box-shadow: none !important; }

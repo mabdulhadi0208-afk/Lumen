@@ -91,3 +91,36 @@ window.appLogo = (id, cls = '') => {
     <path d="M2 15C2 7.8 7.8 2 15 2h18c7.2 0 13 5.8 13 13v2.6c-7 3.2-14.4 4.6-22 4.6S9 20.8 2 17.6z" fill="#fff" opacity=".16"/>
     ${glyph}</svg>`
 }
+
+// 4.6.2: one way to write a shortcut, everywhere (the chrome, menus, New Tab, Settings, the shortcut sheet).
+// Any spelling goes in ("Shift Cmd D", "Ctrl + D", "CmdOrCtrl+Shift+D", an array of keys); one order comes out:
+// Cmd or Ctrl first, then Option or Alt, then Shift, then the key. caps() draws every key as its own keycap.
+const LKeys = (() => {
+  const K = { mac: /Mac/i.test((typeof navigator !== 'undefined' && navigator.platform) || '') }
+  const name = t => {
+    const l = t.toLowerCase()
+    if (/^(cmdorctrl|commandorcontrol|mod|cmd|command|⌘)$/.test(l)) return K.mac ? 'Cmd' : 'Ctrl'
+    if (/^(ctrl|control|⌃)$/.test(l)) return 'Ctrl'
+    if (/^(alt|opt|option|⌥)$/.test(l)) return K.mac ? 'Option' : 'Alt'
+    if (/^(shift|⇧)$/.test(l)) return 'Shift'
+    if (/^(esc|escape)$/.test(l)) return 'Esc'
+    if (/^(enter|return)$/.test(l)) return 'Enter'
+    return t.length === 1 ? t.toUpperCase() : t
+  }
+  const RANK = { Cmd: 0, Ctrl: 0, Option: 1, Alt: 1, Shift: 2 }
+  K.list = keys => {
+    const str = String(keys || '').trim()
+    let a = Array.isArray(keys) ? keys.slice() : /^[\w\u2318\u2325\u21e7\u2303]+(\+[^+\s]+|\+Plus)+$/.test(str) ? str.split('+') : str.split(/\s+/)
+    // "Ctrl + D" joins with a plus; "Cmd +  -  0" (zoom) has a real plus key, so a lone + only joins a modifier to a word
+    a = a.filter(Boolean).filter((k, i, all) => !(k === '+' && i > 0 && name(all[i - 1]) in RANK && /^\w/.test(all[i + 1] || ''))).map(k => k === 'Plus' ? '+' : name(k))
+    const mods = a.filter(k => k in RANK && !(k === 'Ctrl' && K.mac && a.includes('Cmd'))), rest = a.filter(k => !mods.includes(k))
+    // on a Mac, Control (when used alongside Cmd) comes before Option and Shift and Cmd, as Apple writes it
+    const ctrlMac = K.mac && a.includes('Ctrl') && a.includes('Cmd') ? ['Ctrl'] : []
+    return [...ctrlMac, ...mods.sort((x, y) => RANK[x] - RANK[y]), ...rest.filter(k => !ctrlMac.includes(k))]
+  }
+  K.text = keys => K.list(keys).join(' ')
+  const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
+  K.caps = keys => `<span class="keys">${K.list(keys).map(k => `<kbd>${esc(k)}</kbd>`).join('')}</span>`
+  return K
+})()
+if (typeof window !== 'undefined') window.LKeys = LKeys

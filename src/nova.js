@@ -122,12 +122,17 @@ async function snapshot(host, skip) {
 }
 
 // ------------------------------------------------------------------ menus
-const ACCEL_MAC = { CmdOrCtrl: '⌘', CommandOrControl: '⌘', Cmd: '⌘', Command: '⌘', Ctrl: '⌃', Control: '⌃', Alt: '⌥', Option: '⌥', Shift: '⇧', Super: '⌘', Meta: '⌘' }
+// 4.6.2: keys in words, in the one order every Lumen surface uses (ui/icons.js LKeys): Cmd or Ctrl, Option or Alt,
+// Shift, then the key, each its own keycap
+const ACCEL_MAC = { CmdOrCtrl: 'Cmd', CommandOrControl: 'Cmd', Cmd: 'Cmd', Command: 'Cmd', Ctrl: 'Ctrl', Control: 'Ctrl', Alt: 'Option', Option: 'Option', Shift: 'Shift', Super: 'Cmd', Meta: 'Cmd' }
 const ACCEL_WIN = { CmdOrCtrl: 'Ctrl', CommandOrControl: 'Ctrl', Cmd: 'Ctrl', Command: 'Ctrl', Control: 'Ctrl', Option: 'Alt', Super: 'Win', Meta: 'Win' }
+const KEY_RANK = { Ctrl: 0, Cmd: 0, Win: 0, Option: 1, Alt: 1, Shift: 2 }
 function keycaps(acc) {
   if (!acc || typeof acc !== 'string') return null
   const mac = process.platform === 'darwin'
-  return acc.split('+').map(k => (mac ? ACCEL_MAC : ACCEL_WIN)[k] || (k === 'Plus' ? '+' : k === ',' ? ',' : k.length === 1 ? k.toUpperCase() : k))
+  const ks = acc.split('+').map(k => (mac ? ACCEL_MAC : ACCEL_WIN)[k] || (k === 'Plus' ? '+' : k === ',' ? ',' : k.length === 1 ? k.toUpperCase() : k))
+  const mods = ks.filter(k => k in KEY_RANK).sort((a, b) => KEY_RANK[a] - KEY_RANK[b] || (a === 'Ctrl' ? -1 : 1))
+  return [...mods, ...ks.filter(k => !(k in KEY_RANK))]
 }
 const ROLE_LABEL = { copy: 'Copy', cut: 'Cut', paste: 'Paste', undo: 'Undo', redo: 'Redo', selectAll: 'Select All', pasteAndMatchStyle: 'Paste and Match Style', delete: 'Delete' }
 const ROLE_ACCEL = { copy: 'CmdOrCtrl+C', cut: 'CmdOrCtrl+X', paste: 'CmdOrCtrl+V', undo: 'CmdOrCtrl+Z', redo: 'Shift+CmdOrCtrl+Z', selectAll: 'CmdOrCtrl+A', pasteAndMatchStyle: 'Shift+Alt+CmdOrCtrl+V' }

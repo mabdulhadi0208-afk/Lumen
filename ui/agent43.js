@@ -37,7 +37,7 @@ new ResizeObserver(() => placeAgInd(true)).observe(modeEl)
 // it opens straight into Do it for me. The switch squishes on a spring and a small keycap toast says where you are.
 const AG_KEY = typeof K !== 'undefined' ? `${K.opt} ${K.cmd} A` : 'Opt Cmd A'
 // a Nova tooltip with keycaps on each side of the switch (Tips turns the title into data-tip)
-modeEl.querySelectorAll('button').forEach(b => { b.title = (b.dataset.m === 'do' ? 'Let Claude do it in this tab' : 'Ask about this page') + ' (Opt+Cmd+A)' })
+modeEl.querySelectorAll('button').forEach(b => { b.title = (b.dataset.m === 'do' ? 'Let Claude do it in this tab' : 'Ask anything') + ' (Opt+Cmd+A)' })
 function agentSwitchMode(want) {
   const wasOpen = aiOpen
   const target = want === 'do' || want === 'ask' ? want : !wasOpen ? 'do' : agentMode === 'do' ? 'ask' : 'do'
@@ -65,7 +65,7 @@ const _paintCtx = paintCtx
 paintCtx = function () {
   _paintCtx()
   const tierEl = $('#ai-tier')
-  if (agentMode === 'do') { aiQ.placeholder = 'Tell Claude what to do in this tab'; $('#ai-title').textContent = 'Do it for me'; tierEl.textContent = aiSt.tier === 'best' ? (aiSt.tierName || 'Best') : 'Smart' }
+  if (agentMode === 'do') { aiQ.placeholder = 'Tell Claude what to do in this tab'; $('#ai-title').textContent = 'Do it for me'; { const x = document.getElementById('ai-ctx-x'); if (x) x.hidden = true; const cx = document.getElementById('ai-ctx'); if (cx) cx.hidden = false } tierEl.textContent = aiSt.tier === 'best' ? (aiSt.tierName || 'Best') : 'Smart' }
   else tierEl.textContent = aiSt.tierName || 'Fast'
 }
 

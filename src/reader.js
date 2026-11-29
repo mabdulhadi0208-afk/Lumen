@@ -76,7 +76,7 @@
   const style = document.createElement('style')
   // six reading themes: each one sets the page, the paper, the ink and the glass
   const T = {
-    light: `--bg:#f6f5f2;--paper:#ffffff;--fg:#16171d;--fg2:#4a4d5a;--mut:#8b8d98;--line:rgba(20,24,48,.1);--chip:rgba(20,24,48,.055);
+    light: `--bg:#f6f3ed;--paper:#fcfbf8;--fg:#15130f;--fg2:#4f493f;--mut:#67615a;--line:rgba(20,24,48,.1);--chip:rgba(20,24,48,.055);
       --glass:linear-gradient(180deg,rgba(255,255,255,.9),rgba(252,252,255,.8));--spec:inset 0 1px 0 rgba(255,255,255,.95);--glint:.5;--scrim:246,245,242;
       --edge:linear-gradient(135deg,color-mix(in srgb,var(--accent) 80%,transparent),rgba(255,255,255,.95) 30%,rgba(255,255,255,.2) 62%,color-mix(in srgb,var(--accent3) 75%,transparent));
       --shadow:0 1px 2px rgba(14,18,40,.06),0 18px 40px rgba(14,18,40,.1),0 40px 90px color-mix(in srgb,var(--amb) 26%,rgba(14,18,40,.12));--neb:18%;color-scheme:light`,
@@ -92,8 +92,8 @@
       --glass:linear-gradient(180deg,color-mix(in srgb,var(--accent3) 10%,rgba(44,34,52,.88)),color-mix(in srgb,var(--accent3) 6%,rgba(26,20,32,.84)));--spec:inset 0 1px 0 rgba(255,235,245,.16);--glint:.14;--scrim:25,20,31;
       --edge:linear-gradient(135deg,color-mix(in srgb,var(--accent3) 90%,transparent),rgba(255,255,255,.28) 30%,rgba(255,255,255,.05) 62%,color-mix(in srgb,var(--accent) 90%,transparent));
       --shadow:0 1px 2px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.4),0 40px 90px color-mix(in srgb,var(--amb) 30%,rgba(0,0,0,.5));--neb:22%;color-scheme:dark`,
-    dark: `--bg:#0a0c14;--paper:#11141f;--fg:#ebecf4;--fg2:#b2b5c4;--mut:#7f8291;--line:rgba(255,255,255,.1);--chip:rgba(255,255,255,.07);
-      --glass:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,rgba(32,36,54,.88)),color-mix(in srgb,var(--accent) 5%,rgba(17,20,32,.84)));--spec:inset 0 1px 0 rgba(255,255,255,.16);--glint:.14;--scrim:10,12,20;
+    dark: `--bg:#0d0c0a;--paper:#151411;--fg:#f2eee5;--fg2:#bdb6a8;--mut:#938d80;--line:rgba(255,255,255,.1);--chip:rgba(255,255,255,.07);
+      --glass:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,rgba(32,36,54,.88)),color-mix(in srgb,var(--accent) 5%,rgba(17,20,32,.84)));--spec:inset 0 1px 0 rgba(255,255,255,.16);--glint:.14;--scrim:13,12,10;
       --edge:linear-gradient(135deg,color-mix(in srgb,var(--accent) 95%,transparent),rgba(255,255,255,.3) 30%,rgba(255,255,255,.05) 62%,color-mix(in srgb,var(--accent3) 90%,transparent));
       --shadow:0 1px 2px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.4),0 40px 90px color-mix(in srgb,var(--amb) 30%,rgba(0,0,0,.5));--neb:24%;color-scheme:dark`,
   }
@@ -424,6 +424,36 @@
     .lr-glass::before,.lr-glass::after,.lr-tools button::before{display:none!important}
     .lr-pop h4,.lr-side .big b{font-family:var(--display)!important;font-weight:400!important;background:none!important;-webkit-text-fill-color:currentColor!important;color:var(--fg)!important}
     .lr-pop .lr-seg button[aria-pressed=true],.lr-tocp a.on,.lr-side .q.on{background:var(--fg)!important;background-image:none!important;color:var(--bg,#f6f3ed)!important;box-shadow:none!important}
+  `
+  // 4.6.2: the reader's own cards take the reader theme's ink and paper. They still carried the old obsidian glass's
+  // white type over the 4.6.1 paper cards (contents, your reading, the dock), and the cover's Start reading button
+  // lost its white face, so it was dark on the noir cover. Custom properties resolve where they are declared, so the
+  // theme's colours are captured on :root first, then handed to the cards.
+  style.textContent += `
+    :root{--r-fg:var(--fg);--r-fg2:var(--fg2);--r-mut:var(--mut);--r-line:var(--line);--r-chip:var(--chip);--r-paper:var(--paper);--r-bg:var(--bg)}
+    .lr-tools,.lr-pop,.lr-rail,.lr-side,.lr-sel,.lr-resume{--fg:var(--r-fg);--fg2:var(--r-fg2);--mut:color-mix(in srgb,var(--r-fg) 62%,var(--r-paper));--line:var(--r-line);--chip:var(--r-chip);--paper:var(--r-paper);color:var(--fg);color-scheme:normal}
+    :root[data-lr-theme=dark] .lr-glass,:root[data-lr-theme=dusk] .lr-glass{color-scheme:dark}
+    .lr-side .m{background:var(--line)!important}
+    .lr-side .q{background:var(--chip)!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--fg2)!important}
+    .lr-side .q.on{color:var(--r-paper)!important}
+    .lr-tocp a.h2::before{background:none!important;color:var(--fg)!important;-webkit-text-fill-color:currentColor!important;font-weight:400!important}
+    .lr-rail a::before{background:var(--paper)!important}
+    .lr-rail a.on{background:var(--chip)!important}
+    .lr-rail nav::after,.lr-rail a.on::before{box-shadow:none!important}
+    .lr-tools .well{background:var(--chip)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+    .lr-tools button{color:var(--fg2)}
+    .lr-tools button:hover{color:var(--fg)}
+    .lr-tools .ex,.lr-tools .ex:hover{background:var(--fg)!important;color:var(--r-paper)!important;box-shadow:none!important}
+    .lr-left i{box-shadow:inset 0 0 0 1px var(--line)!important;background:conic-gradient(var(--accent) calc(var(--p,0) * 1turn),var(--line) 0)!important}
+    .lr-left i::after{background:var(--paper)!important}
+    .lr-left i b{color:var(--fg)!important;font-family:var(--sans)!important;font-weight:700!important}
+    .lr-left > span b{color:var(--fg)!important}.lr-left > span small{color:var(--fg2)!important}
+    .lr-sel button.pri,.lr-resume .go,.lr-resume .tile{background:var(--fg)!important;color:var(--r-paper)!important;box-shadow:none!important}
+    .lr-begin{background:#f4efe5!important;color:#15130f!important;box-shadow:none!important}
+    .lr-begin:hover{background:#fffdf8!important}
+    .lr-strip a{background:transparent!important;box-shadow:inset 0 0 0 1px rgba(244,239,229,.22)!important;color:#f4efe5!important}
+    .lr-strip a b{background:#f4efe5!important;color:#15130f!important;filter:none!important;box-shadow:none!important;font-family:var(--sans)!important;font-weight:700!important}
+    .lr-strip .lab{color:rgba(244,239,229,.72)!important}
   `
   document.head.appendChild(style)
 

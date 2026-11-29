@@ -9,7 +9,7 @@
 @font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
 :root {
-  --m-bg: #f6f3ed; --m-bg2: #eeeae1; --m-bg3: #e4ded2; --m-card: #fcfbf8; --m-fg: #15130f; --m-fg2: #5d574c; --m-fg3: #8f887b;
+  --m-bg: #f6f3ed; --m-bg2: #eeeae1; --m-bg3: #e4ded2; --m-card: #fcfbf8; --m-fg: #15130f; --m-fg2: #5d574c; --m-fg3: #67615a;
   --m-line: rgba(21, 19, 15, .1); --m-line2: rgba(21, 19, 15, .2); --m-tint: rgba(21, 19, 15, .05);
   --m-solid: #15130f; --m-on-solid: #f6f3ed; --m-noir: #15130f; --m-on-noir: #f4efe5; --m-gold: #9c7a43; --m-ease: cubic-bezier(.2, .8, .2, 1);
   /* 4.6.1: the flow's timing (the same in the chrome, ui/maison45.css): in over .7 s, out over .45 s, the label flips at 30% */
@@ -23,7 +23,7 @@
   --display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --m-bg: #0d0c0a; --m-bg2: #1b1916; --m-bg3: #26231f; --m-card: #131210; --m-fg: #f2eee5; --m-fg2: #aba495; --m-fg3: #6f695e;
+  :root { --m-bg: #0d0c0a; --m-bg2: #1b1916; --m-bg3: #26231f; --m-card: #131210; --m-fg: #f2eee5; --m-fg2: #aba495; --m-fg3: #938d80;
     --m-line: rgba(242, 238, 229, .1); --m-line2: rgba(242, 238, 229, .2); --m-tint: rgba(242, 238, 229, .06); --m-solid: #f2eee5; --m-on-solid: #0d0c0a; --m-noir: #1b1916; --m-gold: #d2b47e;
     --press: rgba(242, 238, 229, .1); --shadow-lift: 0 14px 30px -18px rgba(0, 0, 0, .8); --shadow-sheet: 0 24px 60px -20px rgba(0, 0, 0, .9); }
 }
@@ -180,8 +180,8 @@ body[data-motion="off"] *, body[data-motion="off"] *::before, body[data-motion="
 .ntp-bg.flat::before, .ntp-bg.flat::after { display: none !important; }
 
 /* 4.5.1: everything below the banner follows the background's own lightness, whatever the system theme is */
-.ntp.bg-light { --m-bg: #f6f3ed; --m-bg2: #eeeae1; --m-bg3: #e4ded2; --m-card: #fcfbf8; --m-fg: #15130f; --m-fg2: #5d574c; --m-fg3: #8f887b; --m-line: rgba(21, 19, 15, .1); --m-line2: rgba(21, 19, 15, .2); --m-tint: rgba(21, 19, 15, .05); --m-solid: #15130f; --m-on-solid: #f6f3ed; --bg: var(--m-bg); --bg2: var(--m-card); --fg: var(--m-fg); --fg2: var(--m-fg2); --fg3: var(--m-fg3); --line: var(--m-line); --hover: var(--m-tint); --glass: var(--m-card); --glass2: var(--m-card); --field: var(--m-bg2); --seg-on: var(--m-solid); color: var(--m-fg); color-scheme: light; }
-.ntp.bg-dark { --m-bg: #0d0c0a; --m-bg2: #1b1916; --m-bg3: #26231f; --m-card: #131210; --m-fg: #f2eee5; --m-fg2: #aba495; --m-fg3: #6f695e; --m-line: rgba(242, 238, 229, .1); --m-line2: rgba(242, 238, 229, .2); --m-tint: rgba(242, 238, 229, .06); --m-solid: #f2eee5; --m-on-solid: #0d0c0a; --bg: var(--m-bg); --bg2: var(--m-card); --fg: var(--m-fg); --fg2: var(--m-fg2); --fg3: var(--m-fg3); --line: var(--m-line); --hover: var(--m-tint); --glass: var(--m-card); --glass2: var(--m-card); --field: var(--m-bg2); --seg-on: var(--m-solid); color: var(--m-fg); color-scheme: dark; }
+.ntp.bg-light { --m-bg: #f6f3ed; --m-bg2: #eeeae1; --m-bg3: #e4ded2; --m-card: #fcfbf8; --m-fg: #15130f; --m-fg2: #5d574c; --m-fg3: #67615a; --m-line: rgba(21, 19, 15, .1); --m-line2: rgba(21, 19, 15, .2); --m-tint: rgba(21, 19, 15, .05); --m-solid: #15130f; --m-on-solid: #f6f3ed; --bg: var(--m-bg); --bg2: var(--m-card); --fg: var(--m-fg); --fg2: var(--m-fg2); --fg3: var(--m-fg3); --line: var(--m-line); --hover: var(--m-tint); --glass: var(--m-card); --glass2: var(--m-card); --field: var(--m-bg2); --seg-on: var(--m-solid); color: var(--m-fg); color-scheme: light; }
+.ntp.bg-dark { --m-bg: #0d0c0a; --m-bg2: #1b1916; --m-bg3: #26231f; --m-card: #131210; --m-fg: #f2eee5; --m-fg2: #aba495; --m-fg3: #938d80; --m-line: rgba(242, 238, 229, .1); --m-line2: rgba(242, 238, 229, .2); --m-tint: rgba(242, 238, 229, .06); --m-solid: #f2eee5; --m-on-solid: #0d0c0a; --bg: var(--m-bg); --bg2: var(--m-card); --fg: var(--m-fg); --fg2: var(--m-fg2); --fg3: var(--m-fg3); --line: var(--m-line); --hover: var(--m-tint); --glass: var(--m-card); --glass2: var(--m-card); --field: var(--m-bg2); --seg-on: var(--m-solid); color: var(--m-fg); color-scheme: dark; }
 
 /* ---------------------------------------------------------------- 4.5.1: the last of the colour
    Every title that was gradient text is plain type now (these are all the background-clip: text rules in the older

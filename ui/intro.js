@@ -23,16 +23,16 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.1',
+    version: '4.6.2',
     items: [
-      { icon: 'sparkle', text: 'Everything moves smoothly: selections glide, menus and panels open with springs, tabs slide into place' },
-      { icon: 'search', text: 'Search Tabs finds any tab in any window as you type a few letters: Shift Cmd L (Shift Ctrl L on Windows)' },
-      { icon: 'moon', text: 'Put Other Tabs to Sleep and Wake All Sleeping Tabs, from Cmd K' },
-      { icon: 'speaker', text: 'Soft sounds when you point at and click buttons (Settings, Interface sounds to turn them off)' },
-      { icon: 'keyboard', text: 'Suggested completions in the command bar and address bar now show in grey, so you can tell them from what you typed' },
-      { icon: 'check', text: 'The fill that flows into buttons is slower so you can see it, and it always stays inside its button' },
-      { icon: 'clock', text: 'History understands site:, before:, after:, today and yesterday; Cmd K opens any Settings section and zooms' },
-      { icon: 'file', text: 'Lumen AI, Translate, Reader and the password cards are finished in paper and ink, plus many small fixes' },
+      { icon: 'sparkle', text: 'Lumen AI answers anything, not just the page you are on, and searches the web for current facts with sources' },
+      { icon: 'file', text: 'Reader and the password card are easy to read in every theme, with the picked account in solid ink' },
+      { icon: 'layers', text: 'The selection glides in the tab overview, the shortcut sheet, the account list, History, Bookmarks and Downloads' },
+      { icon: 'check', text: 'The flowing fill reaches Settings, the segmented switches and your New Tab shortcuts' },
+      { icon: 'keyboard', text: 'Every shortcut is written one way, one keycap per key, in the same order everywhere' },
+      { icon: 'tabs', text: 'The Appearance preview draws your tabs where they really are' },
+      { icon: 'moon', text: 'Every page and panel checked in light and dark: clearer text, ink letter tiles, no stray colour' },
+      { icon: 'download', text: 'A calmer, clearer update card that shows each step and restarts on a spring' },
     ],
   }
 
@@ -655,6 +655,7 @@
   #intro .go:hover, #intro .btns button:hover { color: #f4efe5 !important; -webkit-text-fill-color: #f4efe5 !important; box-shadow: inset 0 0 0 1px rgba(244, 239, 229, .5) !important; transform: none !important; filter: none !important; }
   #intro .skip:hover, #intro .skip:hover * { color: #0d0c0a !important; -webkit-text-fill-color: #0d0c0a !important; }
   #intro .skip:hover kbd { box-shadow: inset 0 0 0 1px rgba(13, 12, 10, .4) !important; }
+  #intro .nw-glide{position:absolute;left:0;top:0;z-index:5;pointer-events:none;opacity:0;background:#f4efe5;mix-blend-mode:difference;transform-origin:0 0}
   #intro .chrome{background:transparent!important;background-image:none!important;-webkit-text-fill-color:currentColor!important}
   #intro .applogo,#intro .logo img,#intro img{filter:none!important;box-shadow:none!important}
   #intro .desk,#intro .home{filter:grayscale(1) contrast(1.02)!important}
@@ -1905,7 +1906,7 @@
     const items = WHATS_NEW.items
     tween(sky, 'bokeh', .6, 1500); focus(2, 1100); leak(.6, -1, 1800)
     const V = esc(version || WHATS_NEW.version)
-    const s = scene(`<div class="new nw4"><div class="lh"><span class="eyebrow chrome">New in Lumen ${V}</span><div class="bigv">${V}</div><h1>Smoother, softer, clearer.</h1><p class="lede">${items.length} things to try first, all of them already waiting in your browser.</p></div>
+    const s = scene(`<div class="new nw4"><div class="lh"><span class="eyebrow chrome">New in Lumen ${V}</span><div class="bigv">${V}</div><h1>Clear in light and dark.</h1><p class="lede">${items.length} things to try first, all of them already waiting in your browser.</p></div>
       <div class="bento">${items.map((it, i) => `<div class="it glass sweep${i === 0 ? ' hero' : ''}${i === items.length - 1 && items.length % 2 === 0 ? ' last' : ''}" style="--sd:${1.3 + i * .08}s"><div class="k">${ICONS[it.icon] || ''}</div><span>${esc(it.text)}</span><b class="no2">${String(i + 1).padStart(2, '0')}</b><i class="wmk">${ICONS[it.icon] || ''}</i></div>`).join('')}</div></div>`, 'flat')
     lensAll(s)
     // 4.4.10: a long version (4.4.10) eases down in size to fit its column, so the note cards never cover it
@@ -1928,7 +1929,24 @@
       anim(el, [{ opacity: 0, transform: `translate(${fromX}px,30px) scale(.86)` }, { opacity: 1, transform: 'translate(-4px,-3px) scale(1.035,.965)', offset: .5 }, { transform: 'scale(.985,1.02)', offset: .72 }, { transform: 'scale(1.004,.997)', offset: .88 }, { opacity: 1, transform: 'none' }], { duration: 1150, delay: 480 + i * 75, easing: 'cubic-bezier(.2,.9,.3,1)' })
       setTimeout(() => !skip && SFX.pop(1 + i * .06), 480 + i * 75)
     })
-    const hold = 1300 + items.length * 75 + 3300
+    // 4.6.2: the glide tours the list. One paper card springs from item to item (transform only), and where it lands the
+    // card turns to paper and its words to ink (one layer in difference blend: nothing else repaints), then it bows out
+    const tourAt = 1300 + items.length * 75 + 500, STEP = 300
+    if (!still) setTimeout(() => {
+      if (skip) return
+      const b = s.querySelector('.bento'), its = [...b.querySelectorAll('.it')]; if (!its.length) return
+      if (getComputedStyle(b).position === 'static') b.style.position = 'relative'
+      const g = document.createElement('i'); g.className = 'nw-glide'; g.setAttribute('aria-hidden', 'true'); b.appendChild(g)
+      const f0 = its[0], W = f0.offsetWidth, Hh = f0.offsetHeight
+      g.style.width = W + 'px'; g.style.height = Hh + 'px'; g.style.borderRadius = getComputedStyle(f0).borderRadius
+      const at = el => `translate(${el.offsetLeft}px,${el.offsetTop}px) scale(${(el.offsetWidth / W).toFixed(4)},${(el.offsetHeight / Hh).toFixed(4)})`
+      const n = its.length, total = n * STEP + 500, frames = [{ transform: at(its[0]) + ' scale(.92)', opacity: 0, offset: 0 }]
+      its.forEach((el, i) => frames.push({ transform: at(el), opacity: 1, offset: Math.min(.98, (i * STEP + 160) / total), easing: 'cubic-bezier(.2,.8,.2,1)' }))
+      frames.push({ transform: at(its[n - 1]) + ' scale(.96)', opacity: 0, offset: 1 })
+      anim(g, frames, { duration: total, easing: 'linear', fill: 'both' })
+      its.forEach((el, i) => setTimeout(() => !skip && SFX.pop(1.2 + i * .05), i * STEP + 160))
+    }, tourAt)
+    const hold = 1300 + items.length * 75 + 3300 + (still ? 0 : 900)
     push(.03, hold + 600)
     setTimeout(() => { if (!skip && !still) { s.querySelector('h1').classList.add('shine'); SFX.shimmer() } }, 1400)
     await sleep(hold)

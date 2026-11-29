@@ -112,7 +112,7 @@ Jelly.smoothScroll(window)
 
 // ======================================================================= settings shell
 const SECTIONS = [
-  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Surge and Koi', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
+  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
   ['passwords', 'Passwords', 'key'], ['sync', 'Sync', 'reload'], ['import', 'Move from Chrome', 'arrowRight'],
   ['extensions', 'Extensions', 'puzzle'], ['history', 'History', 'clock'], ['bookmarks', 'Bookmarks', 'star'], ['readlater', 'Read later', 'book'],
   ['parcels', 'Parcels', 'box'], ['downloads', 'Downloads', 'download'], ['about', 'About Lumen', 'info'],
@@ -254,7 +254,8 @@ const vchoice = (key, opts, val) => `<div class="vch" data-seg="${key}" role="gr
 const HB_ART = '<span class="hb-w"><i class="d"></i><i class="g"></i><i class="s"></i><span class="hb-ch"><i class="p"></i><i></i><i></i></span></span><span class="hb-c"><b>9:41</b><i></i></span>'
 const vrow = (t, d, body) => `<div class="row stack"><div class="grow"><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}</div>${body}</div>`
 const chip = (txt, cls = '') => `<span class="fa-chip ${cls}">${txt}</span>`
-const K = (...k) => k.map(x => `<kbd>${x}</kbd>`).join('')
+// 4.6.2: every shortcut through LKeys (ui/icons.js): one order, each key its own cap
+const K = (...k) => LKeys.caps(k.map(x => x === '&gt;' ? '>' : x === '&lt;' ? '<' : x))
 const faIc = (icon, x) => `<span class="fa-ic ${x ? 'x' : ''}">${ICONS[icon] || ''}</span>`
 const ARR = `<span class="fa-arr">${ICONS.arrowRight}</span>`
 const MOD = () => PLATFORM === 'darwin' ? 'Cmd' : 'Ctrl'
@@ -302,7 +303,7 @@ async function general(m) {
   ])}
   ${ftCard('PAGES AND MEDIA', [
     ft('autoPip', S.autoPip !== false, 'Picture in picture when you switch tabs', 'A playing video pops out into a floating window when you leave its tab, and back in when you return.', 'pip', 180, '<span class="fa-page"><span class="vid"></span></span>'),
-    ft('videoSpeedKeys', on('videoSpeedKeys'), 'Video speed keys', 'Shift + &gt; speeds up and Shift + &lt; slows down any video, on any site.', 'play', 210, `${K('Shift', '&gt;')}${chip('1.5x', 'ac')}`),
+    ft('videoSpeedKeys', on('videoSpeedKeys'), 'Video speed keys', 'Shift &gt; speeds up and Shift &lt; slows down any video, on any site.', 'play', 210, `${K('Shift', '&gt;')}${chip('1.5x', 'ac')}`),
     ft('soundActiveOnly', !!S.soundActiveOnly, 'Only play sound from the tab you are on', 'Other tabs are muted while you look at something else.', 'speaker', 240, `${faIc('speaker')}${faIc('muted', true)}${faIc('muted', true)}`),
     ft('rememberZoom', on('rememberZoom'), 'Remember zoom for each site', 'A site you zoomed stays zoomed next time.', 'search', 270, `${chip('example.com')}${chip('125%', 'ac')}`),
     ft('swipeNav', on('swipeNav'), 'Swipe to go back and forward', 'Two-finger swipe left or right on the trackpad.', 'back', 300, `${faIc('back')}<span class="fa-page"></span>${faIc('forward')}`),
@@ -311,7 +312,7 @@ async function general(m) {
   ${ftCard('A CALMER WEB', [
     ft('hideCookieBanners', on('hideCookieBanners'), 'Hide cookie pop-ups', 'Blocks cookie consent banners and other annoyances along with ads.', 'shield', 140, `<span class="fa-page"><span class="ban"></span></span>${ARR}<span class="fa-page"></span>`),
     ft('blockNotifications', !!S.blockNotifications, 'Block notification requests', 'Sites never ask to send you notifications.', 'info', 20, `${chip('Allow notifications?')}${faIc('close', true)}`),
-    ft('confirmQuit', on('confirmQuit'), 'Ask before quitting', `Asks before ${MOD()} Q closes a window with several tabs.`, 'winClose', 350, `${K(MOD(), 'Q')}${ARR}${chip('Quit Lumen?', 'ac')}`),
+    ft('confirmQuit', on('confirmQuit'), 'Ask before quitting', `Asks before ${LKeys.text('Cmd Q')} closes a window with several tabs.`, 'winClose', 350, `${K(MOD(), 'Q')}${ARR}${chip('Quit Lumen?', 'ac')}`),
     ft('parcelsAuto', S.parcelsAuto === true, 'Save orders to Parcels automatically', 'When you place an order, the order page is saved so you can get back to it in one click, and it stays until it is delivered.', 'box', 100, `${chip('Order placed')}${ARR}${faIc('box')}`),
     ft('askWhereToSave', !!S.askWhereToSave, 'Ask where to save each file', 'Otherwise files go straight to your Downloads folder.', 'download', 200, `${faIc('download')}${ARR}${faIc('folder')}`),
   ])}
@@ -355,8 +356,8 @@ async function aiPage(m) {
   const st = await L.invoke('aiStatus') || {}
   const q = s => m.querySelector(s)
   const bars = hs => hs.map(h => `<i style="height:${h}px"></i>`).join('')
-  const kb = (...k) => k.map(x => `<kbd>${x}</kbd>`).join('')
-  m.innerHTML = `<h2>Lumen AI</h2><p class="lead">Claude, built into your browser: ask about any page with answers that cite it, compare your tabs, get things done from ${MOD()} K, and fix up anything you write.</p>
+  const kb = (...k) => LKeys.caps(k)
+  m.innerHTML = `<h2>Lumen AI</h2><p class="lead">Claude, built into your browser: ask about any page with answers that cite it, compare your tabs, get things done from ${LKeys.caps('Cmd K')}, and fix up anything you write.</p>
   <div class="card ai4-key ${st.ready ? 'is-on' : ''}" id="ai4key"><h3>CLAUDE API KEY</h3>
     <div class="ai4-status"><span class="ai4-orb">${ICONS.sparkle}</span><div class="grow"><div class="t">${st.ready ? 'Connected to Claude' : 'Set up Lumen AI in three steps'}</div><div class="d">${st.ready ? 'Your key is stored encrypted on this device and only ever sent to Anthropic.' : 'Lumen AI uses your own Claude API key, so you pay Anthropic directly for what you use and nobody else sees your chats.'}</div></div>${st.ready ? '<span class="pill ai4-pill">Working</span><button class="btn sm" id="aikeyrm">Remove</button>' : ''}</div>
     ${st.ready ? '' : `<ol class="ai4-steps"><li><b>1</b><div class="grow"><div class="t">Open the Anthropic Console</div><div class="d">Sign in or create an account.</div></div><button class="btn sm" id="aiconsole">Open Console</button></li><li><b>2</b><div class="grow"><div class="t">Create a key</div><div class="d">Go to API Keys and press Create Key. Copy it.</div></div></li><li><b>3</b><div class="grow"><div class="t">Paste it here</div><div class="d">Lumen checks it with Anthropic before saving.</div></div></li></ol>`}
@@ -367,6 +368,7 @@ async function aiPage(m) {
     ${vrow('Which Claude answers', 'Fast is quick and costs very little. Smart writes deeper answers. Best is the most capable and takes a little longer.', vchoice('aiModel', [['fast', 'Fast', 'mdl', 'Claude Haiku, quick and cheap', `<em>Fast</em>${bars([14, 22, 18, 28])}`], ['smart', 'Smart', 'mdl', 'Claude Sonnet, deeper answers', `<em>Smart</em>${bars([24, 36, 46, 56])}`], ['best', 'Best', 'mdl', 'Claude Opus, the most capable', `<em>Best</em>${bars([34, 48, 60, 72])}`]], st.tier || S.aiModel || 'fast'))}
   </div>
   <div class="card fcard"><h3>OPTIONS</h3><div class="ftiles">
+    ${ft('aiWebSearch', S.aiWebSearch !== false, 'Search the web', 'Lumen AI looks things up on the web when a question needs current facts, like news, prices, scores or game ratings, and shows where each answer came from. Searches are billed to your API key.', 'globe', 200, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}
     ${ft('aiSelBubble', S.aiSelBubble !== false, 'Quick actions on selected text', 'Select text on a page and a small bubble offers Explain, Define, Translate, Rewrite and Ask. Nothing is sent until you press one. Applies to pages opened after you change it.', 'sparkle', 320, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}
     ${ft('aiTabGroups', S.aiTabGroups !== false, 'Use AI to sort tab groups', 'When on, Sort tabs into groups sends your tab titles and links to Claude for smarter groups. When off, Lumen groups tabs on your device.', 'layers', 140, `<span class="fa-tabs"><i class="on"></i><i class="on"></i></span><span class="fa-tabs"><i></i><i></i><i></i></span>`)}
   </div></div>
@@ -449,7 +451,7 @@ function appearance(m) {
     ${row('Accent color', 'The one colour Lumen uses, for switches, focus rings and the fill that flows into buttons.', `<div class="swatches big" data-mono-ok>${colors.map(c => `<button data-c="${c}" style="background:${c};color:${c}" class="${c === S.accent ? 'on' : ''}" aria-label="Accent ${c}"></button>`).join('')}<label class="accent-custom ${own ? 'on' : ''}" title="Your own color" style="--cc:${own ? esc(S.accent) : '#fff'}"><input type="color" id="accentc" value="${esc(own ? S.accent : '#5b8cff')}" aria-label="Your own accent color"></label></div>`)}
     ${vrow('Motion', 'Jelly is the default: things overshoot a little and settle with a soft wobble. Calm barely overshoots. Off removes animation. Scrolling always glides straight to a stop. Point at one to feel it.', vchoice('motion', [['jelly', 'Jelly', 'mo mo-jelly', 'Overshoots, then settles'], ['calm', 'Calm', 'mo mo-calm', 'Barely overshoots'], ['off', 'Off', 'mo mo-off', 'No animation at all']], S.motion === 'lively' ? 'jelly' : S.motion || 'jelly'))}
   </div>
-  <p class="note">Tip: hide the sidebar with Shift + ${MOD()} + S and move your mouse to the left edge to peek at it. Switch between sidebar and top tabs with Option + ${MOD()} + S.</p>`
+  <p class="note">Tip: hide the sidebar with ${LKeys.caps('Cmd Shift S')} and move your mouse to the left edge to peek at it. Switch between sidebar and top tabs with ${LKeys.caps('Cmd Option S')}.</p>`
   bindSettings(m)
   m.querySelectorAll('.vc-art.mo').forEach(a => a.style.setProperty('--w', a.offsetWidth + 'px'))
   m.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
@@ -877,11 +879,10 @@ async function parcelsPage(m) {
 // ======================================================================= Surge and Koi
 // Lumen 4.0 is just the browser. Surge and Koi are their own apps again; this card links to their downloads.
 const GET_APPS = [
-  { id: 'surge', name: 'Surge', tag: 'Your Mac, with superpowers', text: 'Charge glow, keyboard and mouse sounds, click ripples, cursor spotlight, night tint, clipboard history, a focus timer, quick notes and more.', url: 'https://github.com/mabdulhadi0208-afk/surge/releases/latest' },
   { id: 'koi', name: 'Koi', tag: 'Every app, one key away', text: 'Press Option Space and your apps bloom around the cursor in a springy fan. Type a letter and press Return to open one.', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
 ]
 function appsPage(m) {
-  m.innerHTML = `<h2>Get Surge and Koi</h2><p class="lead">Surge and Koi are their own apps now, so Lumen stays a lean, fast browser and your Mac runs smoother when it is closed. Download them to keep using them.</p>
+  m.innerHTML = `<h2>Get Koi</h2><p class="lead">Koi is its own app now, so Lumen stays a lean, fast browser and your Mac runs smoother when it is closed. Download it to keep using it.</p>
   <div class="card getapps">${GET_APPS.map(a => `<div class="appcard getapp" data-app="${a.id}">
     <div class="apphead"><span class="appicon">${appLogo(a.id)}</span><div class="grow"><div class="appname">${esc(a.name)} <span class="appstate">Separate app</span></div><div class="apptag">${esc(a.tag)}</div></div>
     <a class="btn primary" data-get="${a.id}" href="${a.url}" target="_blank" rel="noopener">Get ${esc(a.name)}</a></div>
@@ -890,7 +891,7 @@ function appsPage(m) {
   </div>`
   m.onclick = e => {
     const b = e.target.closest('[data-get]'); if (!b) return
-    e.preventDefault(); L.invoke('getApp', b.dataset.get); flash(`Opening the ${b.dataset.get === 'koi' ? 'Koi' : 'Surge'} download`)
+    e.preventDefault(); L.invoke('getApp', b.dataset.get); flash('Opening the Koi download')
   }
 }
 
@@ -955,7 +956,7 @@ async function archivePage(m) {
 // ======================================================================= read later
 async function readLaterPage(m) {
   let list = (await L.invoke('readLater', 300)) || [], q = '', sort = 'new'
-  m.innerHTML = `<h2>Read later</h2><p class="lead">Pages you saved with ${MOD()} Shift D or from the menu. Open one and it comes off the list, so this stays short.</p>
+  m.innerHTML = `<h2>Read later</h2><p class="lead">Pages you saved with ${LKeys.caps('Cmd Shift D')} or from the menu. Open one and it comes off the list, so this stays short.</p>
     ${libTabs('readlater')}<div id="rlglance"></div>
     <div class="toolbar"><input type="search" id="q" placeholder="Search saved pages"><div class="seg" id="rlsort"><button data-v="new" class="on">Newest</button><button data-v="old">Oldest</button></div><button class="btn" id="rlall">${ICONS.tabs}Open all</button></div><div id="out"></div>`
   bindLibTabs(m)
@@ -965,7 +966,7 @@ async function readLaterPage(m) {
     $('#rlall').disabled = !list.length; document.querySelectorAll('#rlsort button').forEach(b => { b.disabled = !list.length })
     const f = list.filter(x => !q || (x.title + ' ' + x.url).toLowerCase().includes(q)).sort((a, b) => sort === 'new' ? b.t - a.t : a.t - b.t)
     $('#out').innerHTML = f.length ? `<div class="rlgrid">${f.map(x => pageTile(x, 'rlc' + (Date.now() - x.t > 7 * 864e5 ? ' old' : ''), `<span class="grow">${esc(hostOf(x.url).replace(/^www\./, ''))}</span><button class="btn sm primary" data-open>Read now</button>`, `<span class="rl-age"><i></i>Saved ${shortAgo(x.t)}</span>`).replace('<div class="d">' + esc(hostOf(x.url).replace(/^www\./, '')) + '</div>', '')).join('')}</div>`
-      : `<div class="empty">${q ? noMatch(q) : `Nothing saved for later. On any page press ${MOD()} Shift D, and it waits here until you are ready.`}</div>`
+      : `<div class="empty">${q ? noMatch(q) : `Nothing saved for later. On any page press ${LKeys.caps('Cmd Shift D')}, and it waits here until you are ready.`}</div>`
   }
   const done = async (r, how) => {
     const url = r.dataset.url
@@ -1016,7 +1017,7 @@ function bookmarkDialog(b, folders, done) {
 async function bookmarksPage(m) {
   let all = await L.invoke('bookmarks'), folder = null, q = ''
   const folders = () => [...new Set(all.map(b => b.folder || ''))].sort((a, b) => a.localeCompare(b))
-  m.innerHTML = `<h2>Bookmarks</h2><p class="lead">Press ${MOD()} + D on any page to save it here. Point at one to edit it.</p>
+  m.innerHTML = `<h2>Bookmarks</h2><p class="lead">Press ${LKeys.caps('Cmd D')} on any page to save it here. Point at one to edit it.</p>
     <div id="bmglance"></div>
     <div class="toolbar"><input type="search" id="q" placeholder="Search bookmarks"><button class="btn primary" id="bmadd">${ICONS.plus}Add bookmark</button></div><div class="fchips" id="bmf"></div><div id="out"></div>`
   const draw = () => {
@@ -1025,7 +1026,7 @@ async function bookmarksPage(m) {
     if (folder !== null && !fo.includes(folder)) folder = null
     $('#bmf').innerHTML = fo.length > 1 ? [[null, 'All'], ...fo.map(f => [f, f || 'Unfiled'])].map(([k, l]) => `<button class="fchip ${folder === k ? 'on' : ''}" data-f="${k === null ? '*' : esc(k)}">${k === null ? ICONS.star : ICONS.folder}${esc(l)} <b>${k === null ? all.length : all.filter(b => (b.folder || '') === k).length}</b></button>`).join('') : ''
     const f = all.filter(b => (!q || (b.title || '').toLowerCase().includes(q) || b.url.toLowerCase().includes(q)) && (folder === null || (b.folder || '') === folder))
-    if (!f.length) { $('#out').innerHTML = `<div class="empty">${q ? noMatch(q) : `No bookmarks yet. Press ${MOD()} D on any page to keep it here.`}</div>`; return }
+    if (!f.length) { $('#out').innerHTML = `<div class="empty">${q ? noMatch(q) : `No bookmarks yet. Press ${LKeys.caps('Cmd D')} on any page to keep it here.`}</div>`; return }
     const groups = {}
     for (const b of f) (groups[b.folder || ''] = groups[b.folder || ''] || []).push(b)
     $('#out').innerHTML = Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([fo, items]) => `${fo || Object.keys(groups).length > 1 ? `<div class="daylabel">${esc(fo || 'Unfiled')} <b>${items.length}</b></div>` : ''}<div class="bmgrid">${items.map(b => pageTile(b, '', `<span class="grow">${esc(fo || 'Bookmarks')}</span><button class="ib" data-edit title="Edit">${ICONS.tune}</button>`)).join('')}</div>`).join('')
@@ -1345,7 +1346,7 @@ new MutationObserver(decorate).observe(root, { childList: true, subtree: true })
 // ======================================================================= boot
 ;(async () => {
   const init = await L.invoke('settings')
-  S = init.settings; ENGINES = init.engines; VERSION = init.version; PLATFORM = init.platform
+  S = init.settings; ENGINES = init.engines; VERSION = init.version; PLATFORM = init.platform; LKeys.mac = PLATFORM === 'darwin'
   applyLook(S)
   L.onSettings(s => { S = s; applyLook(s) })
   const routes = {
@@ -1367,9 +1368,34 @@ new MutationObserver(decorate).observe(root, { childList: true, subtree: true })
 
 // 4.5 Maison: the flow hover. Colour grows from where the pointer came into a button or chip (pages/maison45.css)
 ;(() => {
-  const FLOW = '.btn, .chip, .fchip, .allowchip, .hm-act, .pill, .getapp'
+  const FLOW = '.btn, .chip, .fchip, .allowchip, .hm-act, .pill, .getapp, .seg button, .nav a[data-sec], #tiles .tile'
   const at = e => { const t = e.target && e.target.closest ? e.target.closest(FLOW) : null; if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return; const r = t.getBoundingClientRect(); t.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); t.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }
   document.addEventListener('pointerover', at, { passive: true }); document.addEventListener('pointerout', at, { passive: true })
 })()
 // 4.6.1: interface sounds on Lumen's own pages (ui/sounds.js; Settings, Appearance, Interface sounds)
 if (window.LumenSounds) LumenSounds.init({ enabled: () => S.uiSounds !== false && !!S.uiSounds, hover: '.btn, .chip, .fchip, .allowchip, .hm-act, .pill, .getapp, .hm-cust', press: 'button, .btn, .chip, .fchip, .allowchip, .pill, .hm-act, .getapp, .hm-cust, .ftile, .navitem, a[role=button], [role=button], [data-seg] > *', toggle: 'input[type=checkbox]' })
+// 4.6.2: the library lists (History, Bookmarks, Downloads) get the one sliding selection layer (ui/glide.js) instead
+// of each row lighting up on its own: a soft paper card glides to the row under the pointer or the keyboard focus
+;(() => {
+  const LIB = /^(History|Bookmarks|Downloads)$/, ROWS = '.row, .bmgrid .bmt'
+  document.addEventListener('pointerover', e => {
+    const out = e.target && e.target.closest ? e.target.closest('#out') : null; if (!out || out.__lg || !window.LumenGlide) return
+    const h = document.querySelector('#main h2'); if (!h || !LIB.test(h.textContent.trim())) return
+    const grid = /^Bookmarks$/.test(h.textContent.trim()), g = LumenGlide.track(out, ROWS, { cls: grid ? 'lib grid' : 'lib', pad: grid ? 5 : 0 }); const r = e.target.closest(ROWS); if (g && r) g.to(r)
+  }, { passive: true })
+})()
+// 4.6.2 (immersive): New Tab's cover has depth. The clock and the greeting drift a few pixels against each other as the
+// pointer moves over the cover (transform only, rAF, at most 6 px), and settle back when it leaves. Off under reduced
+// motion and Motion Off.
+;(() => {
+  let raf = 0, tx = 0, ty = 0, hero = null
+  const still = () => document.body.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const paint = () => { raf = 0; if (!hero) return; hero.style.setProperty('--plx', tx.toFixed(3)); hero.style.setProperty('--ply', ty.toFixed(3)) }
+  document.addEventListener('pointermove', e => {
+    const h = e.target && e.target.closest ? e.target.closest('#hero') : null
+    if (!h || still()) { if (hero && (tx || ty)) { tx = ty = 0; if (!raf) raf = requestAnimationFrame(paint) } return }
+    hero = h; const r = h.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width * 2 - 1; ty = (e.clientY - r.top) / r.height * 2 - 1
+    if (!raf) raf = requestAnimationFrame(paint)
+  }, { passive: true })
+  document.addEventListener('pointerleave', () => { tx = ty = 0; if (hero && !raf) raf = requestAnimationFrame(paint) }, { passive: true })
+})()

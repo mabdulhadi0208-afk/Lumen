@@ -33,5 +33,15 @@ const CSS = `
 .btn,.go,.chip,button{background-image:none!important;filter:none!important;text-shadow:none!important}
 .btn.p,.btn.primary,.go{background:var(--fg)!important;color:var(--glass)!important;box-shadow:none!important}
 .chip{background:transparent!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--fg)!important}
+/* 4.6.2: the chosen row of the password list is solid ink with paper type (it was a pale chip under white type) */
+.l .hl{background:var(--fg)!important;box-shadow:none!important}
+.i.cur .u{color:var(--glass)!important}
+.i.cur .d{color:color-mix(in srgb,var(--glass) 74%,transparent)!important}
+.i.cur .av{box-shadow:0 0 0 1px color-mix(in srgb,var(--glass) 55%,transparent)!important}
+.i.cur .go{background:transparent!important;color:var(--glass)!important;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--glass) 45%,transparent)!important}
+.i.cur .pw{background:color-mix(in srgb,var(--glass) 12%,transparent)!important;box-shadow:none!important;color:var(--glass)!important}
+.i.cur .pw .n,.i.cur .pw .up{color:var(--glass)!important}.i.cur .pw .h{color:color-mix(in srgb,var(--glass) 60%,transparent)!important}
+.i.cur .meter,.i.cur .meter em{color:var(--glass)!important}.i.cur .meter i{background:var(--glass)!important;box-shadow:none!important}
+.i:not(.cur):hover{background:var(--chip)!important}
 `
 module.exports = { CSS }

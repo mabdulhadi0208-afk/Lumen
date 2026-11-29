@@ -600,11 +600,11 @@
   @font-face{font-family:"Geist";src:url("fonts/geist.woff2") format("woff2");font-weight:100 900;font-display:block}
   @font-face{font-family:"Instrument Serif";src:url("fonts/instrument-serif.woff2") format("woff2");font-weight:400;font-display:block}
   @font-face{font-family:"Instrument Serif";src:url("fonts/instrument-serif-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:block}
-  :root{--m-bg:#f6f3ed;--m-bg2:#eeeae1;--m-bg3:#e4ded2;--m-card:#fcfbf8;--m-fg:#15130f;--m-fg2:#5d574c;--m-fg3:#8f887b;--m-line:rgba(21,19,15,.1);--m-line2:rgba(21,19,15,.2);
+  :root{--m-bg:#f6f3ed;--m-bg2:#eeeae1;--m-bg3:#e4ded2;--m-card:#fcfbf8;--m-fg:#15130f;--m-fg2:#5d574c;--m-fg3: #67615a;--m-line:rgba(21,19,15,.1);--m-line2:rgba(21,19,15,.2);
     --m-solid:#15130f;--m-on-solid:#f6f3ed;--m-noir:#15130f;--m-on-noir:#f4efe5;--m-noir2:rgba(244,239,229,.62);--m-noir-line:rgba(244,239,229,.16);--m-gold:#cfc5b2;--m-ease:cubic-bezier(.2,.8,.2,1);
     --serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;--sans:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
     --base:var(--m-card);--fg:var(--m-fg);--fg2:var(--m-fg2);--fg3:var(--m-fg3);--line:var(--m-line);--head:var(--serif)}
-  @media (prefers-color-scheme:dark){:root{--m-bg:#0d0c0a;--m-bg2:#1b1916;--m-bg3:#26231f;--m-card:#131210;--m-fg:#f2eee5;--m-fg2:#aba495;--m-fg3:#6f695e;--m-line:rgba(242,238,229,.1);--m-line2:rgba(242,238,229,.2);
+  @media (prefers-color-scheme:dark){:root{--m-bg:#0d0c0a;--m-bg2:#1b1916;--m-bg3:#26231f;--m-card:#131210;--m-fg:#f2eee5;--m-fg2:#aba495;--m-fg3: #938d80;--m-line:rgba(242,238,229,.1);--m-line2:rgba(242,238,229,.2);
     --m-solid:#f2eee5;--m-on-solid:#0d0c0a;--m-noir:#1b1916}}
   html,body{font-family:var(--sans)}
   *,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
@@ -744,6 +744,26 @@
   .dl-busy #later:hover{color:#fff!important}
   .chip.ok,.verified .chip.ok{background:transparent!important;background-image:none!important;color:var(--m-fg)!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important;text-shadow:none!important}
   .chip.ok svg{color:#1f6b52!important}
+  /* 4.6.2: calmer and clearer. The note list's highlight glides from note to note (ui/glide.js) instead of each note
+     shifting on its own, every note sits on one left edge, the change count is a hairline pill in the sans, the
+     progress bar is a crisp hairline with quarter ticks and a paper head, and the restart rail is ink and paper with
+     its marker gliding along the track (no glows). Transform and opacity only. */
+  .notes{position:relative;isolation:isolate}
+  .notes li,.notes li:hover{transform:none!important;position:relative;z-index:1}
+  .notes .lg-glide{position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;border-radius:6px;background:color-mix(in srgb,var(--m-fg) 7%,transparent);transition:opacity .18s var(--m-ease)}
+  .nh em,#nc{font:500 10.5px/1 var(--sans)!important;font-style:normal!important;letter-spacing:.02em!important;color:var(--m-fg2)!important;background:transparent!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important;padding:4px 8px!important;border-radius:999px!important}
+  .notes li::before{font:500 10.5px/1 var(--sans)!important;font-style:normal!important;font-variant-numeric:tabular-nums;color:var(--m-fg3)!important;top:0!important;transform:none!important;height:auto!important;line-height:inherit!important;width:20px!important;text-align:left!important;display:block!important}
+  .bar{position:relative;overflow:visible!important;height:2px!important;background:var(--m-line2)!important}
+  .bar::after{content:'';position:absolute;inset:-3px 0;pointer-events:none;background:linear-gradient(90deg,transparent calc(25% - .5px),var(--m-line2) calc(25% - .5px) calc(25% + .5px),transparent calc(25% + .5px) calc(50% - .5px),var(--m-line2) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px) calc(75% - .5px),var(--m-line2) calc(75% - .5px) calc(75% + .5px),transparent calc(75% + .5px))}
+  .bar i{background:var(--m-fg)!important;box-shadow:none!important;overflow:visible!important}
+  .bar i::after{content:''!important;display:block!important;position:absolute!important;right:-5px!important;left:auto!important;top:50%!important;bottom:auto!important;width:10px!important;height:10px!important;margin-top:-5px;border-radius:50%!important;background:var(--m-card,#fcfbf8)!important;box-shadow:inset 0 0 0 1.5px var(--m-fg)!important;opacity:1!important;animation:none!important}
+  .bar i::before{display:none!important}
+  .rail span.on{color:var(--m-on-noir,#f4efe5)!important;text-shadow:none!important}
+  .rail span::before{box-shadow:inset 0 0 0 1px var(--m-noir-line,rgba(244,239,229,.25))!important;background:none!important;transform:none!important}
+  .rail span.on::before{background:var(--m-on-noir,#f4efe5)!important;box-shadow:none!important}
+  .rl{height:2px!important;background:var(--m-noir-line,rgba(244,239,229,.18))!important;overflow:visible!important}
+  .rl i{background:var(--m-on-noir,#f4efe5)!important;box-shadow:none!important;overflow:visible}
+  .rl i::after{display:none!important}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">
@@ -785,6 +805,7 @@
   <div class="rail" id="rail"><div class="rl"><i id="rfill"></i></div><span class="on">Install</span><span>Swap in</span><span>Restart</span></div>
   <i class="flash"></i><i class="ana"></i><i class="pt"></i></div>
 <script src="sounds.js"></script>
+<script src="glide.js"></script>
 <script>
 // 4.5: the flow fill on the buttons grows from where the pointer came in, and leaves where it went out
 for (const ev of ['pointerover', 'pointerout']) document.addEventListener(ev, e => { const b = e.target.closest && e.target.closest('.btn, .row .lnk'); if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
@@ -905,6 +926,7 @@ function paint(u) {
   $('#nc').textContent = notes.length ? `${notes.length} ${notes.length === 1 ? 'change' : 'changes'}` : ''
   const key = v(u.latest) + notes.join('|')
   if (key !== notesKey) { notesKey = key; $('#notes').innerHTML = notes.map((n, i) => `<li style="animation-delay:${.15 + i * .06}s" title="${esc(n)}">${esc(n)}</li>`).join('') }
+  if (window.LumenGlide) LumenGlide.track($('#notes'), 'li', { cls: 'nt' })
   // 4.6: where the update is, step by step, and the percent while it downloads
   const stage = { available: 0, downloading: 0, verifying: 1, unpacking: 2, ready: 3, installing: 4, error: -1 }[u.status]
   document.querySelectorAll('#stp li').forEach((li, i) => { li.classList.toggle('done', stage !== undefined && stage > i); li.classList.toggle('now', stage !== undefined && stage === i && u.status !== 'available') })

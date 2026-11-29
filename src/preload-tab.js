@@ -617,6 +617,8 @@ if (location.protocol === 'lumen:') {
   // ------------------------------------------------------------ Reader mode (src/reader.js runs in this world): remember its choices
   globalThis.__lumenReaderSave = prefs => { try { ipcRenderer.send('reader:prefs', prefs) } catch {} }
   globalThis.__lumenReaderPos = v => { try { ipcRenderer.send('reader:pos', +v) } catch {} }
+  // 4.6.3: Reader focus mode asks the window to hide its tabs and toolbar so the article fills it
+  globalThis.__lumenReaderFocus = on => { try { ipcRenderer.send('reader:focus', !!on) } catch {} }
 
   // ------------------------------------------------------------ YouTube: its service worker serves a half-loaded page in
   // Lumen (the navigation preload it relies on gets cancelled), so Shorts never load. YouTube runs fine without one.

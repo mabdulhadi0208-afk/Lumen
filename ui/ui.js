@@ -617,6 +617,27 @@ $('#tablist').addEventListener('dblclick', e => { if (e.target === $('#tablist')
 let overlayOpen = null // 'cmd' | 'pop' | null
 const overlay = $('#overlay'), scrim = $('#scrim')
 const scrimS = new Spring(0, 'calm', v => { scrim.style.opacity = Math.max(0, Math.min(1, v)) })
+// 4.6.3: the page recedes under Cmd K. The page is its own view under this one, so nothing scales it: a frame drawn
+// exactly over the page's rectangle (#recede) has a rounded window in it that shrinks to 98.5% (transform only), with
+// the chrome's own colour around it and a soft ink dim inside, so the page reads as stepping back. No view moves.
+const recede = $('#recede'), recedeHole = recede && recede.firstElementChild
+const recedeS = new Spring(0, 'calm', v => {
+  if (!recede) return
+  const k = Math.max(0, Math.min(1.08, v))
+  recedeHole.style.transform = `scale(${(1 - .015 * k).toFixed(5)})`
+  recede.style.opacity = Math.min(1, k * 1.6).toFixed(3)
+  if (v <= 0.001 && recedeS.target === 0) recede.classList.remove('on')
+})
+function recedePage(on) {
+  if (!recede) return
+  if (on) {
+    const r = pageRect
+    if (!r || document.body.classList.contains('fullscreen-tab')) return
+    Object.assign(recede.style, { left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px' })
+    recede.classList.add('on'); overlay.classList.add('receding')
+    recedeS.to(1)
+  } else { overlay.classList.remove('receding'); recedeS.to(0) }
+}
 function showOverlay(kind) {
   overlayOpen = kind
   overlay.classList.add('show')
@@ -684,6 +705,7 @@ const COMMANDS = [
   { t: 'Ungroup All Tabs', k: ['ungroup', 'remove groups'], i: 'tabs', run: () => api.do('ungroupAll') },
   { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'reader', run: () => api.do('reader') },
   { t: 'Get Koi', k: ['koi', 'app switcher', 'launcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
+  { t: 'Get YourperDock', k: ['yourperdock', 'dock', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
   { t: 'Parcels', s: () => `${K.opt} ${K.cmd} P`, k: ['parcels', 'packages', 'orders', 'delivery', 'shipping', 'tracking'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Track a Parcel', k: ['track', 'tracking number', 'parcel', 'package', 'ups', 'fedex', 'dhl', 'aramex', 'smsa'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Focus Mode', s: () => `${K.sh} ${K.cmd} F`, k: ['focus', 'zen', 'distraction', 'hide tabs', 'full'], i: 'sidebar', run: () => api.do('focusMode') },
@@ -716,6 +738,7 @@ async function openCmd(mode, prefill) {
   cmdInput.placeholder = mode === 'location' ? 'Search or enter address' : mode === 'tabs' ? 'Search your tabs in every window' : 'Search, enter address, or type a command'
   cmd.classList.toggle('tabsearch', mode === 'tabs')
   showOverlay('cmd')
+  recedePage(true)
   cmd.classList.add('show')
   cmdG.set({ s: 0.86, o: 0, y: -28 }).to({ s: 1, o: 1, y: 0 })
   requestAnimationFrame(() => Jelly.kick && Jelly.kick($('#cmdicon'), 0.9, 0.7))
@@ -732,7 +755,8 @@ async function openCmd(mode, prefill) {
 function closeCmd(instant) {
   if (overlayOpen !== 'cmd') return
   overlayOpen = 'closing'
-  scrimS.to(0)
+  scrimS.to(0); recedePage(false)
+  if (instant || getMotion() === 'off') recedeS.set(0)
   setGhost('', ''); ghostRow = null
   const done = () => { cmd.classList.remove('show'); cmdResults.innerHTML = ''; if (window.Glass) Glass.underOff(); if (overlayOpen === 'closing') hideOverlay() }
   if (instant || getMotion() === 'off') { cmdG.set({ o: 0 }); done(); return }
@@ -820,23 +844,30 @@ const Glide = (() => {
     const el = document.createElement('div'); el.className = 'glide-hl ' + (cls || ''); el.setAttribute('aria-hidden', 'true')
     let y = 0, v = 0, t = 0, h = 0, shown = false, raf = 0, last = 0, row = null
     const still = () => getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
-    const paint = () => { const st = Math.min(.14, Math.abs(v) / 9000); el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${(1 - st * .25).toFixed(4)}, ${(1 + st).toFixed(4)})` }
+    const paint = () => { const st = Math.min(.06, Math.abs(v) / 9000); el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${(1 - st * .25).toFixed(4)}, ${(1 + st).toFixed(4)})` }
+    // 4.6.3: the row's words flip to paper only once the ink is under them (class lit), in the same frame as the ink
+    // fills in; while it travels the layer is a light tint and every label stays ink, so each frame reads. The 4.6.2
+    // site film caught the label flipped before the ink arrived (paper on paper) and a blank ink bar left behind.
+    const light = on => { if (row && row.isConnected) row.classList.toggle('lit', on); el.classList.toggle('moving', !on) }
     const step = now => {
       const dt = Math.min(.032, (now - (last || now)) / 1000 || .016); last = now
       const a = -K * (y - t) - C * v; v += a * dt; y += v * dt
-      if (Math.abs(y - t) < .3 && Math.abs(v) < 8) { y = t; v = 0; paint(); raf = 0; last = 0; el.style.willChange = ''; el.classList.remove('moving'); return }
+      if (Math.abs(y - t) < 1.5 && Math.abs(v) < 60) { y = t; v = 0; paint(); raf = 0; last = 0; el.style.willChange = ''; light(true); return }
       paint(); raf = requestAnimationFrame(step)
     }
     function to(r, { instant = false } = {}) {
       if (!el.isConnected || el.parentNode !== box) box.prepend(el)
+      if (row && row !== r && row.isConnected) row.classList.remove('lit')
       row = r
       if (!r) { el.style.opacity = '0'; shown = false; return }
-      const top = r.offsetTop, hh = r.offsetHeight
+      // layout positions (offsetTop), so the bar's own opening spring (a scale) never shifts where the ink lands
+      const top = r.offsetParent === box ? r.offsetTop : r.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop, hh = r.offsetHeight
       if (hh !== h) { h = hh; el.style.height = hh + 'px' }
       el.style.left = r.offsetLeft + 'px'; el.style.width = r.offsetWidth + 'px'
-      t = top
-      if (instant || !shown || still()) { y = t; v = 0; if (raf) { cancelAnimationFrame(raf); raf = 0; last = 0 } paint(); el.style.opacity = '1'; shown = true; return }
-      if (!raf) { el.style.willChange = 'transform'; el.classList.add('moving'); raf = requestAnimationFrame(step) }
+      t = Math.round(top * 2) / 2
+      if (instant || !shown || still()) { y = t; v = 0; if (raf) { cancelAnimationFrame(raf); raf = 0; last = 0 } paint(); el.style.opacity = '1'; shown = true; el.style.willChange = ''; light(true); return }
+      light(false)
+      if (!raf) { el.style.willChange = 'transform'; raf = requestAnimationFrame(step) }
     }
     return { el, to, get moving() { return !!raf }, get y() { return y }, get target() { return t }, hide: () => to(null) }
   }

@@ -112,7 +112,7 @@ Jelly.smoothScroll(window)
 
 // ======================================================================= settings shell
 const SECTIONS = [
-  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
+  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi and YourperDock', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
   ['passwords', 'Passwords', 'key'], ['sync', 'Sync', 'reload'], ['import', 'Move from Chrome', 'arrowRight'],
   ['extensions', 'Extensions', 'puzzle'], ['history', 'History', 'clock'], ['bookmarks', 'Bookmarks', 'star'], ['readlater', 'Read later', 'book'],
   ['parcels', 'Parcels', 'box'], ['downloads', 'Downloads', 'download'], ['about', 'About Lumen', 'info'],
@@ -295,7 +295,7 @@ async function general(m) {
   </div>
   ${ftCard('EVERYDAY', [
     ft('restoreSession', !!S.restoreSession, 'Open where you left off', 'Bring back your tabs when Lumen starts. Pinned tabs always come back.', 'reload', 0, `<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>${ARR}<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>`),
-    ft('showSuggestions', !!S.showSuggestions, 'Search suggestions', 'Show suggestions from your search engine as you type.', 'search', 30, '<span class="fa-list"><i>lofi be</i><i>lofi beats</i><i>lofi beats to study</i></span>'),
+    ft('showSuggestions', !!S.showSuggestions, 'Search suggestions', 'Show suggestions from your search engine as you type.', 'search', 30, `<span class="fa-list"><i class="q">${ICONS.search}<span>lofi be</span><b class="caret"></b></i><i><em>lofi be</em>ats</i><i><em>lofi be</em>ats to study</i></span>`),
     ft('homeTiles', !!S.homeTiles, 'Show frequently visited on new tab', 'The sites you open most, one click away on every new tab.', 'star', 60, `${faIc('globe')}${faIc('star')}${faIc('book')}${faIc('plus')}`),
     ft('searchShortcuts', on('searchShortcuts'), 'Search shortcuts', 'Type yt, gh, w, amz, noon, maps, img, r, x, sp, tr, so, npm, news or ai, then a space and your search. Example: yt lofi beats.', 'bolt', 90, `${chip('yt', 'ac')}${chip('lofi beats')}${ARR}${faIc('play')}`),
     ft('cleanLinks', on('cleanLinks'), 'Clean links', 'Removes tracking junk like utm_source and fbclid from links before they open.', 'link', 120, chip('shop.com/item<s>?utm_source=mail</s>', 'mono')),
@@ -880,9 +880,11 @@ async function parcelsPage(m) {
 // Lumen 4.0 is just the browser. Surge and Koi are their own apps again; this card links to their downloads.
 const GET_APPS = [
   { id: 'koi', name: 'Koi', tag: 'Every app, one key away', text: 'Press Option Space and your apps bloom around the cursor in a springy fan. Type a letter and press Return to open one.', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
+  // 4.6.3: the dock app that replaces Surge
+  { id: 'yourperdock', name: 'YourperDock', tag: 'Your dock, your way', text: 'Your apps on one calm shelf along the edge of the screen, always a click away. A separate Mac app.', url: 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg' },
 ]
 function appsPage(m) {
-  m.innerHTML = `<h2>Get Koi</h2><p class="lead">Koi is its own app now, so Lumen stays a lean, fast browser and your Mac runs smoother when it is closed. Download it to keep using it.</p>
+  m.innerHTML = `<h2>Get Koi and YourperDock</h2><p class="lead">Koi and YourperDock, the new dock, are their own apps, so Lumen stays a lean, fast browser and your Mac runs smoother when they are closed. Download them to keep using them.</p>
   <div class="card getapps">${GET_APPS.map(a => `<div class="appcard getapp" data-app="${a.id}">
     <div class="apphead"><span class="appicon">${appLogo(a.id)}</span><div class="grow"><div class="appname">${esc(a.name)} <span class="appstate">Separate app</span></div><div class="apptag">${esc(a.tag)}</div></div>
     <a class="btn primary" data-get="${a.id}" href="${a.url}" target="_blank" rel="noopener">Get ${esc(a.name)}</a></div>
@@ -891,7 +893,7 @@ function appsPage(m) {
   </div>`
   m.onclick = e => {
     const b = e.target.closest('[data-get]'); if (!b) return
-    e.preventDefault(); L.invoke('getApp', b.dataset.get); flash('Opening the Koi download')
+    e.preventDefault(); L.invoke('getApp', b.dataset.get); const a = GET_APPS.find(x => x.id === b.dataset.get); flash(`Opening the ${a ? a.name : 'app'} download`)
   }
 }
 

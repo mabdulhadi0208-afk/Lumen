@@ -1,0 +1,29 @@
+/* =====================================================================
+   Lumen 4.6.3 for the lumen:// pages. Linked after pages/maison462.css.
+   ===================================================================== */
+/* Settings, the feature cards: the On / Off state is a small dot and a word with room between them (the dot had a ring
+   and a glow that crowded the word) */
+.ft-st { gap: 9px !important; letter-spacing: .1em !important; }
+.ft-st i { width: 6px !important; height: 6px !important; flex: none; box-shadow: none !important; opacity: .45 !important; background: var(--m-fg3) !important; }
+.ftile.is-on .ft-st { color: var(--m-fg) !important; }
+.ftile.is-on .ft-st i { background: var(--accent) !important; opacity: 1 !important; box-shadow: none !important; }
+/* Search suggestions: what you typed sits in a little field with a caret, and the suggestions under it carry the rest
+   of the word in bold, so nothing reads as a clipped label */
+.fa-list { gap: 4px !important; min-width: 168px; }
+.fa-list i { display: flex; align-items: center; gap: 6px; min-height: 22px; box-sizing: border-box; padding: 0 9px !important; border-radius: 6px !important;
+  font: 500 11px/1 var(--font) !important; letter-spacing: 0 !important; color: var(--m-fg2) !important; background: transparent !important; box-shadow: none !important; overflow: visible; }
+.fa-list i em { font-style: normal; color: var(--m-fg3); }
+.fa-list i:not(.q) { font-weight: 600 !important; color: var(--m-fg) !important; }
+.fa-list i.q { background: var(--m-card, #fff) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; color: var(--m-fg) !important; }
+.fa-list i.q svg { width: 11px; height: 11px; flex: none; color: var(--m-fg3); }
+.fa-list i.q .caret { width: 1.5px; height: 12px; margin-left: -4px; background: var(--accent); border-radius: 1px; }
+.fa-list i:nth-child(2) { background: var(--m-solid) !important; color: var(--m-on-solid) !important; }
+.fa-list i:nth-child(2) em { color: color-mix(in srgb, var(--m-on-solid) 62%, transparent); }
+/* the small chips in the feature pictures are UI text: the sans, not the title serif */
+.fa-chip { font-family: var(--font) !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+.fa-chip.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace !important; }
+/* the typed part and the rest of a suggestion are one word (no flex gap between them), and the three lines sit inside
+   the picture with room above and below */
+.fa-list { gap: 3px !important; }
+.fa-list i { min-height: 20px; }
+.fa-list i:not(.q) { gap: 0 !important; }

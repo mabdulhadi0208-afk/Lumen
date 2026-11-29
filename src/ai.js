@@ -85,6 +85,13 @@ async function stream(req, on, signal) {
   const { body, withFallback } = requestBody({ maxTokens: 16000, ...rest }, true)
   const kinds = search && searchOn() ? [...(SEARCH_TYPES[tier()] || SEARCH_TYPES.fast), null] : [null]
   let res = null
+  // 4.6.3: a web search that runs long stops with stop_reason pause_turn; Lumen sends the turn back with what Claude
+  // wrote so far (every block, as it came) and the server carries on where it paused, up to MAX_RESUME times
+  const MAX_RESUME = 3, baseMessages = body.messages
+  let full = '', stop = '', usage = null, resumes = 0
+  const sent = []   // the assistant content of the paused requests so far
+  for (;;) {
+  if (sent.length) body.messages = [...baseMessages, ...sent.map(content => ({ role: 'assistant', content }))]
   for (let k = 0; k < kinds.length; k++) {
     if (kinds[k]) body.tools = [{ type: kinds[k], name: 'web_search', max_uses: 5 }]; else delete body.tools
     res = await post(body, signal, withFallback)
@@ -93,10 +100,15 @@ async function stream(req, on, signal) {
     if (kinds[k] && k < kinds.length - 1 && toolRejected(res.status, txt)) continue
     throw errFor(res.status, txt, res.headers)
   }
+  // when a request worked with a search type, the resumes use the same one (and never fall back again)
+  if (body.tools) kinds.splice(0, kinds.length, kinds.find(x => x && body.tools[0].type === x))
+  else kinds.splice(0, kinds.length, null)
   const reader = res.body.getReader()
   const dec = new TextDecoder()
-  let buf = '', full = '', stop = '', usage = null
+  let buf = ''
+  stop = ''
   const blocks = new Map()   // index -> { text: bool, cites: [] }
+  const raw = new Map()      // index -> the content block as the API will want it back (for pause_turn)
   try {
     for (;;) {
       const { value, done } = await reader.read()
@@ -111,18 +123,26 @@ async function stream(req, on, signal) {
         if (ev.type === 'content_block_start') {
           const cb = ev.content_block || {}
           blocks.set(ev.index, { text: cb.type === 'text', cites: [], type: cb.type, json: '' })
+          raw.set(ev.index, JSON.parse(JSON.stringify(cb)))
           // the server's own tools: a search starting, and its results (a list; an error comes back as an object)
           if (cb.type === 'server_tool_use' && cb.name === 'web_search') on({ searching: (cb.input && cb.input.query) || '' })
           else if (cb.type === 'web_search_tool_result') on({ results: Array.isArray(cb.content) ? cb.content.filter(r => r && r.url).map(r => ({ url: String(r.url), title: String(r.title || '') })) : [] })
         } else if (ev.type === 'content_block_delta' && ev.delta) {
           const b = blocks.get(ev.index) || { text: true, cites: [] }
+          const rb = raw.get(ev.index)
+          if (rb) {
+            if (ev.delta.type === 'text_delta') rb.text = (rb.text || '') + (ev.delta.text || '')
+            else if (ev.delta.type === 'citations_delta' && ev.delta.citation) (rb.citations = rb.citations || []).push(ev.delta.citation)
+            else if (ev.delta.type === 'thinking_delta') rb.thinking = (rb.thinking || '') + (ev.delta.thinking || '')
+            else if (ev.delta.type === 'signature_delta') rb.signature = ev.delta.signature
+          }
           if (ev.delta.type === 'text_delta' && ev.delta.text) { full += ev.delta.text; on({ text: ev.delta.text }) }
           else if (ev.delta.type === 'citations_delta' && ev.delta.citation) b.cites.push(ev.delta.citation)
           else if (ev.delta.type === 'input_json_delta' && b.type === 'server_tool_use') b.json += ev.delta.partial_json || ''
           blocks.set(ev.index, b)
         } else if (ev.type === 'content_block_stop') {
           const b = blocks.get(ev.index)
-          if (b && b.type === 'server_tool_use' && b.json) { try { const q = JSON.parse(b.json).query; if (q) on({ searching: String(q) }) } catch {} }
+          if (b && b.type === 'server_tool_use' && b.json) { try { const inp = JSON.parse(b.json); const rb = raw.get(ev.index); if (rb) rb.input = inp; if (inp.query) on({ searching: String(inp.query) }) } catch {} }
           if (b && b.cites.length) for (const c of b.cites) {
             if (c.type === 'web_search_result_location' || c.url) on({ cite: { web: true, url: String(c.url || ''), title: String(c.title || ''), quote: String(c.cited_text || '').trim() } })
             else on({ cite: { quote: String(c.cited_text || '').trim(), doc: c.document_index | 0, title: c.document_title || '' } })
@@ -142,8 +162,15 @@ async function stream(req, on, signal) {
     if (e.kind) throw e
     throw aiError('offline', 'The connection dropped while Claude was answering. Try again.')
   }
+  if (stop === 'pause_turn' && resumes < MAX_RESUME && raw.size && !(signal && signal.aborted)) {
+    resumes++
+    sent.push([...raw.keys()].sort((a, b) => a - b).map(i => raw.get(i)).filter(c => !(c.type === 'text' && !c.text)))
+    continue
+  }
+  break
+  }
   if (stop === 'refusal' && !full.trim()) throw aiError('refusal', MESSAGES.refusal)
-  return { text: full, stop, usage }
+  return { text: full, stop, usage, resumes }
 }
 
 async function once({ system, messages, maxTokens = 4000 }, signal) {

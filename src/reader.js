@@ -455,6 +455,39 @@
     .lr-strip a b{background:#f4efe5!important;color:#15130f!important;filter:none!important;box-shadow:none!important;font-family:var(--sans)!important;font-weight:700!important}
     .lr-strip .lab{color:rgba(244,239,229,.72)!important}
   `
+  // 4.6.3: a more cinematic cover, the contents as a sheet that slides in from the right edge with the page dimming a
+  // touch, and focus mode: the window's tabs and toolbar step away (src/main.js reader:focus), the reader's own tools
+  // fade, and the article fills the window. Esc leaves. Transform and opacity only; every entrance plays once.
+  style.textContent += `
+    @keyframes lr3-up{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+    @keyframes lr3-title{from{opacity:0;transform:translateY(.42em) scale(.985)}to{opacity:1;transform:none}}
+    @keyframes lr3-pic{from{opacity:0;transform:translateX(56px) scale(1.06)}to{opacity:1;transform:none}}
+    @keyframes lr3-rule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+    @keyframes lr3-lift{from{transform:none}to{transform:translateY(-100%)}}
+    .lr-hero .lr-kick{animation:lr3-up .7s cubic-bezier(.2,.8,.2,1) .15s both}
+    .lr-hero h1{animation:lr3-title 1.1s cubic-bezier(.16,1,.3,1) .3s both;transform-origin:0 100%}
+    .lr-hero .lr-lead{animation:lr3-up .8s cubic-bezier(.2,.8,.2,1) .62s both}
+    .lr-hero .lr-byrow{animation:lr3-up .8s cubic-bezier(.2,.8,.2,1) .76s both}
+    .lr-hero .lr-hpic{animation:lr3-pic 1.3s cubic-bezier(.16,1,.3,1) .4s both}
+    .lr-hero .lr-kick .rule{transform-origin:0 50%;animation:lr3-rule 1.2s cubic-bezier(.2,.8,.2,1) .5s both;background:rgba(244,239,229,.4)!important}
+    .lr-curtain{position:fixed;inset:0;z-index:60;pointer-events:none;background:#15130f;transform:translateY(-100%)}
+    .lr-curtain.go{animation:lr3-lift .9s cubic-bezier(.7,0,.2,1) .05s both;transform:none}
+    .lr-hero .lr-chap{position:absolute;right:56px;top:34px;font:500 11px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:rgba(244,239,229,.6);animation:lr3-up .8s cubic-bezier(.2,.8,.2,1) .9s both}
+    .lr-hero .lr-chap b{font:400 22px/1 var(--display);letter-spacing:0;text-transform:none;color:#f4efe5;margin-left:10px;vertical-align:-3px}
+    .lr-tocp{left:auto!important;right:14px!important;top:14px!important;bottom:14px!important;translate:none!important;max-height:none!important;width:380px!important;border-radius:22px!important;
+      opacity:1!important;transform:translateX(calc(100% + 24px))!important;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s .55s!important}
+    .lr-tocp.on{transform:none!important;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s!important}
+    .lr-sheet-dim{position:fixed;inset:0;z-index:12;pointer-events:none;background:rgba(13,12,10,.1);opacity:0;transition:opacity .4s}
+    :root.lr-sheet .lr-sheet-dim{opacity:1}
+    .lr-tools .well .imm svg{width:15px;height:15px}
+    :root.lr-imm .lr-tools,:root.lr-imm .lr-rail,:root.lr-imm .lr-side,:root.lr-imm .lr-bar{opacity:0!important;transform:translateY(14px);pointer-events:none!important;transition:opacity .5s,transform .5s cubic-bezier(.2,.8,.2,1)!important}
+    :root.lr-imm .lr-rail,:root.lr-imm .lr-side{transform:translateX(18px)}
+    .lr-tools,.lr-rail,.lr-side,.lr-bar{transition:opacity .45s,transform .45s cubic-bezier(.2,.8,.2,1)}
+    .lr-immhint{position:fixed;left:50%;top:18px;z-index:40;translate:-50% 0;padding:9px 16px;border-radius:999px;background:var(--r-fg,#15130f);color:var(--r-paper,#f6f3ed);font:500 12.5px/1 var(--sans);pointer-events:none;opacity:0;transform:translateY(-10px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1)}
+    .lr-immhint.on{opacity:1;transform:none}
+    .lr-immhint kbd{font:600 11px/1 var(--sans);padding:2px 6px;margin:0 2px;border-radius:5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 40%,transparent)}
+    ${STILL ? '.lr-curtain{display:none!important}' : ''}
+  `
   document.head.appendChild(style)
 
   const I = {
@@ -467,6 +500,7 @@
     aa: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13 5 3.5 8.5 13M2.8 9.8h4.4"/><path d="M10 9.2c.4-.9 1.3-1.4 2.3-1.4 1.4 0 2.2.8 2.2 2.2V13m0-2.2c-.5-.3-1.2-.4-1.9-.4-1.2 0-2.2.5-2.2 1.4 0 .8.7 1.3 1.6 1.3 1.2 0 2.5-.8 2.5-2.3"/></svg>',
     book: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.6C6.6 2.7 4.6 2.4 2 2.6v9.8c2.6-.2 4.6.1 6 1 1.4-.9 3.4-1.2 6-1V2.6c-2.6-.2-4.6.1-6 1zM8 3.6v9.8"/></svg>',
     done: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>',
+    imm: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>',
     down: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg>',
   }
   const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n }
@@ -478,7 +512,8 @@
     <button class="toc" title="Contents (C)" aria-label="Contents" aria-expanded="false">${I.toc}</button>
     <button class="say" title="Read aloud (S)" aria-label="Read aloud" aria-pressed="false">${I.say}</button>
     <button class="sm" title="Smaller text" aria-label="Smaller text">A-</button><button class="lg" title="Larger text" aria-label="Larger text">A+</button>
-    <button class="aa" title="Text and theme" aria-label="Text and theme" aria-expanded="false">${I.aa}</button></span>
+    <button class="aa" title="Text and theme" aria-label="Text and theme" aria-expanded="false">${I.aa}</button>
+    <button class="imm" title="Focus mode (Shift F)" aria-label="Focus mode" aria-pressed="false">${I.imm}</button></span>
     <button class="ex" title="Leave Reader Mode">Exit Reader</button>`
 
   // the typography sheet: themes as little pages on the left, the type on the right
@@ -552,6 +587,7 @@
   row.querySelector('.who b').textContent = by ? 'By ' + by : host
   row.querySelector('.who small').textContent = by ? host : 'In Lumen Reader'
   row.appendChild(el('button', 'lr-begin', 'Start reading' + I.down)); htext.appendChild(row)
+  hero.appendChild(el('span', 'lr-chap', `Reading time<b>${mins} min</b>`))
   let coverImg = null
   if (cover) {
     const c = el('div', 'lr-cover'); coverImg = new Image(); coverImg.alt = ''; coverImg.src = cover; c.append(coverImg, el('span', 'cap', 'Lead picture'))
@@ -599,7 +635,22 @@
   // the right margin: your reading at a glance, and your latest highlight
   const side = el('aside', 'lr-side lr-glass', `<div class="rt">Your reading</div><div class="big"><b class="sp">0%</b><small>read</small></div><div class="m"><i></i></div>
     <div class="kv"><span>Time left</span><b class="sl">${mins} min</b></div><div class="kv"><span>Now</span><b class="ss">Opening</b></div><div class="kv"><span>Highlights</span><b class="sh">0</b></div><div class="q">Select any words to highlight them.</div>`)
-  document.body.append(bar, hero, wrap, ...veils, ...(tocp ? [tocp, rail] : []), side, panel, tools)
+  const sheetDim = el('div', 'lr-sheet-dim'), immHint = el('div', 'lr-immhint', 'Focus mode. Press <kbd>Esc</kbd> to come back.')
+  document.body.append(bar, hero, wrap, ...veils, ...(tocp ? [tocp, rail] : []), side, panel, tools, sheetDim, immHint)
+  // 4.6.3: the cover opens like a film: an ink curtain lifts off it, then the words and the picture rise in
+  if (!STILL) { const cur = el('div', 'lr-curtain'); document.body.appendChild(cur); requestAnimationFrame(() => cur.classList.add('go')); cur.addEventListener('animationend', () => cur.remove(), { once: true }); setTimeout(() => cur.remove(), 2000) }
+  // focus mode: the article fills the window
+  const immBtn = tools.querySelector('.imm')
+  let immT = 0
+  function immerse(on) {
+    on = !!on; if (on === root.classList.contains('lr-imm')) return
+    root.classList.toggle('lr-imm', on); immBtn.setAttribute('aria-pressed', String(on))
+    try { if (typeof globalThis.__lumenReaderFocus === 'function') globalThis.__lumenReaderFocus(on) } catch {}
+    clearTimeout(immT); immHint.classList.toggle('on', on)
+    if (on) { closePops(); immT = setTimeout(() => immHint.classList.remove('on'), 2600) }
+  }
+  immBtn.onclick = () => immerse(!root.classList.contains('lr-imm'))
+  globalThis.__lumenReaderImmerse = immerse
   // every control answers a press with one jelly pop
   if (!STILL) document.addEventListener('pointerdown', e => {
     const b = e.target.closest && e.target.closest('.lr-tools button, .lr-pop button, .lr-end button, .lr-begin, .lr-strip a, .lr-resume button, .lr-tocp a, .lr-rail a')
@@ -643,12 +694,12 @@
   const btnFor = p => p === panel ? tools.querySelector('.aa') : tools.querySelector('.toc')
   function closePops(back) {
     if (!open) return
-    const p = open; open = null; p.classList.remove('on'); btnFor(p).setAttribute('aria-expanded', 'false')
+    const p = open; open = null; p.classList.remove('on'); btnFor(p).setAttribute('aria-expanded', 'false'); root.classList.remove('lr-sheet')
     if (back) btnFor(p).focus({ preventScroll: true })
   }
   function toggle(p, kb) {
     if (open === p) { closePops(); return }
-    closePops(); open = p; p.classList.add('on'); btnFor(p).setAttribute('aria-expanded', 'true')
+    closePops(); open = p; p.classList.add('on'); btnFor(p).setAttribute('aria-expanded', 'true'); root.classList.toggle('lr-sheet', p === tocp)
     if (p === tocp) { const a = tocLinks.find(x => x.classList.contains('on') && tocp.contains(x)); if (a) a.scrollIntoView({ block: 'nearest' }) }
     // opened from the keyboard: focus goes to the current choice inside
     if (kb) { const f = p.querySelector('[aria-pressed=true], a.on, a, button'); if (f) f.focus({ preventScroll: true }) }
@@ -657,8 +708,9 @@
   if (tocp) tools.querySelector('.toc').onclick = e => toggle(tocp, e.detail === 0)
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && selBar) { hideSel(); return }
-    if (e.key === 'Escape') { if (lb) { e.preventDefault(); closeLb(); return } if (open) { e.preventDefault(); closePops(true); return } }
+    if (e.key === 'Escape') { if (lb) { e.preventDefault(); closeLb(); return } if (open) { e.preventDefault(); closePops(true); return } if (root.classList.contains('lr-imm')) { e.preventDefault(); immerse(false); return } }
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
+    if (e.shiftKey && e.key.toLowerCase() === 'f' && !(document.activeElement && (document.activeElement.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))) { e.preventDefault(); immerse(!root.classList.contains('lr-imm')); return }
     const a = document.activeElement
     if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return
     const k = e.key.toLowerCase()

@@ -1475,8 +1475,10 @@ async function offerTranslate(w, t) {
 // the links to the standalone apps; Settings keeps a "Get Surge and Koi" card for later. Nothing is downloaded or
 // written anywhere for them: the links open on GitHub and the person installs the apps as usual.
 // 4.6.2: Surge is retired, so only Koi is offered (an old Surge data folder still counts as having had the apps).
+// 4.6.3: YourperDock, the dock app that replaces Surge, is out (1.0.0): Settings offers it beside Koi.
 const SEPARATE_APPS = {
   koi: { name: 'Koi', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
+  yourperdock: { name: 'YourperDock', url: 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg' },
 }
 function getSeparateApp(id) { const a = SEPARATE_APPS[id]; if (!a) return false; shell.openExternal(a.url).catch(e => log('open ' + id + ' failed', e.message)); return true }
 // had Surge or Koi inside Lumen (3.x): their data folders, or settings only they ever wrote
@@ -1508,7 +1510,7 @@ function separateAppsCheck() {
     novaDialog(w, { type: 'info', kind: 'apps', icon: 'apps', title: 'Lumen 4.0',
       buttons: ['Get Koi', 'Not now'], defaultId: 0, cancelId: 1,
       message: 'Koi is now its own app',
-      detail: 'Lumen is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download Koi as a separate app to keep using it. You can also get it later in Settings.' })
+      detail: 'Lumen is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download Koi as a separate app to keep using it. The dock now lives in YourperDock, its own app too. You can get both later in Settings.' })
       .then(r => { if (r.response === 0) getSeparateApp('koi') }, () => {})
   }
   setTimeout(wait, 3500)
@@ -1807,6 +1809,22 @@ ipcMain.on('reader:pos', (e, v) => {
   D.settings.set('readerPos', m)
 })
 ipcMain.on('reader:prefs', (e, p) => { try { D.settings.set('readerPrefs', readerPrefs(p)) } catch {} })
+// 4.6.3: Reader focus mode. The window's own Focus Mode (the page fills the window; the layout only changes the page's
+// bounds, never the order of the views), entered quietly (no toast, no reveal), and left again with Esc, when the page
+// navigates or reloads (leaving Reader), or when another tab comes forward. A window already in Focus Mode stays as it is.
+ipcMain.on('reader:focus', (e, on) => {
+  const w = windows.find(x => !x.win.isDestroyed() && [...x.tabs.values()].some(t => t.view && t.view.webContents === e.sender)); if (!w) return
+  on = !!on
+  if (on) {
+    if (w.focusMode) return
+    const wc = e.sender, id = [...w.tabs.values()].find(t => t.view && t.view.webContents === wc).id
+    w.readerFocus = id
+    setFocusMode(w, true, { quiet: true })
+    const leave = () => { if (w.readerFocus === id) { w.readerFocus = null; if (!w.win.isDestroyed() && w.focusMode) setFocusMode(w, false) } }
+    wc.once('did-navigate', leave)
+    const check = setInterval(() => { if (w.readerFocus !== id || w.win.isDestroyed()) { clearInterval(check); return } if (!w.focusMode || w.activeId !== id || wc.isDestroyed()) { clearInterval(check); leave() } }, 300)
+  } else if (w.readerFocus) { w.readerFocus = null; if (w.focusMode) setFocusMode(w, false) }
+})
 async function screenshot(wc) {
   try {
     const img = await wc.capturePage()
@@ -2064,6 +2082,8 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'copyPageLink': return copyPageLink(w, w.active(), !!a[0])
       case 'showParcel': showParcels(String(a[0] || '')); return true
       case 'focusMode': return setFocusMode(w, a[0] === undefined ? !w.focusMode : a[0])
+      // 4.6.3: a side panel opened beside the page: the page dims a touch (a style in the page itself, so no view moves)
+      case 'pageDim': return pageDim(t, !!a[0])
       case 'archiveNow': return archiveIdleTabs()
       case 'readLaterOpen': { const url = String(a[0] || ''); if (!D.isReadLater(url)) return; D.removeReadLater(url); w.createTab(url, { active: true }); return }
       case 'readLaterRemove': return D.removeReadLater(String(a[0] || ''))
@@ -2544,7 +2564,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'history': return D.listHistory(a[0] || '', 500)
       case 'readLater': return readLaterList(a[0] || 300)
       case 'archive': return D.archive.get().slice(0, 500)
-      case 'getApp': return getSeparateApp(String(a[0] || ''))   // the Get Koi card in Settings
+      case 'getApp': return getSeparateApp(String(a[0] || ''))   // the Get Koi and YourperDock card in Settings
       case 'parcels': Parcels.prune(); return Parcels.list().map(parcelView)
       case 'parcelCarriers': return Object.entries(Parcels.CARRIERS).map(([k, c]) => ({ id: k, name: c.name, region: c.region }))
       case 'parcelDetect': return Parcels.detect(a[0])
@@ -3003,15 +3023,30 @@ function archiveIdleTabs(now = Date.now()) {
 }
 setInterval(() => { try { archiveIdleTabs() } catch (e) { log('archive failed', e.message) } }, 5 * 60000)
 
+// ---------------------------------------------------------------- 4.6.3: the page dims a touch beside a side panel
+// One fixed, click-through layer drawn in the page by insertCSS (an ::after on the root), so it needs no view of its own
+// and the views keep their order. It fades in over .32 s, and it is taken out again when the panel closes or another
+// tab comes forward (pageDim on the new tab clears the old one). It is a colour, not motion, so it stays with Motion off.
+const PAGE_DIM_CSS = `html::after{content:"";position:fixed;inset:0;z-index:2147483646;pointer-events:none;background:rgba(13,12,10,.07);animation:lumen-dim-in .32s cubic-bezier(.2,.8,.2,1) both}@keyframes lumen-dim-in{from{opacity:0}to{opacity:1}}@media (prefers-color-scheme:dark){html::after{background:rgba(0,0,0,.18)}}`
+async function pageDim(t, on) {
+  for (const w of windows) for (const x of w.tabs.values()) if (x.dimKey && (x !== t || !on)) { const k = x.dimKey; x.dimKey = null; if (x.view && !x.view.webContents.isDestroyed()) x.view.webContents.removeInsertedCSS(k).catch(() => {}) }
+  if (!on || !t || !t.view || t.dimKey) return !!(t && t.dimKey)
+  const wc = t.view.webContents
+  try { const k = await wc.insertCSS(PAGE_DIM_CSS, { cssOrigin: 'user' }); if (t.dimKey || !t.view || t.view.webContents !== wc) wc.removeInsertedCSS(k).catch(() => {}); else t.dimKey = k } catch {}
+  if (t.view) t.view.webContents.once('did-navigate', () => { t.dimKey = null })
+  return !!t.dimKey
+}
+
 // ---------------------------------------------------------------- focus mode
 // The page fills the whole window. Touch the top edge with the mouse and the tabs and toolbar come back.
-function setFocusMode(w, on) {
-  w.focusMode = !!on; w.focusPeek = !!on   // start revealed for a moment so you can see what happened
+function setFocusMode(w, on, { quiet = false } = {}) {
+  w.focusMode = !!on; w.focusPeek = !!on && !quiet   // start revealed for a moment so you can see what happened
+  if (!on) w.readerFocus = null
   clearInterval(w.focusTimer); w.focusTimer = null
   w.layout(); w.send('focus-mode', w.focusMode)
   if (!on) return
-  w.send('toast', `Focus mode. Point at the top edge for tabs. ${isMac ? 'Shift Cmd' : 'Shift Ctrl'} F to leave.`)
-  let hideAt = Date.now() + 2200
+  if (!quiet) w.send('toast', `Focus mode. Point at the top edge for tabs. ${isMac ? 'Shift Cmd' : 'Shift Ctrl'} F to leave.`)
+  let hideAt = Date.now() + (quiet ? 0 : 2200)
   w.focusTimer = setInterval(() => {
     if (w.win.isDestroyed() || !w.focusMode) { clearInterval(w.focusTimer); return }
     if (!w.win.isFocused() && !w.focusPeek) return

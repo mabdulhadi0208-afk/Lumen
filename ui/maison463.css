@@ -1,0 +1,46 @@
+/* =====================================================================
+   Lumen 4.6.3 for the browser chrome. Linked after ui/maison462.css.
+   The page steps back under Cmd K, side panels slide in from their edge, and the Cmd K selection reads at every frame.
+   Transform and opacity only (plus the glide's one colour flip when it lands); no blur, no gradients.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- Cmd K: the page recedes (ui.js, recedePage)
+   A frame over the page's rectangle with a rounded window cut in it; the window scales to .985, the chrome's own paper
+   (or ink) shows around it, and a soft ink dim sits inside. Drawn under the scrim, which is lighter while it shows. */
+#recede { position: absolute; display: none; overflow: hidden; pointer-events: none; opacity: 0; border-radius: 10px; contain: strict; }
+#recede.on { display: block; }
+#recede > i { position: absolute; inset: 0; border-radius: 13px; transform-origin: 50% 46%;
+  background: rgba(13, 12, 10, .06); box-shadow: 0 0 0 1px var(--m-line2), 0 0 0 60px var(--m-bg); }
+body.compact #recede { border-radius: 8px; }
+#overlay.receding .scrim { background: color-mix(in srgb, var(--m-bg) 30%, transparent) !important; }
+@media (prefers-color-scheme: dark) {
+  #recede > i { background: rgba(0, 0, 0, .22); }
+  #overlay.receding .scrim { background: rgba(0, 0, 0, .34) !important; }
+}
+body.chrome-dark #recede > i { background: rgba(0, 0, 0, .22); }
+
+/* ---------------------------------------------------------------- Cmd K: the glide reads at every frame
+   While the layer travels it is a light ink tint and every row keeps its ink words; it fills with ink and the row's
+   words flip to paper in the same frame, when it lands (class lit). */
+#cmd-results .glide-hl { transition: opacity .18s var(--flow-ease), background-color 0s !important; }
+#cmd-results .glide-hl.moving { background: color-mix(in srgb, var(--m-solid) 9%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-solid) 14%, transparent); }
+#cmd-results .res, #cmd-results .res * { transition: none !important; }
+#cmd-results .res.sel:not(.lit), #cmd-results .res.sel:not(.lit) .rt { color: var(--m-fg) !important; -webkit-text-fill-color: currentColor !important; }
+#cmd-results .res.sel:not(.lit) .ru, #cmd-results .res.sel:not(.lit) .rk { color: var(--m-fg3) !important; -webkit-text-fill-color: currentColor !important; }
+#cmd-results .res.sel:not(.lit) .ri { background: var(--m-tint) !important; color: var(--m-fg) !important; }
+#cmd-results .res.sel:not(.lit) .ri *, #cmd-results .res.sel:not(.lit) kbd, #cmd-results .res.sel:not(.lit) .keys * { color: var(--m-fg2) !important; -webkit-text-fill-color: currentColor !important; }
+#cmd-results .res.sel:not(.lit) kbd { box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+
+/* ---------------------------------------------------------------- side panels slide in from their edge
+   Lumen AI: as its width springs open, its contents come in from the right in a short stagger (the page beside it
+   dims a touch, drawn in the page itself: src/main.js pageDim). */
+@keyframes lm463-in-r { from { opacity: 0; transform: translateX(34px); } to { opacity: 1; transform: none; } }
+#aipanel.open > * { animation: lm463-in-r .52s cubic-bezier(.2, .8, .2, 1) both; }
+#aipanel.open > :nth-child(2) { animation-delay: .05s; }
+#aipanel.open > :nth-child(3) { animation-delay: .1s; }
+#aipanel.open > :nth-child(n+4) { animation-delay: .14s; }
+body[data-motion="off"] #aipanel.open > *, body.motion-off #aipanel.open > * { animation: none; }
+@media (prefers-reduced-motion: reduce) { #aipanel.open > * { animation: none; } #recede > i { transform: none !important; } }
+/* the selected row's site and key hint on the ink: a solid mix (the 62% see-through one fell to 3.9:1 in dark;
+   test/contrast463.js) */
+#cmd-results .res.sel.lit .ru, #cmd-results .res.sel.lit .rk { color: color-mix(in srgb, var(--m-on-solid) 76%, var(--m-solid)) !important; -webkit-text-fill-color: currentColor !important; }

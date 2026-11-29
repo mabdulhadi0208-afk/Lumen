@@ -218,7 +218,7 @@
     if (px) {
       // the pulse of your day: big glass stat tiles under the search, each one takes you to its widget
       const tiles = []
-      const tile = (icon, hueOff, n, label, go, txt) => tiles.push(`<button class="hm-stat hm-lq" data-go="${esc(go)}" style="--ic:oklch(from var(--accent) l c calc(h + ${hueOff}))"><span class="hm-ic" aria-hidden="true">${icon}</span><span class="hm-st"><b${typeof n === 'number' ? ` data-n="${n}"` : ''}>${typeof n === 'number' ? n.toLocaleString('en-US') : esc(n)}</b><i>${esc(label)}</i></span>${txt || ''}</button>`)
+      const tile = (icon, hueOff, n, label, go, txt) => tiles.push(`<button class="hm-stat hm-lq" data-go="${esc(go)}" style="--ic:oklch(from var(--accent) l c calc(h + ${hueOff}))"><span class="hm-ic" aria-hidden="true">${icon}</span><span class="hm-st"><b${typeof n === 'number' ? ` data-n="${n}"` : ''}>${typeof n === 'number' ? (H.counted || still() ? n.toLocaleString('en-US') : '0') : esc(n)}</b><i>${esc(label)}</i></span>${txt || ''}</button>`)
       const blocked = H.home ? H.home.today || 0 : 0
       if (H.private) {
         tile(ICONS.mask, 280, 'Private', 'nothing here is saved', '')
@@ -234,7 +234,10 @@
         tile(ICONS.box, 200, moving, moving === 1 ? 'parcel on the way' : 'parcels on the way', 'lumen://parcels', `<span class="hm-viz road" aria-hidden="true"><i></i><i></i><i></i><b></b></span>`)
       }
       const html = tiles.join('')
-      if (px.dataset.v !== html) { px.dataset.v = html; px.innerHTML = html; if (H.ready && !H.counted) { H.counted = true; countUp(px) } }
+      // 4.6.3: until the numbers have counted up they are drawn as 0 (they used to show their final value for a moment
+      // first, then jump to 0); the count starts once the data is in, and the next draw keeps the real values
+      if (px.dataset.v !== html && !(H.countEnd > performance.now())) { px.dataset.v = html; px.innerHTML = html }
+      if (H.ready && !H.counted) { H.counted = true; H.countEnd = performance.now() + 1400; countUp(px) }
     }
     const hero = qs('#hero'); if (hero) { const h = d.getHours(); hero.dataset.tod = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night' }
     ringPaint(d)
@@ -493,7 +496,7 @@
   }
   function countOne(n) {
     if (!n || still()) return
-    const to = +n.dataset.n; if (!to) { n.textContent = '0'; return }
+    const to = +n.dataset.n; n.textContent = '0'; if (!to) return
     // counts up on the wall clock (an ease-out with a tiny overshoot), so a slow frame never leaves it short
     const t0 = performance.now(), dur = 1300
     const step = now => {

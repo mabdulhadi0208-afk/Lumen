@@ -1,6 +1,6 @@
 # Lumen
 
-Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. Since 4.0, Surge and Koi are separate Mac apps again, from their own repos (`mabdulhadi0208-afk/surge`, `mabdulhadi0208-afk/mabdulhadi0208-afk-koi`); Lumen only links to their downloads (Settings, Get Koi). The owner retired Surge on 2026-11-29 (its repo is being deleted): since 4.6.2 Lumen offers and mentions only Koi. A dock app called YourperDock is coming later; do not link it until its repo exists.
+Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. Since 4.0, Surge and Koi are separate Mac apps again, from their own repos (`mabdulhadi0208-afk/surge`, `mabdulhadi0208-afk/mabdulhadi0208-afk-koi`); Lumen only links to their downloads (Settings, Get Koi and YourperDock). The owner retired Surge on 2026-11-29 (its repo is being deleted). YourperDock (`mabdulhadi0208-afk/yourperdock`, 1.0.0) is the dock app that replaces Surge; since 4.6.3 Settings offers Koi and YourperDock (download: https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg) and Cmd K has Get YourperDock.
 
 - Repo: `mabdulhadi0208-afk/lumen`, branch `main`
 - Website: https://getlumen.info (GitHub Pages from the `gh-pages` branch, domain on GoDaddy). Keep the claude.ai copy in step too: https://claude.ai/artifact/7PLHZoZDB7J1WvQDCHh2ZA (artifact slug `33b51480-35c9-428a-ac2c-53ab06bcd50d`)
@@ -45,7 +45,7 @@ Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. S
 
 - Run a test with `xvfb-run -a npx electron test/NAME.js --no-sandbox`. Each test prints PASS and FAIL lines; newer tests also write them to `/tmp/lumen-NAME.log`.
 - Before every release, run the full suite on a git worktree of the exact release commit, with `node_modules` symlinked in.
-- The suite: `adallow addbtn batch12 dark dark2 polish qol3 sweep trcard trcard2 v17 v20 readlater wave13 wave14 wave15 wave16 gsignin updatecard wave19 ytfix passkeys2 novamenus inpage home40 noapps sweep41 motion40 ai41 layout42 logos43 totop44 speed42 agent43 passkeys45 intro444 aimode445 shop446 heading447 parcellink448 notify449 twodigit4410 cleanlink4411 copylink4412 undoclose4414 reopenwin4415 closedlist4416 closedkeep4417 closedsearch4419 sharelinks4420 clipboard4421 downloads4422 passkeys4423 ghost4424 flow451 mono46 flow46 qol46 flowclip47 sounds461 ghost461 glide461 mono461 qol461 flow462 contrast462 glide462 ai462`.
+- The suite: `adallow addbtn batch12 dark dark2 polish qol3 sweep trcard trcard2 v17 v20 readlater wave13 wave14 wave15 wave16 gsignin updatecard wave19 ytfix passkeys2 novamenus inpage home40 noapps sweep41 motion40 ai41 layout42 logos43 totop44 speed42 agent43 passkeys45 intro444 aimode445 shop446 heading447 parcellink448 notify449 twodigit4410 cleanlink4411 copylink4412 undoclose4414 reopenwin4415 closedlist4416 closedkeep4417 closedsearch4419 sharelinks4420 clipboard4421 downloads4422 passkeys4423 ghost4424 flow451 mono46 flow46 qol46 flowclip47 sounds461 ghost461 glide461 mono461 qol461 flow462 contrast462 glide462 ai462 ai463 contrast463 immersive463`.
   - `sweep` should print NO ERRORS.
   - `selftest.js` was already broken before these rules and is unrelated.
 

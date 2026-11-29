@@ -23,7 +23,7 @@ const opened = []; shell.openExternal = url => { opened.push(url); return Promis
 // every Nova dialog Lumen shows
 const shown = []; const realDialog = L.__nova.novaDialog
 L.__nova.novaDialog = (host, opts) => { shown.push(opts); return realDialog(host, opts) }
-const SURGE = 'https://github.com/mabdulhadi0208-afk/surge/releases/latest', KOI = 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest'
+const SURGE = 'https://github.com/mabdulhadi0208-afk/surge/releases/latest', KOI = 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest', DOCK = 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg'
 const cards = () => shown.filter(o => o.kind === 'apps')
 
 let painter = null
@@ -79,6 +79,7 @@ async function main() {
   ok(cards().length === 1, 'someone with old Surge and Koi data gets the card')
   const c = cards()[0] || {}
   ok(/Koi is now its own app/.test(c.message || '') && !/Surge/.test(JSON.stringify(c)) && c.buttons.join('|') === 'Get Koi|Not now' && c.cancelId === 1, 'it says so and offers the Koi download (Surge is retired) and Not now: ' + JSON.stringify(c.buttons))
+  ok(/dock now lives in YourperDock/.test(c.detail || ''), '4.6.3: it says the dock now lives in YourperDock')
   ok(![c.message, c.detail, c.title, ...(c.buttons || [])].join(' ').match(/\p{Extended_Pictographic}/u), 'no emojis in the card')
   ok(L.D.settings.get('separateAppsShown') === true && JSON.parse(fs.readFileSync(path.join(DIR, 'settings.json'), 'utf8')).separateAppsShown === true, 'the flag is stored on disk before it shows')
   ok(L.D.settings.get('openAtLogin') === undefined, 'the old login item (only for Surge and Koi) is retired')
@@ -107,14 +108,17 @@ async function main() {
   const pg = s => t.view.webContents.executeJavaScript(s)
   const links = await pg(`[...document.querySelectorAll('[data-get]')].map(a => [a.dataset.get, a.getAttribute('href'), a.textContent.trim()])`)
   LOG('    settings links ' + JSON.stringify(links))
-  ok(JSON.stringify(links) === JSON.stringify([['koi', KOI, 'Get Koi']]), 'Settings has Get Koi with the right link, and no Surge (retired in 4.6.2)')
-  ok(await pg(`!!document.querySelector('.hero') && /Get Koi/.test(document.querySelector('.hero h2').textContent) && !/Surge/.test(document.body.innerText) && document.querySelectorAll('.getapp .appicon svg').length === 1`), 'in the hero-banner style, with the Koi logo, and Surge is not mentioned')
+  ok(JSON.stringify(links) === JSON.stringify([['koi', KOI, 'Get Koi'], ['yourperdock', DOCK, 'Get YourperDock']]), 'Settings has Get Koi and Get YourperDock with the right links, and no Surge (retired in 4.6.2)')
+  ok(await pg(`!!document.querySelector('.hero') && /Get Koi and YourperDock/.test(document.querySelector('.hero h2').textContent) && !/Surge/.test(document.body.innerText) && document.querySelectorAll('.getapp .appicon svg').length === 2`), 'in the hero-banner style, with the Koi and YourperDock logos, and Surge is not mentioned')
   ok(await pg(`!document.querySelector('[data-set=toolbarApps], [data-set=backgroundApps], [data-set=openAtLogin], [data-appsw]')`), 'the old switches are gone')
   ok(!/\p{Extended_Pictographic}/u.test(await pg(`document.body.innerText`)), 'no emojis on the page')
   const tabsBefore = L.windows[0].tabs.size
   await pg(`document.querySelector('[data-get=koi]').click()`); await wait(600)
   ok(opened.length === 1 && opened[0] === KOI, 'Get Koi opens the Koi download: ' + opened.join(' '))
-  ok(await pg(`!document.querySelector('[data-get=surge]')`) && opened.length === 1, 'there is no Surge download any more (Surge is retired)')
+  await pg(`document.querySelector('[data-get=yourperdock]').click()`); await wait(600)
+  ok(opened.length === 2 && opened[1] === DOCK, 'Get YourperDock opens the YourperDock download: ' + opened.join(' '))
+  ok(await w.ui.webContents.executeJavaScript(`COMMANDS.some(c => c.t === 'Get YourperDock') && COMMANDS.some(c => c.t === 'Get Koi')`), 'Cmd K offers Get Koi and Get YourperDock')
+  ok(await pg(`!document.querySelector('[data-get=surge]')`) && opened.length === 2 && !opened.includes(SURGE), 'there is no Surge download any more (Surge is retired)')
   ok(L.windows[0].tabs.size === tabsBefore && L.windows.length === 1, 'no extra tabs or windows from the links')
   await wait(1200); fs.writeFileSync(`${SHOTS}/42-separate-settings-light.png`, (await t.view.webContents.capturePage()).toPNG())
   nativeTheme.themeSource = 'dark'; await wait(1500)

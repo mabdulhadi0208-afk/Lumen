@@ -78,7 +78,10 @@ let logoN = 0
 window.appLogo = (id, cls = '') => {
   const n = ++logoN, g = `lg${n}`, h = `lh${n}`, c = `lc${n}`
   const a = 'var(--accent, #5b8cff)'
-  const glyph = id === 'surge'
+  // 4.6.3: YourperDock, the dock app: three tiles on a shelf
+  const glyph = id === 'yourperdock'
+    ? `<g filter="url(#${h})" fill="#fff"><rect x="10.6" y="19.5" width="7.6" height="7.6" rx="2.2"/><rect x="20.2" y="19.5" width="7.6" height="7.6" rx="2.2"/><rect x="29.8" y="19.5" width="7.6" height="7.6" rx="2.2"/><rect x="8.5" y="30.6" width="31" height="3.2" rx="1.6"/></g>`
+    : id === 'surge'
     ? `<path d="M26.9 8.8 13.6 27.5h9.4l-2.3 11.7 13.8-19.2h-9.6z" fill="#fff" stroke="#fff" stroke-width=".8" stroke-linejoin="round" filter="url(#${h})"/>`
     : `<g filter="url(#${h})"><circle cx="24" cy="24" r="11.2" fill="none" stroke="#fff" stroke-width="4.2"/><circle cx="24" cy="24" r="4.6" fill="#fff"/><circle cx="31.9" cy="16.1" r="2.6" fill="#fff"/></g>`
   return `<svg class="applogo ${cls}" viewBox="0 0 48 48" aria-hidden="true"><defs>

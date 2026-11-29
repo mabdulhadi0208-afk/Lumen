@@ -23,16 +23,18 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.2',
+    version: '4.6.3',
+    // the headline of the What's new sheet and the line under the title card: both from this release
+    title: 'Step into the page.',
+    tagline: 'The page steps back for Cmd K. Reader fills the window.',
     items: [
-      { icon: 'sparkle', text: 'Lumen AI answers anything, not just the page you are on, and searches the web for current facts with sources' },
-      { icon: 'file', text: 'Reader and the password card are easy to read in every theme, with the picked account in solid ink' },
-      { icon: 'layers', text: 'The selection glides in the tab overview, the shortcut sheet, the account list, History, Bookmarks and Downloads' },
-      { icon: 'check', text: 'The flowing fill reaches Settings, the segmented switches and your New Tab shortcuts' },
-      { icon: 'keyboard', text: 'Every shortcut is written one way, one keycap per key, in the same order everywhere' },
-      { icon: 'tabs', text: 'The Appearance preview draws your tabs where they really are' },
-      { icon: 'moon', text: 'Every page and panel checked in light and dark: clearer text, ink letter tiles, no stray colour' },
-      { icon: 'download', text: 'A calmer, clearer update card that shows each step and restarts on a spring' },
+      { icon: 'search', text: 'Cmd K opens with the page stepping back behind it, and the selection reads clearly as it glides' },
+      { icon: 'file', text: 'Reader focus mode fills the window with the article (Shift F, Esc to come back), and the cover opens like a film' },
+      { icon: 'layers', text: 'Lumen AI and the Reader contents slide in from their edge while the page dims a touch' },
+      { icon: 'download', text: 'YourperDock, the new dock app, is out: get it beside Koi in Settings or from Cmd K' },
+      { icon: 'sparkle', text: 'Lumen AI keeps going when a long web search pauses, so you get the whole answer' },
+      { icon: 'check', text: 'Settings cards: a clean On and Off mark, and the search suggestions picture reads properly' },
+      { icon: 'clock', text: 'New Tab numbers count up from zero without flashing their total first' },
     ],
   }
 
@@ -655,6 +657,10 @@
   #intro .go:hover, #intro .btns button:hover { color: #f4efe5 !important; -webkit-text-fill-color: #f4efe5 !important; box-shadow: inset 0 0 0 1px rgba(244, 239, 229, .5) !important; transform: none !important; filter: none !important; }
   #intro .skip:hover, #intro .skip:hover * { color: #0d0c0a !important; -webkit-text-fill-color: #0d0c0a !important; }
   #intro .skip:hover kbd { box-shadow: inset 0 0 0 1px rgba(13, 12, 10, .4) !important; }
+  #intro .nw-frame{position:absolute;inset:4.2vh 3.4vw;z-index:4;pointer-events:none}
+  #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
+  #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}
+  #intro .nw-frame .l,#intro .nw-frame .r{top:0;bottom:0;width:1px}#intro .nw-frame .l{left:0}#intro .nw-frame .r{right:0}
   #intro .nw-glide{position:absolute;left:0;top:0;z-index:5;pointer-events:none;opacity:0;background:#f4efe5;mix-blend-mode:difference;transform-origin:0 0}
   #intro .chrome{background:transparent!important;background-image:none!important;-webkit-text-fill-color:currentColor!important}
   #intro .applogo,#intro .logo img,#intro img{filter:none!important;box-shadow:none!important}
@@ -1628,7 +1634,7 @@
     roll(drop, { x0: -D * .2, x1: lw + D * .2, y: logo.offsetHeight / 2, ms: 1500, bob: 6, delay: 1500 })
     setTimeout(() => { if (skip || still) return; SFX.glass(3) }, 1550)
     setTimeout(() => { if (skip || still) return; logo.querySelector('.glint').animate([{ opacity: 1, backgroundPosition: '120% 0' }, { opacity: 1, backgroundPosition: '-20% 0', offset: .92 }, { opacity: 0, backgroundPosition: '-20% 0' }], { duration: 1300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }); SFX.shimmer() }, 2500)
-    words(s.querySelector('.tag'), short ? 'Quicker to open. Clever on every page.' : 'Faster everywhere. Smarter on every page.', 1500, 80)
+    words(s.querySelector('.tag'), WHATS_NEW.tagline, 1500, 80)
     await sleep(short ? 2700 : 3500)
     // push through the title: it rushes past the lens while the stars surge
     tween(sky, 'orb', 0, 900); tween(sky, 'ring', 0, 700); tween(sky, 'rays', 0, 900); tween(sky, 'ghosts', 0, 700)
@@ -1906,7 +1912,7 @@
     const items = WHATS_NEW.items
     tween(sky, 'bokeh', .6, 1500); focus(2, 1100); leak(.6, -1, 1800)
     const V = esc(version || WHATS_NEW.version)
-    const s = scene(`<div class="new nw4"><div class="lh"><span class="eyebrow chrome">New in Lumen ${V}</span><div class="bigv">${V}</div><h1>Clear in light and dark.</h1><p class="lede">${items.length} things to try first, all of them already waiting in your browser.</p></div>
+    const s = scene(`<div class="new nw4"><div class="lh"><span class="eyebrow chrome">New in Lumen ${V}</span><div class="bigv">${V}</div><h1>${esc(WHATS_NEW.title)}</h1><p class="lede">${items.length} things to try first, all of them already waiting in your browser.</p></div>
       <div class="bento">${items.map((it, i) => `<div class="it glass sweep${i === 0 ? ' hero' : ''}${i === items.length - 1 && items.length % 2 === 0 ? ' last' : ''}" style="--sd:${1.3 + i * .08}s"><div class="k">${ICONS[it.icon] || ''}</div><span>${esc(it.text)}</span><b class="no2">${String(i + 1).padStart(2, '0')}</b><i class="wmk">${ICONS[it.icon] || ''}</i></div>`).join('')}</div></div>`, 'flat')
     lensAll(s)
     // 4.4.10: a long version (4.4.10) eases down in size to fit its column, so the note cards never cover it
@@ -1946,7 +1952,26 @@
       anim(g, frames, { duration: total, easing: 'linear', fill: 'both' })
       its.forEach((el, i) => setTimeout(() => !skip && SFX.pop(1.2 + i * .05), i * STEP + 160))
     }, tourAt)
+    // 4.6.3: step into the page. A paper hairline frame draws itself round the sheet (four rules growing from the
+    // corners, transform only), and at the end of the hold the sheet steps back inside it, the way the page now
+    // recedes under Cmd K, before the cut
     const hold = 1300 + items.length * 75 + 3300 + (still ? 0 : 900)
+    if (!still) {
+      const fr = document.createElement('div'); fr.className = 'nw-frame'; fr.setAttribute('aria-hidden', 'true')
+      fr.innerHTML = '<i class="t"></i><i class="r"></i><i class="b"></i><i class="l"></i>'
+      s.appendChild(fr)
+      const ease = 'cubic-bezier(.65,0,.2,1)'
+      ;[['t', 'scaleX(0)', '0 50%'], ['r', 'scaleY(0)', '50% 0'], ['b', 'scaleX(0)', '100% 50%'], ['l', 'scaleY(0)', '50% 100%']].forEach(([k, from, o], i) => {
+        const e = fr.querySelector('.' + k); e.style.transformOrigin = o
+        anim(e, [{ transform: from, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 900, delay: 350 + i * 140, easing: ease, fill: 'both' })
+      })
+      setTimeout(() => {
+        if (skip) return
+        const nw = s.querySelector('.new')
+        if (nw) anim(nw, [{ transform: 'none' }, { transform: 'scale(.955)', opacity: .9 }], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
+        anim(fr, [{ transform: 'none', opacity: 1 }, { transform: 'scale(.975)', opacity: .55 }], { duration: 650, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' })
+      }, Math.max(0, hold - 700))
+    }
     push(.03, hold + 600)
     setTimeout(() => { if (!skip && !still) { s.querySelector('h1').classList.add('shine'); SFX.shimmer() } }, 1400)
     await sleep(hold)

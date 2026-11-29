@@ -217,12 +217,13 @@ function openAI() {
   if (aiOpen) { refreshAI(); aiQ.focus(); return }
   aiOpen = true; panel.classList.add('open')
   aiW.to(AI_W)
+  api.do('pageDim', true)   // 4.6.3: the page dims a touch beside the panel
   aiShown = S.activeId
   refreshAI().then(() => showConv(true))
   requestAnimationFrame(() => Jelly.kick && Jelly.kick(panel.querySelector('.a4-orb'), 0.9, 0.7))
   setTimeout(() => aiQ.focus(), 120)
 }
-function closeAI() { aiOpen = false; panel.classList.remove('open'); aiW.to(0) }
+function closeAI() { aiOpen = false; panel.classList.remove('open'); aiW.to(0); api.do('pageDim', false) }
 function toggleAI() { aiOpen ? closeAI() : openAI() }
 
 // draws the conversation of the active tab (its nodes are kept on the messages, so switching back is instant)
@@ -230,6 +231,7 @@ function showConv(force) {
   if (!aiOpen) return
   const id = S.activeId
   if (!force && id === aiShown && aiLog.childNodes.length) return
+  if (id !== aiShown) api.do('pageDim', true)   // the dim follows the tab you are on
   aiShown = id
   const c = convs.get(id)
   aiLog.textContent = ''

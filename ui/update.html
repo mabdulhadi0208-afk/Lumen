@@ -764,6 +764,15 @@
   .rl{height:2px!important;background:var(--m-noir-line,rgba(244,239,229,.18))!important;overflow:visible!important}
   .rl i{background:var(--m-on-noir,#f4efe5)!important;box-shadow:none!important;overflow:visible}
   .rl i::after{display:none!important}
+  /* 4.6.3: tidier. The note numbers sit on the same line as their words (their font shorthand had squashed the line
+     height, so they floated above it), the speed line under the title has room before the version rule, and the notes and the version rule rise in after the title. */
+  .notes li{line-height:26px!important}
+  .notes li::before{line-height:26px!important;height:26px!important;top:0!important}
+  #sub{display:block;margin-bottom:6px}
+  .ver.gl{margin-top:4px}
+  @keyframes u463{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .ver.gl,.nh{animation:u463 .6s var(--m-ease) both}.nh{animation-delay:.08s}
+  @media (prefers-reduced-motion:reduce){.ver.gl,.nh{animation:none}}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">

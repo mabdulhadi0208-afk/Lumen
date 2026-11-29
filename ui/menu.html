@@ -642,6 +642,9 @@ window.nova.on('nova:menu-backdrop', s => { shots = s || []; panels.forEach(pain
 // for tests: find a row by label and pick it the way a click does
 window.__novaPick = label => { const r = [...document.querySelectorAll('.row')].find(x => x._it.label === label); if (!r) return false; activate(r); return true }
 window.__novaRows = () => [...document.querySelectorAll('.panel')].map(p => rows(p).map(r => ({ label: r._it.label, on: r.classList.contains('on'), off: r.classList.contains('off') })))
+
+// 4.6.4: the theme changed while this surface is up: take light or dark at once, keeping the other classes
+window.nova.on('nova:theme', th => { const c = document.documentElement.classList; c.toggle('dark', !!(th.dark || th.incognito)); if (th.accent && !th.incognito) document.documentElement.style.setProperty('--accent', th.accent) })
 </script>
 </body>
 </html>

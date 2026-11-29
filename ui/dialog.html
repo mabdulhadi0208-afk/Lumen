@@ -581,6 +581,9 @@ document.addEventListener('contextmenu', e => e.preventDefault())
 
 window.nova.on('nova:dialog-open', open)
 window.nova.on('nova:dialog-backdrop', s => { shots = s || []; paintBackdrop() })
+
+// 4.6.4: the theme changed while this surface is up: take light or dark at once, keeping the other classes
+window.nova.on('nova:theme', th => { const c = document.documentElement.classList; c.toggle('dark', !!(th.dark || th.incognito)); if (th.accent && !th.incognito) document.documentElement.style.setProperty('--accent', th.accent) })
 </script>
 </body>
 </html>

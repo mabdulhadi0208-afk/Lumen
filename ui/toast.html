@@ -203,6 +203,9 @@ t.addEventListener('mouseenter', () => { if (S.to !== 1) return; paused = true; 
 t.addEventListener('mouseleave', () => { if (!paused) return; paused = false; timer(left) })
 // 4.5: the flow fill on the action grows from where the pointer came in
 for (const ev of ['pointerover', 'pointerout']) t.querySelector('.btn').addEventListener(ev, e => { const b = e.currentTarget; if (e.relatedTarget && b.contains(e.relatedTarget)) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
+
+// 4.6.4: the theme changed while this surface is up: take light or dark at once, keeping the other classes
+window.nova.on('nova:theme', th => { const c = document.documentElement.classList; c.toggle('dark', !!(th.dark || th.incognito)); if (th.accent && !th.incognito) document.documentElement.style.setProperty('--accent', th.accent) })
 </script>
 </body>
 </html>

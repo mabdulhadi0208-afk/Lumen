@@ -848,6 +848,8 @@ const Glide = (() => {
     // 4.6.3: the row's words flip to paper only once the ink is under them (class lit), in the same frame as the ink
     // fills in; while it travels the layer is a light tint and every label stays ink, so each frame reads. The 4.6.2
     // site film caught the label flipped before the ink arrived (paper on paper) and a blank ink bar left behind.
+    // the section header a row sits under (the nearest .sec before it), so a move between sections can be told apart
+    const secOf = r => { for (let p = r.previousElementSibling; p; p = p.previousElementSibling) if (p.classList.contains('sec')) return p; return null }
     const light = on => { if (row && row.isConnected) row.classList.toggle('lit', on); el.classList.toggle('moving', !on) }
     const step = now => {
       const dt = Math.min(.032, (now - (last || now)) / 1000 || .016); last = now
@@ -858,6 +860,7 @@ const Glide = (() => {
     function to(r, { instant = false } = {}) {
       if (!el.isConnected || el.parentNode !== box) box.prepend(el)
       if (row && row !== r && row.isConnected) row.classList.remove('lit')
+      const prev = row && row.isConnected ? row : null
       row = r
       if (!r) { el.style.opacity = '0'; shown = false; return }
       // layout positions (offsetTop), so the bar's own opening spring (a scale) never shifts where the ink lands
@@ -865,7 +868,14 @@ const Glide = (() => {
       if (hh !== h) { h = hh; el.style.height = hh + 'px' }
       el.style.left = r.offsetLeft + 'px'; el.style.width = r.offsetWidth + 'px'
       t = Math.round(top * 2) / 2
-      if (instant || !shown || still()) { y = t; v = 0; if (raf) { cancelAnimationFrame(raf); raf = 0; last = 0 } paint(); el.style.opacity = '1'; shown = true; el.style.willChange = ''; light(true); return }
+      // 4.6.4: the ink never travels across a section header (it sat over ACTIONS between rows): moving to a row in
+      // another section it jumps there, and a short fade-in lands it, so every frame shows it on a row
+      const across = shown && prev && prev !== r && secOf(prev) !== secOf(r)
+      if (instant || !shown || still() || across) {
+        y = t; v = 0; if (raf) { cancelAnimationFrame(raf); raf = 0; last = 0 } paint(); el.style.opacity = '1'; shown = true; el.style.willChange = ''; light(true)
+        if (across && !still()) el.animate([{ opacity: .35, transform: el.style.transform + ' scale(.985)' }, { opacity: 1, transform: el.style.transform }], { duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' })
+        return
+      }
       light(false)
       if (!raf) { el.style.willChange = 'transform'; raf = requestAnimationFrame(step) }
     }

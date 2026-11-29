@@ -773,6 +773,13 @@
   @keyframes u463{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   .ver.gl,.nh{animation:u463 .6s var(--m-ease) both}.nh{animation-delay:.08s}
   @media (prefers-reduced-motion:reduce){.ver.gl,.nh{animation:none}}
+  /* 4.6.4: light and dark, on cue. When the theme changes while the card is up, the card does not snap: its paper or
+     ink, its words and its hairlines cross-fade over .42 s (class retheme, set for the length of the fade only), and
+     the card gives a small breath so the change reads as deliberate. */
+  .retheme .card,.retheme .card *{transition:background-color .42s var(--m-ease),color .42s var(--m-ease),border-color .42s var(--m-ease),box-shadow .42s var(--m-ease),-webkit-text-fill-color .42s var(--m-ease)!important}
+  @keyframes u464{0%{transform:none}40%{transform:scale(.992)}100%{transform:none}}
+  @media (prefers-reduced-motion:no-preference){.retheme .card{animation:mland .6s var(--m-ease) both,u464 .52s var(--m-ease)}}
+  @media (prefers-reduced-motion:reduce){.retheme .card,.retheme .card *{transition:none!important}}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">
@@ -976,4 +983,8 @@ addEventListener('keydown', e => {
   else if (e.key === 'Enter' && ['available', 'ready', 'error', 'uptodate'].includes(U.status) && !$('#go').disabled) { e.preventDefault(); $('#go').click() }
 })
 ;(async () => { const s = await api.action('state') || {}; if (s.appIcon) $('#icon').src = $('#dicon').src = `../pages/icon-${s.appIcon}.png`; paint(s); api.on(paint) })()
+
+// 4.6.4: the theme changed while the card is up: cross-fade to it (see .retheme)
+{ const mq = matchMedia('(prefers-color-scheme: dark)'); let rt = 0
+  mq.addEventListener('change', () => { document.documentElement.classList.add('retheme'); clearTimeout(rt); rt = setTimeout(() => document.documentElement.classList.remove('retheme'), 560) }) }
 </script></body></html>

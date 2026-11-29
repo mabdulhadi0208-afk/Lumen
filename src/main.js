@@ -3208,7 +3208,7 @@ app.whenReady().then(async () => {
     try { const pw = D.migrateSecrets(), pk = Passkeys.migrate(); if (pw || pk.moved || pk.locked) log(`vault: ${pw} passwords and ${pk.moved} passkeys moved, ${pk.locked} passkeys locked (kept)`) } catch (e) { log('vault migration failed', e.message) }
   }, 1500)
   Sync.start()
-  nativeTheme.on('updated', () => { broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
+  nativeTheme.on('updated', () => { broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 

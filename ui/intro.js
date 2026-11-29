@@ -23,18 +23,16 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.3',
+    version: '4.6.4',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'Step into the page.',
-    tagline: 'The page steps back for Cmd K. Reader fills the window.',
+    title: 'Light and dark, on cue.',
+    tagline: 'Switch the theme and everything follows at once.',
     items: [
-      { icon: 'search', text: 'Cmd K opens with the page stepping back behind it, and the selection reads clearly as it glides' },
-      { icon: 'file', text: 'Reader focus mode fills the window with the article (Shift F, Esc to come back), and the cover opens like a film' },
-      { icon: 'layers', text: 'Lumen AI and the Reader contents slide in from their edge while the page dims a touch' },
-      { icon: 'download', text: 'YourperDock, the new dock app, is out: get it beside Koi in Settings or from Cmd K' },
-      { icon: 'sparkle', text: 'Lumen AI keeps going when a long web search pauses, so you get the whole answer' },
-      { icon: 'check', text: 'Settings cards: a clean On and Off mark, and the search suggestions picture reads properly' },
-      { icon: 'clock', text: 'New Tab numbers count up from zero without flashing their total first' },
+      { icon: 'sparkle', text: 'Switch between light and dark while Lumen runs and every surface follows at once: Cmd K, menus, dialogs, Lumen AI, toasts and the update card' },
+      { icon: 'search', text: 'The Cmd K highlight steps from one section to the next instead of sliding over the section names' },
+      { icon: 'layers', text: 'The What\'s new film keeps its big version number inside its panel at every window size' },
+      { icon: 'check', text: 'Clearer small text in light and dark across the browser and its pages' },
+      { icon: 'download', text: 'A calmer, clearer update card and restart' },
     ],
   }
 
@@ -374,8 +372,8 @@
 
   /* what is new: a one-sheet */
   #intro .nw4{width:min(1200px,92vw);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,3.4vw,56px);align-items:center;text-align:left}
-  #intro .nw4 .lh{position:relative}
-  #intro .nw4 .bigv{font:800 clamp(130px,17vw,270px)/.8 ${HEAD};letter-spacing:-.075em;margin:22px 0 10px -.04em;padding:0 .04em .08em 0;white-space:nowrap;opacity:0;
+  #intro .nw4 .lh{position:relative;container-type:inline-size;box-sizing:border-box;padding:clamp(18px,2.2vw,32px);min-width:0}
+  #intro .nw4 .bigv{font:800 clamp(130px,17vw,270px)/.8 ${HEAD};font-size:min(clamp(130px,17vw,270px),70cqi);letter-spacing:-.075em;margin:22px 0 10px 0;padding:0 .04em .08em 0;white-space:nowrap;opacity:0;
     background:linear-gradient(180deg,#fff 18%,var(--hi) 58%,var(--hi3));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 50px color-mix(in srgb,var(--a) 55%,transparent))}
   #intro .nw4 h1{font-size:clamp(30px,3.4vw,52px);margin:0 0 10px;text-align:left}
   #intro .nw4 .lede{color:#c2c8ea;font-size:15.5px;line-height:1.5;margin:0;max-width:380px;opacity:0}
@@ -658,6 +656,16 @@
   #intro .skip:hover, #intro .skip:hover * { color: #0d0c0a !important; -webkit-text-fill-color: #0d0c0a !important; }
   #intro .skip:hover kbd { box-shadow: inset 0 0 0 1px rgba(13, 12, 10, .4) !important; }
   #intro .nw-frame{position:absolute;inset:4.2vh 3.4vw;z-index:4;pointer-events:none}
+  /* 4.6.4: light to dark, on cue. The sheet opens on a paper plate, and an ink plate sweeps across it behind a hairline
+     edge, the way every surface now follows the theme at once; then the ink lifts off the changes. Transform and
+     opacity only, once. */
+  #intro .nw-dusk{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+  #intro .nw-dusk .pp{position:absolute;inset:0;background:#f4efe5}
+  #intro .nw-dusk .ink{position:absolute;inset:0;background:#0d0c0a;transform:translateX(-101%);overflow:hidden}
+  #intro .nw-dusk .ink .in{position:absolute;inset:0}
+  #intro .nw-dusk .ink::after{content:'';position:absolute;right:0;top:0;bottom:0;width:1px;background:rgba(244,239,229,.7)}
+  #intro .nw-dusk .cap{position:absolute;left:50%;top:50%;font:400 clamp(34px,5vw,76px)/1 "Instrument Serif",Georgia,serif;letter-spacing:-.02em;white-space:nowrap;transform:translate(-50%,-50%);color:#15130f}
+  #intro .nw-dusk .ink .cap{color:#f4efe5}
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}
   #intro .nw-frame .l,#intro .nw-frame .r{top:0;bottom:0;width:1px}#intro .nw-frame .l{left:0}#intro .nw-frame .r{right:0}
@@ -1917,9 +1925,38 @@
     lensAll(s)
     // 4.4.10: a long version (4.4.10) eases down in size to fit its column, so the note cards never cover it
     // (measured on the text itself, before its entrance transform starts)
+    // 4.6.4: measured against the panel's content box (inside its padding and hairline), with the entrance's scale taken
+    // out, and measured again when the serif finishes loading and whenever the window changes size, so the numeral
+    // never crosses the panel's edge or the film's frame at any window size
     { const bv = s.querySelector('.bigv'), lh = s.querySelector('.lh'), rg = document.createRange(); rg.selectNodeContents(bv)
-      const room = lh.clientWidth * 0.98; let px = parseFloat(getComputedStyle(bv).fontSize) || 0
-      while (room > 0 && rg.getBoundingClientRect().width > room && px > 60) { px -= 4; bv.style.fontSize = px + 'px' } }
+      const fitV = () => {
+        if (!bv.isConnected) return
+        bv.style.fontSize = ''
+        const cs = getComputedStyle(lh), room = (lh.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * .97
+        let sc = 1; try { const m = new DOMMatrix(getComputedStyle(bv).transform); sc = Math.abs(m.a) || 1 } catch {}
+        const w = rg.getBoundingClientRect().width / sc, px = parseFloat(getComputedStyle(bv).fontSize) || 0
+        if (room > 0 && w > room) bv.style.fontSize = Math.max(40, Math.floor(px * room / w)) + 'px'
+      }
+      fitV(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitV)
+      const ro = new ResizeObserver(() => fitV()); ro.observe(lh)
+      new MutationObserver((m, mo) => { if (!bv.isConnected) { ro.disconnect(); mo.disconnect() } }).observe(s.parentNode || document.body, { childList: true }) }
+    // 4.6.4: the dusk cut (see .nw-dusk): paper, then the ink sweeps across with the release's headline riding both
+    // plates, then the ink lifts and the sheet is there
+    if (!still && !skip) {
+      const d = document.createElement('div'); d.className = 'nw-dusk'; d.setAttribute('aria-hidden', 'true')
+      const t = esc(WHATS_NEW.title)
+      d.innerHTML = `<div class="pp"><span class="cap">${t}</span></div><div class="ink"><div class="in"><span class="cap">${t}</span></div></div>`
+      s.appendChild(d)
+      const ink = d.querySelector('.ink'), ic = ink.querySelector('.in'), E = 'cubic-bezier(.7,0,.2,1)'
+      anim(d.querySelector('.pp'), [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1 }], { duration: 760, easing: 'linear', fill: 'both' })
+      anim(d.querySelector('.pp .cap'), [{ transform: 'translate(-50%,-38%)', opacity: 0 }, { transform: 'translate(-50%,-50%)', opacity: 1 }], { duration: 560, easing: 'cubic-bezier(.16,1,.3,1)', fill: 'both' })
+      // the ink plate travels right while the layer holding its copy of the headline travels left by exactly the same
+      // amount (both are the plate's own width), so the words stay put and only their colour changes under the edge
+      anim(ink, [{ transform: 'translateX(-101%)' }, { transform: 'translateX(0)' }], { duration: 820, delay: 420, easing: E, fill: 'both' })
+      anim(ic, [{ transform: 'translateX(101%)' }, { transform: 'none' }], { duration: 820, delay: 420, easing: E, fill: 'both' })
+      setTimeout(() => { if (!skip) SFX.whoosh() }, 440)
+      anim(d, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(1.04)' }], { duration: 520, delay: 1300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' }).finished.then(() => d.remove()).catch(() => d.remove())
+    }
     anim(s.querySelector('.eyebrow'), [{ opacity: 0, transform: 'translateY(-10px)', letterSpacing: '.6em' }, { opacity: 1, transform: 'none', letterSpacing: '.24em' }], { duration: 1100 })
     anim(s.querySelector('.bigv'), [{ opacity: 0, transform: 'translateX(-40px) scale(1.5)' }, { opacity: 1, transform: 'scale(.98)', offset: .5 }, { opacity: 1, transform: 'none' }], { duration: 1100, delay: 120, easing: 'cubic-bezier(.16,1,.3,1)' })
     setTimeout(() => { if (!skip) { SFX.count(3); pop(.16, 4) } }, 260)

@@ -776,7 +776,7 @@
       if (!img) st.setProperty('--ntp-flat', c); else st.removeProperty('--ntp-flat')
       st.setProperty('--ban', ban)
       st.setProperty('--ban-fg', light ? '#15130f' : '#f4efe5')
-      st.setProperty('--ban-fg2', light ? 'rgba(21, 19, 15, .62)' : 'rgba(244, 239, 229, .64)')
+      st.setProperty('--ban-fg2', light ? 'rgba(21, 19, 15, .7)' : 'rgba(244, 239, 229, .72)')   // 4.6.4: was .62 / .64, 4.52:1 on the light banner
       st.setProperty('--ban-line', light ? 'rgba(21, 19, 15, .16)' : 'rgba(244, 239, 229, .2)')
       ntp.classList.toggle('ban-light', light); ntp.classList.toggle('ban-dark', !light)
       ntp.classList.toggle('bg-light', L > 0.3); ntp.classList.toggle('bg-dark', L <= 0.3)
@@ -786,6 +786,10 @@
       const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, bb = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; bb += d[i + 2] } const n = d.length / 4; set(`rgb(${Math.round(r / n * .7)}, ${Math.round(gg / n * .7)}, ${Math.round(bb / n * .7)})`) } catch { set('rgb(21, 19, 15)') } }
       im.onerror = () => set('rgb(21, 19, 15)'); im.src = img; return
     }
+    // 4.6.4: read the tone with the page's own light or dark, not the last one: .bg-light / .bg-dark pin the tokens
+    // the background is drawn from, so leaving them on kept a paper New Tab paper after the browser went dark. They
+    // come off and go back on in the same task, so nothing paints in between.
+    ntp.classList.remove('bg-light', 'bg-dark'); bg.classList.remove('flat')
     const cs = getComputedStyle(bg)
     set(window.flatColor ? flatColor(cs.backgroundImage + ' ' + cs.backgroundColor, getComputedStyle(document.documentElement).backgroundColor) : null)
   }
@@ -1175,7 +1179,10 @@
     // the entrance plays once; after it nothing on the page moves on its own
     setTimeout(() => { const h = qs('#hero'); if (h) h.classList.remove('enter'); if (g) g.classList.remove('enter') }, 2600)
     if (!newTab.rs) { newTab.rs = true; let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (qs('#clock')) buildClock() }, 200) }) }
-    matchMedia('(prefers-color-scheme: dark)').onchange = () => { if (qs('#ntp')) paintWallpaper(false) }
+    // 4.6.4: the light or dark switch repaints the background and the banner at once. The query list is kept (an
+    // unreferenced MediaQueryList can be collected, and its handler with it, which left the New Tab in paper after
+    // the browser went dark), and the repaint waits a frame so the new colours are already in the styles it reads.
+    if (!newTab.mq) { newTab.mq = matchMedia('(prefers-color-scheme: dark)'); newTab.mq.addEventListener('change', () => requestAnimationFrame(() => { if (qs('#ntp')) paintWallpaper(false) })) }
     if (!newTab.th && L.onSettings) { newTab.th = true; L.onSettings(s => { if (qs('#ntp') && isThemeKey(H.wp) && themeSig() !== H.themeSeen) paintWallpaper(true); if (s && qs('#ntp')) { S.ntpBanner = s.ntpBanner; applyHeroLayout() } }) }
   }
 

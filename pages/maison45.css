@@ -168,7 +168,7 @@ body[data-motion="off"] *, body[data-motion="off"] *::before, body[data-motion="
 
 /* ---------------------------------------------------------------- 4.5.1: the banner takes the New Tab background's own
    colour, a little darker (home.js sets --ban from the background you chose, and picks ink or paper for the type) */
-.ntp { --ban: var(--m-noir); --ban-fg: var(--m-on-noir); --ban-fg2: rgba(244, 239, 229, .64); --ban-line: rgba(244, 239, 229, .22); }
+.ntp { --ban: var(--m-noir); --ban-fg: var(--m-on-noir); --ban-fg2: rgba(244, 239, 229, .72); --ban-line: rgba(244, 239, 229, .22); }
 .hm-hero .hm-act { --flow: var(--ban-fg); --flow-fg: var(--ban); }
 .hm-hero .hm-act:first-child { --flow: var(--accent); --flow-fg: #fff; }
 .hm-hero .hm-act:hover, .hm-hero .hm-act:hover * { color: var(--flow-fg) !important; -webkit-text-fill-color: var(--flow-fg) !important; }

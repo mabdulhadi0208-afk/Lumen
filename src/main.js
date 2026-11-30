@@ -558,7 +558,24 @@ function onDownload(e, item, wc) {
   push()
   const w = winForWc(wc && wc.id) || lastFocused()
   // 4.6.5: the chrome opens the Downloads popover by itself (quietly: no keyboard focus) unless the setting is off
+  if (wc && w) leaveNoBlank(w, wc)
   if (w) w.send('download-started', { id: d.id, show: D.settings.get('dlAutoShow') !== false, busy: (() => { try { const n = Nova.state(w); return n.menuOpen || n.dialogOpen } catch { return false } })() })
+}
+// 4.6.6: a navigation that turns into a download (a typed file address, a link that opens a new tab) leaves a tab
+// with nothing committed in it: a blank white page with only the site name. Once the download has taken over, such a
+// tab goes back if it has somewhere to go, or else shows the New Tab. A tab that already shows a page is left alone.
+function leaveNoBlank(w, wc) {
+  const t = w.tabByWc(wc.id); if (!t) return
+  setTimeout(() => {
+    try {
+      if (wc.isDestroyed() || !w.tabs.has(t.id) || !t.view || t.view.webContents !== wc) return
+      const u = wc.getURL() || ''
+      if (u && u !== 'about:blank') return
+      const nh = wc.navigationHistory
+      if (nh && nh.canGoBack()) nh.goBack()
+      else { t.url = 'lumen://newtab'; t.title = ''; wc.loadURL('lumen://newtab').catch(() => {}) }
+    } catch (e) { log('blank tab after download', e.message) }
+  }, 350)
 }
 // whether each file is still on disk: looked up at most every few seconds per file (the list goes to the chrome five
 // times a second while something downloads, and it was a synchronous disk check for each of up to 100 files)

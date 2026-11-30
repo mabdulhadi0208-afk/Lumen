@@ -23,16 +23,15 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.5',
+    version: '4.6.6',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'Downloads, in view.',
-    tagline: 'Start a download and the list opens right under its button.',
+    title: 'No blank tabs.',
+    tagline: 'A file you open from the address bar downloads and leaves the tab ready.',
     items: [
-      { icon: 'download', text: 'When a download starts, the Downloads list opens by itself under its toolbar button, with the new file ringed in green' },
-      { icon: 'check', text: 'It never takes the keyboard: keep typing in the address bar or a page, and Esc or a click outside closes it' },
-      { icon: 'layers', text: 'Several downloads at once open the list once and it updates as they arrive; it never covers a menu you have open' },
-      { icon: 'gear', text: 'Turn it off in Settings, Downloads: Show downloads when a download starts' },
-      { icon: 'sparkle', text: 'A slower, richer What\'s new opening and a calmer update card' },
+      { icon: 'download', text: 'Open a file\'s address in a new tab and the tab shows the New Tab once the download starts, instead of a blank white page (or goes back, if it has somewhere to go)' },
+      { icon: 'sparkle', text: 'The new file in the Downloads list now really lights up with its green ring' },
+      { icon: 'check', text: 'The in progress count on the Downloads list is readable in dark mode' },
+      { icon: 'layers', text: 'A deeper What\'s new opening and an update card whose progress settles in' },
     ],
   }
 
@@ -677,6 +676,14 @@
     #intro .nw-frame .t,#intro .nw-frame .b{animation:nw465h 1.2s cubic-bezier(.16,1,.3,1) .15s both}
     #intro .nw-frame .l,#intro .nw-frame .r{animation:nw465v 1.2s cubic-bezier(.16,1,.3,1) .3s both}
     #intro .bigv{animation:nw465big 1s cubic-bezier(.16,1,.3,1) .45s both}
+  }
+  /* 4.6.6: the title card holds a beat longer and lifts away: the ink plate's hairline edge travels in from a touch
+     further back and the headline under it lands with a slow settle. Transform and opacity only, once. */
+  @keyframes nw466edge{from{opacity:0;transform:scaleY(.4)}to{opacity:1;transform:none}}
+  @keyframes nw466ink{from{opacity:.0;transform:translate(-50%,-50%) scale(.985)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw-dusk .ink::after{animation:nw466edge .9s cubic-bezier(.16,1,.3,1) .1s both}
+    #intro .nw-dusk .ink .cap{animation:nw466ink 1.3s cubic-bezier(.16,1,.3,1) .2s both}
   }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}

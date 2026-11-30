@@ -28,7 +28,8 @@ app.whenReady().then(async () => {
   ok(await ex(`overlayOpen === 'pop' && !!pop.querySelector('.item.dl')`), 'the Downloads popover opened by itself')
   const rows = await ex(`[...pop.querySelectorAll('.item.dl')].map(x => x.textContent.replace(/\\s+/g, ' ').trim())`)
   ok(rows.some(x => x.includes('report.pdf')), 'the new file is in the list: ' + JSON.stringify(rows))
-  ok(await ex(`!!pop.querySelector('.item.dl.fresh')`), 'the new row is ringed')
+  ok(await ex(`(() => { const r = pop.querySelector('.item.dl.fresh'); if (!r) return false; const c = getComputedStyle(r, '::after'); return c.display !== 'none' && c.animationName === 'dlfresh465' })()`), 'the new row is ringed (the ring is drawn and animates)')
+  ok(await ex(`(() => { const c = pop.querySelector('.dl-live'); if (!c) return true; const a = getComputedStyle(c), b = getComputedStyle(c.closest('.chero')); return a.color !== a.backgroundColor && a.backgroundColor !== b.color })()`), 'the in-progress chip is readable on the header')
   ok(w.overlay === true && w.quietOverlay === true, 'it opened quietly (the keyboard stays with the page)')
   ok(await pg(`document.activeElement && document.activeElement.id === 'q'`), 'the page input keeps its focus')
   ok(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(t.view.webContents.getURL()), 'the tab stays on its page, not a blank one: ' + t.view.webContents.getURL())
@@ -45,6 +46,13 @@ app.whenReady().then(async () => {
   ok(await ex(`overlayOpen === null`), 'with the setting off no popover opens')
   ok(L.__downloads().length === 3, 'all three files downloaded: ' + L.__downloads().length)
   ok(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(t.view.webContents.getURL()), 'no blank tab is left')
+  // 4.6.6: a file address opened straight into a new tab must not leave a blank tab behind
+  const before = L.__downloads().length
+  const nt = w.createTab(base + 'typed.zip', { active: true }); await wait(2500)
+  const nu = nt.view ? nt.view.webContents.getURL() : ''
+  ok(L.__downloads().length === before + 1, 'the typed file address downloaded')
+  ok(w.tabs.has(nt.id) && /^lumen:\/\/newtab/.test(nu), 'a tab opened on a file address shows the New Tab, not a blank page: ' + JSON.stringify(nu))
+  ok(/^lumen:\/\/newtab/.test(nt.url || ''), 'its tab state says New Tab too: ' + nt.url)
   const set = fs.readFileSync(require('path').join(__dirname, '..', 'pages', 'app.js'), 'utf8')
   ok(/'dlAutoShow'.*Show downloads when a download starts/.test(set), 'Settings, Downloads has the setting')
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); clearTimeout(guard); app.exit(fails ? 1 : 0)

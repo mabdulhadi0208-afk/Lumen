@@ -787,6 +787,10 @@
     .notes li:nth-child(2){animation-delay:.07s}.notes li:nth-child(3){animation-delay:.14s}.notes li:nth-child(4){animation-delay:.21s}.notes li:nth-child(5){animation-delay:.28s}.notes li:nth-child(n+6){animation-delay:.35s}
     .notes li::before{animation:u465 .5s cubic-bezier(.3,1.3,.5,1) .2s both}
   }
+  /* 4.6.6: the version line and the progress settle in after the card lands (a short rise), so the card reads top to
+     bottom. Transform and opacity only, once. */
+  @keyframes u466{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){.ver.gl{animation:u466 .7s cubic-bezier(.16,1,.3,1) .12s both}}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">

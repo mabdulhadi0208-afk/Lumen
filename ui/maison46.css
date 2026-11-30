@@ -104,7 +104,10 @@ body[data-motion="off"] #aipanel .ag-mode .ag-ind, body[data-motion="off"] #aipa
 /* 4.6.5: the row of a download that just started gets a brief accent ring (opacity and transform only). The list is
    redrawn while files arrive, so the ring's negative delay (--fr) carries on where it was instead of restarting. */
 .popover .item.dl.fresh { position: relative; }
-.popover .item.dl.fresh::after { content: ''; position: absolute; inset: 1px; border-radius: inherit; border: 1.5px solid var(--accent); pointer-events: none; opacity: 0; animation: dlfresh465 1.6s cubic-bezier(.2,.8,.2,1) var(--fr, 0ms) both; }
+.popover .item.dl.fresh::after { display: block !important; content: ''; position: absolute; inset: 1px; border-radius: inherit; border: 1.5px solid var(--accent); pointer-events: none; opacity: 0; animation: dlfresh465 1.6s cubic-bezier(.2,.8,.2,1) var(--fr, 0ms) both; }
 @keyframes dlfresh465 { 0% { opacity: 0; transform: scale(.97) } 18% { opacity: .9; transform: scale(1) } 100% { opacity: 0; transform: scale(1.012) } }
 @media (prefers-reduced-motion: reduce) { .popover .item.dl.fresh::after { animation: none } }
 html.motion-off .popover .item.dl.fresh::after { animation: none }
+/* 4.6.5: the "N in progress" chip on the dark Downloads header: a hairline pill in the header's own ink, so it reads
+   in light and dark (it was paper text on a paper pill in dark) */
+.chero .dl-live { background: transparent !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-on-noir) 38%, transparent) !important; color: var(--m-on-noir) !important; -webkit-text-fill-color: var(--m-on-noir) !important; }

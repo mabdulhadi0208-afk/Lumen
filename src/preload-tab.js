@@ -14,15 +14,26 @@ if (location.protocol === 'lumen:') {
 } else if (/^https?:$/.test(location.protocol)) {
   // ------------------------------------------------------------ dark mode helpers (see darkPage in main.js)
   try {
+    // Dark Reader asks for each cross-site stylesheet once and never again: a blip on the network would leave that
+    // sheet unthemed (white boxes on a dark page) until the next reload, so a failed fetch gets two more tries
+    const cssFetch = async url => {
+      let r = null
+      for (let i = 0; i < 3; i++) {
+        if (i) await new Promise(res => setTimeout(res, 250 * i))
+        try { r = await ipcRenderer.invoke('lumen:css', url) } catch { r = { ok: false, retry: true } }
+        if ((r && r.ok) || !(r && r.retry)) break
+      }
+      return r
+    }
     globalThis.__lumenFetch = async url => {
-      const r = await ipcRenderer.invoke('lumen:css', String(url))
+      const r = await cssFetch(String(url))
       if (!r || !r.ok) throw new Error('fetch failed')
       const bin = atob(r.b64), bytes = new Uint8Array(bin.length)
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
       return new Response(bytes, { status: 200, headers: { 'content-type': r.type || 'text/css' } })
     }
     globalThis.__lumenDRFetch = async req => {
-      const r = await ipcRenderer.invoke('lumen:css', String(req.url))
+      const r = await cssFetch(String(req.url))
       if (!r || !r.ok) throw new Error('fetch failed')
       if (req.responseType === 'data-url') return `data:${(r.type || req.mimeType || 'application/octet-stream').split(';')[0]};base64,${r.b64}`
       const bin = atob(r.b64), bytes = new Uint8Array(bin.length)

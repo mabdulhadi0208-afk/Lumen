@@ -14,14 +14,14 @@ The store build is the same Lumen, sandboxed, signed for the App Store, built by
 
 ## Owner checklist
 
-1. developer.apple.com, Identifiers: register an explicit macOS App ID with Bundle ID `app.lumen.browser`.
-   Add an App Group `TEAMID.app.lumen.browser` (your Team ID in place of TEAMID) if Apple asks for it.
+1. developer.apple.com, Identifiers: register an explicit macOS App ID with Bundle ID `com.getlumen.info.lumen`.
+   Add an App Group `TEAMID.com.getlumen.info.lumen` (your Team ID in place of TEAMID) if Apple asks for it.
 2. Certificates: make an **Apple Distribution** certificate and a **Mac Installer Distribution** certificate.
    Export each from Keychain Access as a `.p12` with the same password.
-3. Profiles: make a **Mac App Store** distribution provisioning profile for `app.lumen.browser` with the Apple
+3. Profiles: make a **Mac App Store** distribution provisioning profile for `com.getlumen.info.lumen` with the Apple
    Distribution certificate. Download the `.provisionprofile`.
 4. App Store Connect, Apps, New App: platform macOS, name Lumen (or "Lumen Browser" if taken), Bundle ID
-   `app.lumen.browser`, SKU `lumen-mac`.
+   `com.getlumen.info.lumen`, SKU `lumen-mac`.
 5. App Store Connect, Users and Access, Integrations: make an API key (App Manager role), download the `.p8`.
 6. GitHub, `mabdulhadi0208-afk/lumen`, Settings, Secrets and variables, Actions, add:
    - `APPLE_MAS_APP_P12`: `base64 -i distribution.p12`

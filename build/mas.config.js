@@ -5,8 +5,10 @@
 // build/embedded.provisionprofile is written by the workflow from a secret and never committed.
 const base = require('../package.json').build
 const BUILD = process.env.LUMEN_MAS_BUILD || ''
+// The App Store copy has its own bundle ID (registered by the owner); the direct-download Lumen keeps app.lumen.browser.
 module.exports = {
   ...base,
+  appId: 'com.getlumen.info.lumen',
   afterPack: null,   // the ad-hoc signing in after-pack.js is for the DMG build only
   protocols: base.protocols,
   mac: {

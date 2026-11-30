@@ -1746,6 +1746,8 @@ addEventListener('keydown', e => {
   engines = init.engines; VERSION = init.version || ''
   downloads = init.downloads || []
   updateState = init.update || {}
+  // Mac App Store build: the App Store updates Lumen and the store build links to no outside downloads
+  if (init.mas) { document.documentElement.dataset.mas = '1'; for (const t of ['Get Koi', 'Get YourperDock', 'Check for Updates']) { const i = COMMANDS.findIndex(c => c.t === t); if (i >= 0) COMMANDS.splice(i, 1) } }
   $('#btn-update').classList.toggle('show', updateState.status === 'ready')
   applySettings(init.settings)
   sidebarW = init.settings.sidebarWidth || 248

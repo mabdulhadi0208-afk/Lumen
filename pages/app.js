@@ -84,6 +84,7 @@ function novaConfirm({ title, text, ok = 'OK', cancel = 'Cancel', danger = false
   })
 }
 
+const MAS = () => document.documentElement.dataset.mas === '1'
 let S = {}, ENGINES = {}, VERSION = '', PLATFORM = ''
 const page = location.host
 let sub = location.pathname.replace(/^\/+|\/+$/g, '')
@@ -111,7 +112,7 @@ Jelly.smoothScroll(window)
 // The New Tab (home) lives in pages/home.js and pages/home.css. It defines newTab() and buildClock().
 
 // ======================================================================= settings shell
-const SECTIONS = [
+let SECTIONS = [
   ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi and YourperDock', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
   ['passwords', 'Passwords', 'key'], ['sync', 'Sync', 'reload'], ['import', 'Move from Chrome', 'arrowRight'],
   ['extensions', 'Extensions', 'puzzle'], ['history', 'History', 'clock'], ['bookmarks', 'Bookmarks', 'star'], ['readlater', 'Read later', 'book'],
@@ -884,6 +885,7 @@ const GET_APPS = [
   { id: 'yourperdock', name: 'YourperDock', tag: 'Your dock, your way', text: 'Your apps on one calm shelf along the edge of the screen, always a click away. A separate Mac app.', url: 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg' },
 ]
 function appsPage(m) {
+  if (MAS()) return general(m)   // Mac App Store: no links to apps from outside the store
   m.innerHTML = `<h2>Get Koi and YourperDock</h2><p class="lead">Koi and YourperDock, the new dock, are their own apps, so Lumen stays a lean, fast browser and your Mac runs smoother when they are closed. Download them to keep using them.</p>
   <div class="card getapps">${GET_APPS.map(a => `<div class="appcard getapp" data-app="${a.id}">
     <div class="apphead"><span class="appicon">${appLogo(a.id)}</span><div class="grow"><div class="appname">${esc(a.name)} <span class="appstate">Separate app</span></div><div class="apptag">${esc(a.tag)}</div></div>
@@ -1142,10 +1144,10 @@ async function about(m) {
   const title = s => !s ? 'Updates' : s.status === 'ready' ? 'Ready to restart' : s.status === 'downloading' || s.status === 'unpacking' ? 'Getting the update' : s.status === 'checking' ? 'Checking' : s.status === 'uptodate' ? 'You have the latest Lumen' : s.status === 'available' ? 'An update is available' : s.status === 'error' ? 'Updates' : 'Updates'
   m.innerHTML = `<div class="abouthero rise enter" style="--ic:var(--accent)">${heroBack(ICONS.info || '', 'about')}<img class="ahicon" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><div><h2>Lumen</h2><div class="ahver">Version ${esc(VERSION)}</div><p class="lead">A fast, private browser with Chrome's engine and a calmer feel.</p>
     <div class="ahbtns"><button class="btn" id="replay">${ICONS.play}Replay the intro</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Lumen website">${ICONS.globe}getlumen.info</a></div></div></div>
-  <div class="card"><h3>UPDATES</h3>
+  ${MAS() ? `<div class="card"><h3>UPDATES</h3>${row('App Store updates', 'This copy of Lumen came from the Mac App Store, which keeps it up to date.', '')}</div>` : `<div class="card"><h3>UPDATES</h3>
     <div class="row updrow"><span class="updorb" id="udorb"></span><div class="grow"><div class="t" id="udt"></div><div class="d"><span id="ud">${desc(st)}</span></div><div class="bar hidden" id="udbar"><i></i></div></div><div class="updbtns"><button class="btn" id="chk">Check for updates</button><button class="btn primary ${st && st.status === 'ready' ? '' : 'hidden'}" id="rst">${ICONS.reload}Restart</button></div></div>
     ${row('Automatic updates', 'Download updates in the background and install them when you quit.', sw('autoUpdate', S.autoUpdate))}
-  </div>
+  </div>`}
   <div class="card"><h3>INSIDE LUMEN</h3>
     ${row('Engine', 'Chromium, the same engine as Google Chrome, so every site works the same.', '<span class="pill">Chromium</span>')}
     <div class="builtins">${[['shield', 'Ad and tracker blocking'], ['key', 'Password manager'], ['lock', 'Encrypted sync'], ['split', 'Split view'], ['book', 'Reader mode'], ['pip', 'Picture in picture'], ['moon', 'Tab sleeping'], ['puzzle', 'Chrome extensions'], ['sparkle', 'Lumen AI'], ['box', 'Parcels'], ['translate', 'Translate']].map(([i, t], n) => `<span style="--ic:${tint(n * 30)}">${ICONS[i] || ''}${t}</span>`).join('')}</div>
@@ -1162,6 +1164,7 @@ async function about(m) {
     $('#rst').classList.toggle('hidden', !(s && s.status === 'ready'))
     clearTimeout(poll); if (busy && document.getElementById('udorb')) poll = setTimeout(async () => paint(await L.invoke('update', 'state')), 1000)
   }
+  if (MAS()) { $('#replay').onclick = () => L.invoke('replayIntro'); return }
   paint(st)
   $('#chk').onclick = async () => { paint({ status: 'checking' }); paint(await L.invoke('update', 'check')) }
   $('#rst').onclick = () => L.invoke('update', 'install')
@@ -1348,7 +1351,7 @@ new MutationObserver(decorate).observe(root, { childList: true, subtree: true })
 // ======================================================================= boot
 ;(async () => {
   const init = await L.invoke('settings')
-  S = init.settings; ENGINES = init.engines; VERSION = init.version; PLATFORM = init.platform; LKeys.mac = PLATFORM === 'darwin'
+  S = init.settings; ENGINES = init.engines; VERSION = init.version; PLATFORM = init.platform; if (init.mas) { document.documentElement.dataset.mas = '1'; SECTIONS = SECTIONS.filter(x => x[0] !== 'apps') } LKeys.mac = PLATFORM === 'darwin'
   applyLook(S)
   L.onSettings(s => { S = s; applyLook(s) })
   const routes = {

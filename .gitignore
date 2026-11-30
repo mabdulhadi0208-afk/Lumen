@@ -4,3 +4,4 @@ dist/
 build/cert/
 *.p12
 .claude/worktrees/
+build/embedded.provisionprofile

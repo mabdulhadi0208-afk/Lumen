@@ -305,8 +305,14 @@ function setEnabled(on) {
   if (enabled && app.isPackaged) { timer = setInterval(poll, 10000); check(false) }
 }
 
-module.exports = {
-  REPO, start, check, arriving, download, install, setEnabled, __releaseInfo: releaseInfo, __sha256File: sha256File,
+const MAS = require('./mas')
+const off = () => ({ ...snapshot(), status: 'off', mas: true })
+module.exports = MAS ? {
+  // Mac App Store: the App Store updates Lumen. Nothing here checks, downloads or installs anything.
+  REPO, MAS, start: () => { booted = true }, check: async () => off(), arriving: () => false, download: async () => {}, install: () => off(), setEnabled: () => {},
+  __releaseInfo: releaseInfo, __sha256File: sha256File, later: () => {}, skip: () => {}, cancel: () => {}, isReady: () => false, getState: off, onState: () => () => {},
+} : {
+  REPO, MAS: false, start, check, arriving, download, install, setEnabled, __releaseInfo: releaseInfo, __sha256File: sha256File,
   later: () => { snoozedUntil = Date.now() + 2 * 3600000; hideCard() },
   skip: () => { skipVersion = state.latest; try { C.setSkipped(skipVersion) } catch {} hideCard() },
   cancel: () => { try { dlProc && dlProc.kill('SIGTERM') } catch {} set({ status: 'available', progress: 0 }) },

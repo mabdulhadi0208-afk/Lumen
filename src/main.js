@@ -9,6 +9,7 @@ const D = require('./data')
 const Sync = require('./sync')
 const Importer = require('./importer')
 const Updater = require('./updater')
+const IS_MAS = require('./mas')   // Mac App Store build: no self-updater, no links to apps from outside the store
 const Passkeys = require('./passkeys')
 const Translate = require('./translate')
 const Groups = require('./groups')
@@ -1480,7 +1481,7 @@ const SEPARATE_APPS = {
   koi: { name: 'Koi', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
   yourperdock: { name: 'YourperDock', url: 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg' },
 }
-function getSeparateApp(id) { const a = SEPARATE_APPS[id]; if (!a) return false; shell.openExternal(a.url).catch(e => log('open ' + id + ' failed', e.message)); return true }
+function getSeparateApp(id) { if (IS_MAS) return false; const a = SEPARATE_APPS[id]; if (!a) return false; shell.openExternal(a.url).catch(e => log('open ' + id + ' failed', e.message)); return true }
 // had Surge or Koi inside Lumen (3.x): their data folders, or settings only they ever wrote
 function hadBuiltInApps() {
   try { if (['surge', 'koi'].some(id => fs.existsSync(path.join(app.getPath('userData'), 'apps', id)))) return true } catch {}
@@ -1497,7 +1498,7 @@ function retireLoginItem() {
 }
 // decided once per install: a fresh user never sees the card, someone with old Surge or Koi data sees it once
 function separateAppsCheck() {
-  if (D.settings.get('separateAppsShown') != null) return
+  if (IS_MAS || D.settings.get('separateAppsShown') != null) return
   const had = hadBuiltInApps()
   retireLoginItem()
   if (!had) { D.settings.set({ separateAppsShown: false }); return }
@@ -1976,7 +1977,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
   const wc = t && t.view && t.view.webContents
   try {
     switch (action) {
-      case 'ready': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, update: Updater.getState(), downloads: listDownloads() }
+      case 'ready': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, mas: IS_MAS, update: Updater.getState(), downloads: listDownloads() }
       case 'newTab': return w.createTab(a[0] ? toURL(a[0]) : 'lumen://newtab').id
       case 'newTabAfter': { const ref = w.tabs.get(a[0]); if (!ref) return; const n = w.createTab('lumen://newtab', { active: true, index: w.order.indexOf(ref.id) + 1 }); if (ref.group && !ref.pinned) { n.group = ref.group; w.layout(); w.pushState(); saveSession() } return n.id }
       case 'navigate': {
@@ -2540,7 +2541,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
     switch (action) {
       case 'aiSetKey': { const k = String(a[0] || '').trim(); if (!k) return { ok: true, ready: AI.setKey('') }; const v = await AI.validate(k); if (v.ok || (a[1] && v.kind === 'offline')) AI.setKey(k); return { ...v, ready: AI.ready() } }
       case 'aiStatus': return { ready: AI.ready(), tier: AI.tier() }
-      case 'settings': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform }
+      case 'settings': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, mas: IS_MAS }
       case 'setSetting': return setSetting(a[0], a[1])
       case 'topSites': return D.topSites(8)
       case 'siteIcons': return w && w.incognito ? {} : D.iconsFor(a[0])
@@ -2703,7 +2704,7 @@ function buildMenu() {
   const tpl = [
     ...(isMac ? [{ label: 'Lumen', submenu: [
       { label: 'About Lumen', click: focused(w => w.createTab('lumen://settings/about')) },
-      { label: 'Check for Updates...', click: () => { Updater.check(true) } },
+      ...(IS_MAS ? [] : [{ label: 'Check for Updates...', click: () => { Updater.check(true) } }]),
       { type: 'separator' },
       { label: 'Settings...', accelerator: 'Cmd+,', click: focused(w => openSettings(w)) },
       { label: 'Set as Default Browser', click: () => { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https') } },

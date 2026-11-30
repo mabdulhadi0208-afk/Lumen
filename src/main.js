@@ -693,6 +693,11 @@ class BrowserWin {
     this.win.on('focus', () => { const t = this.active(); if (t && t.view && !this.overlay) t.view.webContents.focus(); if (t && t.view) setAway(t.view.webContents, false) })
     this.win.on('blur', () => { const t = this.active(); if (t && t.view) setAway(t.view.webContents, true) })
     this.win.on('close', () => {
+      // 4.6.7: a closing window takes its helpers with it (its right-click menu and dialog views), and a page in it
+      // can no longer hold it open with a "Leave this page?" prompt
+      this.closing = true
+      try { Nova.closeMenu(this, 'close') } catch {}
+      try { Nova.closeDialog(this) } catch {}
       saveSessionNow()
       // 4.4.15: a closed window can come back, every tab in its place (Reopen Closed Tab, or Reopen Closed Window)
       try {
@@ -712,6 +717,8 @@ class BrowserWin {
       if (!this.ui.webContents.isDestroyed()) this.ui.webContents.close()
       windows.splice(windows.indexOf(this), 1)
       saveSession()
+      // 4.6.7: the last Lumen window is gone: the update card goes too (it comes back with the next window if needed)
+      if (!windows.length) Updater.closeCard()
     })
     // shown as soon as the chrome's document is ready (its scripts have run), not when every image in it has loaded:
     // restored tabs' and bookmarks' favicons come over the network and held the window back for seconds. Until the
@@ -996,6 +1003,7 @@ class BrowserWin {
       try { nh[fn] = (...a) => { t.intent = { at: Date.now(), redo: () => orig(...a) }; return orig(...a) } } catch {}
     }
     wc.on('will-prevent-unload', e => {
+      if (quitting || this.closing) { e.preventDefault(); return }   // 4.6.7: never a modal prompt on a closing window
       if (t.leaveOK && Date.now() - t.leaveOK < 5000) { t.leaveOK = 0; e.preventDefault(); return }
       const it = t.intent && Date.now() - t.intent.at < 2000 ? t.intent : null
       t.intent = null
@@ -3161,13 +3169,35 @@ function flushAll() {
   try { if (closedStore) { saveClosed(); closedStore.flush() } } catch {}
   D.historyStore.replace([...D.historyMap.values()].sort((a, b) => b.t - a.t)); D.historyStore.flush()
 }
+// 4.6.7: quitting is bounded. Once Lumen starts to quit, every window and helper leaves the screen at once (so nothing
+// can linger on screen without its buttons while the rest shuts down), and if quitting has not finished after 3 s
+// Lumen exits anyway; if even that hangs, the process is ended.
+let quitWatch = null
+function quitWatchdog() {
+  if (quitWatch) return
+  quitWatch = setTimeout(() => {
+    log('quit did not finish in 3 s, exiting')
+    setTimeout(() => { try { process.kill(process.pid, 'SIGKILL') } catch {} }, 2500)
+    app.exit(0)
+  }, 3000)
+}
+function clearScreen() {
+  try { Updater.closeCard() } catch {}
+  for (const w of windows) {
+    try { Nova.closeMenu(w, 'quit') } catch {}
+    try { Nova.closeDialog(w) } catch {}
+    try { if (!w.win.isDestroyed()) w.win.hide() } catch {}
+  }
+}
 app.on('before-quit', () => {
   quitting = true
+  quitWatchdog()
   // a background parcel check may be half way through loading a carrier's page: end it now, so quitting is clean
   try { if (parcelWin && !parcelWin.isDestroyed()) { parcelWin.webContents.stop(); parcelWin.destroy() } } catch {}
   flushAll()
   // a downloaded update is applied when you quit, so the next launch is already new
   if (Updater.isReady()) Updater.install(false, { fromQuit: true })
+  clearScreen()
 })
 ipcMain.handle('update:action', (e, name) => {
   switch (name) {

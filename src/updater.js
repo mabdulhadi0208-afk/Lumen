@@ -111,6 +111,10 @@ function arriving() {
   return arriveFlag
 }
 function hideCard() { if (popup && !popup.isDestroyed()) popup.hide() }
+// 4.6.7: the card is a frameless, always-on-top window with no buttons of its own. When Lumen quits, or its last
+// window closes, it closes too, so it can never stay on screen as a ghost of Lumen. The restart screen (installing)
+// is the one exception: it holds until Lumen exits on its own schedule.
+function closeCard() { try { if (popup && !popup.isDestroyed() && state.status !== 'installing') { popup.hide(); popup.destroy() } } catch {} }
 function showCardIfAllowed(manual) { if (manual || Date.now() > snoozedUntil) showCard() }
 
 // ------------------------------------------------------------ check / download / install
@@ -310,9 +314,9 @@ const off = () => ({ ...snapshot(), status: 'off', mas: true })
 module.exports = MAS ? {
   // Mac App Store: the App Store updates Lumen. Nothing here checks, downloads or installs anything.
   REPO, MAS, start: () => { booted = true }, check: async () => off(), arriving: () => false, download: async () => {}, install: () => off(), setEnabled: () => {},
-  __releaseInfo: releaseInfo, __sha256File: sha256File, later: () => {}, skip: () => {}, cancel: () => {}, isReady: () => false, getState: off, onState: () => () => {},
+  __releaseInfo: releaseInfo, __sha256File: sha256File, closeCard: () => {}, __showCard: () => {}, __card: () => null, later: () => {}, skip: () => {}, cancel: () => {}, isReady: () => false, getState: off, onState: () => () => {},
 } : {
-  REPO, MAS: false, start, check, arriving, download, install, setEnabled, __releaseInfo: releaseInfo, __sha256File: sha256File,
+  REPO, MAS: false, start, check, arriving, download, install, setEnabled, closeCard, __showCard: showCard, __card: () => (popup && !popup.isDestroyed() ? popup : null), __releaseInfo: releaseInfo, __sha256File: sha256File,
   later: () => { snoozedUntil = Date.now() + 2 * 3600000; hideCard() },
   skip: () => { skipVersion = state.latest; try { C.setSkipped(skipVersion) } catch {} hideCard() },
   cancel: () => { try { dlProc && dlProc.kill('SIGTERM') } catch {} set({ status: 'available', progress: 0 }) },

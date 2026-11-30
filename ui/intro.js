@@ -23,15 +23,15 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.6',
+    version: '4.6.7',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'No blank tabs.',
-    tagline: 'A file you open from the address bar downloads and leaves the tab ready.',
+    title: 'Closed means closed.',
+    tagline: 'No window is ever left behind when Lumen closes or quits.',
     items: [
-      { icon: 'download', text: 'Open a file\'s address in a new tab and the tab shows the New Tab once the download starts, instead of a blank white page (or goes back, if it has somewhere to go)' },
-      { icon: 'sparkle', text: 'The new file in the Downloads list now really lights up with its green ring' },
-      { icon: 'check', text: 'The in progress count on the Downloads list is readable in dark mode' },
-      { icon: 'layers', text: 'A deeper What\'s new opening and an update card whose progress settles in' },
+      { icon: 'check', text: 'Fixed: after closing or quitting, a Lumen window could stay on screen without its close buttons while Lumen showed as closed' },
+      { icon: 'layers', text: 'A closing window takes its right-click menu, dialogs and the update card with it, and a page can no longer hold it open while Lumen quits' },
+      { icon: 'bolt', text: 'Quitting always finishes, even with downloads running or a menu open: if anything gets stuck, Lumen closes within a few seconds' },
+      { icon: 'sparkle', text: 'A calmer What\'s new opening and a steadier update card' },
     ],
   }
 
@@ -684,6 +684,12 @@
   @media (prefers-reduced-motion:no-preference){
     #intro .nw-dusk .ink::after{animation:nw466edge .9s cubic-bezier(.16,1,.3,1) .1s both}
     #intro .nw-dusk .ink .cap{animation:nw466ink 1.3s cubic-bezier(.16,1,.3,1) .2s both}
+  }
+  /* 4.6.7: the closing beat. The frame's corners settle in last and the tagline under the title card rises a breath
+     after the headline, so the opening ends on a held, quiet frame. Transform and opacity only, once. */
+  @keyframes nw467{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw-frame{animation:nw467 1.1s cubic-bezier(.16,1,.3,1) .5s both}
   }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}

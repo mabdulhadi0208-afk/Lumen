@@ -883,16 +883,16 @@ class BrowserWin {
     wc.on('did-start-loading', () => { t.loading = true; t.crashed = false; upd() })
     wc.on('did-stop-loading', () => { t.loading = false; upd() })
     wc.on('did-finish-load', () => {
-      offerTranslate(this, t).catch(() => {}); darkPage(wc); paintHighlights(wc); parcelPage(this, t); googleBlockCheck(this, t); siteIconScan(this, t, wc)
+      offerTranslate(this, t).catch(() => {}); darkPage(wc, 'finish'); paintHighlights(wc); parcelPage(this, t); googleBlockCheck(this, t); siteIconScan(this, t, wc)
       // the reading time is only shown for the tab in front: a background tab counts its words when it comes forward
       // (reading the text of every paragraph forces the page to lay out)
       if (this.activeId === t.id || this.splitId === t.id) { t.readDue = false; readingTime(this, t) } else { t.readMin = 0; t.readDue = true }
     })
     wc.on('did-navigate-in-page', () => googleBlockCheck(this, t))
-    wc.on('did-navigate', () => darkKeys.delete(wc.id))
+    wc.on('did-navigate', (e, u) => { dtr('did-navigate', wc.id, u); darkKeys.delete(wc.id) })
     wc.on('did-stop-loading', () => setTimeout(() => { if (this.activeId === t.id) snapTab(t) }, 350))
     wc.once('destroyed', () => darkKeys.delete(wc.id))
-    wc.on('dom-ready', () => darkPage(wc))
+    wc.on('dom-ready', () => darkPage(wc, 'dom-ready'))
     wc.on('will-navigate', e => {
       // web pages may not open Lumen's internal pages (same rule Chrome uses for chrome://)
       if (e.url.startsWith('lumen://') && !(wc.getURL() || '').startsWith('lumen://')) e.preventDefault()
@@ -2881,22 +2881,27 @@ const darkOn = () => `(() => { const R = globalThis.DarkReader; if (!R) return f
 const DARK_OFF = `(() => { try { globalThis.DarkReader && globalThis.DarkReader.disable() } catch {} const e = document.getElementById('lumen-dark-early'); if (e) e.remove(); return true })()`
 const siteDarkOff = url => { const h = siteKey(url); return !!h && (D.settings.get('darkOffSites') || []).some(a => h === a || h.endsWith('.' + a)) }
 const darkWanted = url => !!D.settings.get('forceDark') && /^https?:/.test(url) && !siteDarkOff(url)
-async function darkPage(wc) {
+const darkTrace = [], T0 = Date.now(), dtr = (...a) => { if (darkTrace.length < 500) darkTrace.push((Date.now() - T0) + 'ms ' + a.join(' ')) }  // TEMP dark2 tracing
+async function darkPage(wc, why) {
   if (!wc || wc.isDestroyed()) return
   const url = wc.getURL(), run = code => wc.executeJavaScriptInIsolatedWorld(DR_WORLD, [{ code }])
+  dtr('darkPage', why, wc.id, url, 'keys', darkKeys.has(wc.id), 'busy', darkBusy.has(wc.id))
   if (!darkWanted(url)) { if (darkKeys.delete(wc.id)) run(DARK_OFF).catch(() => {}); return }
   if (darkKeys.has(wc.id) || darkBusy.has(wc.id)) return
   darkBusy.add(wc.id)
   try {
     const r = await wc.executeJavaScriptInIsolatedWorld(1020, [{ code: DARK_DETECT }])
+    dtr('detect', why, JSON.stringify(r))
     if (wc.isDestroyed()) return
     if (!r || !r.light) { run(DARK_OFF).catch(() => {}); return }
-    await run(`if (!globalThis.DarkReader) { ${drSrc()}\n }; true`)
+    const vis = await run(`var __had = !!globalThis.DarkReader; if (!globalThis.DarkReader) { ${drSrc()}\n }; __had + ' ' + document.visibilityState + ' ' + document.readyState + ' links:' + document.querySelectorAll('link[rel=stylesheet]').length + ' sheets:' + document.styleSheets.length`)
+    dtr('dr loaded', why, vis)
     const ok = await run(darkOn())
+    dtr('enabled', why, ok, await run(`document.visibilityState + ' fallback:' + ((document.querySelector('.darkreader--fallback') || {}).textContent || '').length + ' sync:' + document.querySelectorAll('.darkreader--sync').length`).catch(e => e.message))
     if (!ok) return
     if (!darkWanted(wc.getURL())) { run(DARK_OFF).catch(() => {}); return }
     darkKeys.set(wc.id, true); darkHosts.add(siteKey(url))
-  } catch (e) { log('dark mode failed', e.message) } finally { darkBusy.delete(wc.id) }
+  } catch (e) { dtr('failed', why, e.message); log('dark mode failed', e.message) } finally { darkBusy.delete(wc.id) }
 }
 function darkAll() {
   for (const w of windows) for (const t of w.tabs.values()) {
@@ -2908,14 +2913,17 @@ function darkAll() {
 }
 // stylesheets and images on other domains cannot be read from inside the page, so the browser fetches them for the theme engine
 ipcMain.handle('lumen:css', async (e, url) => {
+  const t0 = Date.now(); dtr('css start', url)
   try {
     if (!/^https?:\/\//i.test(String(url))) return { ok: false }
     const r = await e.sender.session.fetch(String(url), { credentials: 'omit' })
+    dtr('css status', url, r.status, (Date.now() - t0) + 'ms')
     if (!r.ok) return { ok: false }
     const buf = Buffer.from(await r.arrayBuffer())
     if (buf.length > 6 * 1024 * 1024) return { ok: false }
+    dtr('css done', url, buf.length + 'b', (Date.now() - t0) + 'ms')
     return { ok: true, type: r.headers.get('content-type') || '', b64: buf.toString('base64') }
-  } catch { return { ok: false } }
+  } catch (err) { dtr('css error', url, err && err.message, (Date.now() - t0) + 'ms'); return { ok: false } }
 })
 ipcMain.on('lumen:dark-early', e => {
   let u = ''; try { u = e.senderFrame.url } catch {}
@@ -3213,4 +3221,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __darkTrace: darkTrace, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

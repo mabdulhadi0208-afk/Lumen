@@ -1,0 +1,40 @@
+name: Dark2 hunt
+
+# TEMPORARY: runs test/dark2.js many times at once (no retry) to catch its rare CI-only failure with tracing.
+on:
+  push:
+    branches: ['claude/youthful-bell-q5vbzb']
+    paths: ['src/**', 'test/dark2.js', '.github/workflows/darkhunt.yml']
+
+jobs:
+  dark2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: System libraries for Electron under a virtual display
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libnss3 libgbm1 libasound2t64 libgtk-3-0 libxss1 >/dev/null
+      - run: npm ci --no-audit --no-fund
+      - run: mkdir -p /tmp/lumen-shots
+      - name: Run dark2 (${{ matrix.rep }})
+        run: |
+          set +e
+          timeout -k 5 300 xvfb-run -a npx electron test/dark2.js --no-sandbox > out.txt 2>&1; rc=$?
+          grep -aE '^(PASS|FAIL|ALL PASS|FAILED)' out.txt
+          fails=$(grep -ac '^FAIL ' out.txt)
+          if [ "$rc" != 0 ] || [ "$fails" != 0 ]; then grep -aA200 -- '---- dark2 dump' out.txt | head -300; exit 1; fi
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-dark2-${{ matrix.rep }}
+          path: |
+            out.txt
+            /tmp/lumen-dark2.log
+          if-no-files-found: ignore
+          retention-days: 7

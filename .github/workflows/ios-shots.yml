@@ -46,21 +46,13 @@ jobs:
           ' "$@"
           }
           scene() {
-            SIM=$1; OUT=$2; LOOK=$3; MODE=$4; shift 4
+            # Launch arguments land in UserDefaults' argument domain, so each scene
+            # gets exactly its own tabs and look, whatever the app saved before.
+            SIM=$1; OUT=$2; LOOK=$3; MODE=$4; TABS=$5
             xcrun simctl terminate "$SIM" "$BID" 2>/dev/null || true
-            xcrun simctl spawn "$SIM" defaults write "$BID" appearance "$LOOK"
-            if [ "$#" -gt 0 ]; then
-              xcrun simctl spawn "$SIM" defaults write "$BID" openTabs -array "$@"
-            else
-              xcrun simctl spawn "$SIM" defaults delete "$BID" openTabs 2>/dev/null || true
-            fi
             xcrun simctl ui "$SIM" appearance "$LOOK"
-            if [ "$MODE" = "none" ]; then
-              xcrun simctl launch "$SIM" "$BID"
-            else
-              xcrun simctl launch "$SIM" "$BID" -LumenShot "$MODE"
-            fi
-            sleep 14
+            xcrun simctl launch "$SIM" "$BID" -appearance "$LOOK" -openTabs "$TABS" -LumenShot "$MODE"
+            sleep 15
             xcrun simctl io "$SIM" screenshot "shots/$OUT.png"
             echo "took $OUT"
           }
@@ -71,11 +63,11 @@ jobs:
             xcrun simctl bootstatus "$SIM" -b
             xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
             xcrun simctl install "$SIM" "$APP"
-            scene "$SIM" "$TAG-1-newtab" light none
-            scene "$SIM" "$TAG-2-page" light none "https://en.wikipedia.org/wiki/Northern_lights"
-            scene "$SIM" "$TAG-3-tabs" light tabs "https://getlumen.info/" "https://en.wikipedia.org/wiki/Aurora" "https://www.apple.com/" "https://news.ycombinator.com/"
-            scene "$SIM" "$TAG-4-dark" dark none
-            scene "$SIM" "$TAG-5-settings" light settings
+            scene "$SIM" "$TAG-1-newtab" light none '()'
+            scene "$SIM" "$TAG-2-page" light none '("https://getlumen.info/")'
+            scene "$SIM" "$TAG-3-tabs" light tabs '("https://en.wikipedia.org/wiki/Aurora", "https://news.ycombinator.com/", "https://www.apple.com/", "https://getlumen.info/")'
+            scene "$SIM" "$TAG-4-dark" dark none '()'
+            scene "$SIM" "$TAG-5-settings" light settings '()'
             xcrun simctl shutdown "$SIM" || true
           }
           xcrun simctl list devices available | grep -E "iPhone|iPad" | head -40

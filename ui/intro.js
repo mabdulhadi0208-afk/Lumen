@@ -23,16 +23,16 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.4',
+    version: '4.6.5',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'Light and dark, on cue.',
-    tagline: 'Switch the theme and everything follows at once.',
+    title: 'Downloads, in view.',
+    tagline: 'Start a download and the list opens right under its button.',
     items: [
-      { icon: 'sparkle', text: 'Switch between light and dark while Lumen runs and every surface follows at once: Cmd K, menus, dialogs, Lumen AI, toasts and the update card' },
-      { icon: 'search', text: 'The Cmd K highlight steps from one section to the next instead of sliding over the section names' },
-      { icon: 'layers', text: 'The What\'s new film keeps its big version number inside its panel at every window size' },
-      { icon: 'check', text: 'Clearer small text in light and dark across the browser and its pages' },
-      { icon: 'download', text: 'A calmer, clearer update card and restart' },
+      { icon: 'download', text: 'When a download starts, the Downloads list opens by itself under its toolbar button, with the new file ringed in green' },
+      { icon: 'check', text: 'It never takes the keyboard: keep typing in the address bar or a page, and Esc or a click outside closes it' },
+      { icon: 'layers', text: 'Several downloads at once open the list once and it updates as they arrive; it never covers a menu you have open' },
+      { icon: 'gear', text: 'Turn it off in Settings, Downloads: Show downloads when a download starts' },
+      { icon: 'sparkle', text: 'A slower, richer What\'s new opening and a calmer update card' },
     ],
   }
 
@@ -666,6 +666,18 @@
   #intro .nw-dusk .ink::after{content:'';position:absolute;right:0;top:0;bottom:0;width:1px;background:rgba(244,239,229,.7)}
   #intro .nw-dusk .cap{position:absolute;left:50%;top:50%;font:400 clamp(34px,5vw,76px)/1 "Instrument Serif",Georgia,serif;letter-spacing:-.02em;white-space:nowrap;transform:translate(-50%,-50%);color:#15130f}
   #intro .nw-dusk .ink .cap{color:#f4efe5}
+  /* 4.6.5: a slower, deeper opening: the headline settles in from a touch larger and further back, the frame's
+     hairlines draw outward from the centre, and the version breathes in last. Transform and opacity only, once. */
+  @keyframes nw465cap{from{opacity:0;transform:translate(-50%,-46%) scale(1.06)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+  @keyframes nw465h{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+  @keyframes nw465v{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  @keyframes nw465big{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw-dusk .pp .cap{animation:nw465cap 1.1s cubic-bezier(.16,1,.3,1) both}
+    #intro .nw-frame .t,#intro .nw-frame .b{animation:nw465h 1.2s cubic-bezier(.16,1,.3,1) .15s both}
+    #intro .nw-frame .l,#intro .nw-frame .r{animation:nw465v 1.2s cubic-bezier(.16,1,.3,1) .3s both}
+    #intro .bigv{animation:nw465big 1s cubic-bezier(.16,1,.3,1) .45s both}
+  }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}
   #intro .nw-frame .l,#intro .nw-frame .r{top:0;bottom:0;width:1px}#intro .nw-frame .l{left:0}#intro .nw-frame .r{right:0}

@@ -557,7 +557,8 @@ function onDownload(e, item, wc) {
   let t; const pushSoon = () => { if (!t) t = setTimeout(() => { t = null; push() }, 200) }
   push()
   const w = winForWc(wc && wc.id) || lastFocused()
-  if (w) w.send('download-started', d.id)
+  // 4.6.5: the chrome opens the Downloads popover by itself (quietly: no keyboard focus) unless the setting is off
+  if (w) w.send('download-started', { id: d.id, show: D.settings.get('dlAutoShow') !== false, busy: (() => { try { const n = Nova.state(w); return n.menuOpen || n.dialogOpen } catch { return false } })() })
 }
 // whether each file is still on disk: looked up at most every few seconds per file (the list goes to the chrome five
 // times a second while something downloads, and it was a synchronous disk check for each of up to 100 files)
@@ -944,7 +945,11 @@ class BrowserWin {
     wc.on('enter-html-full-screen', () => { this.fullscreenTab = true; if (!this.win.isFullScreen()) this.win.setFullScreen(true); this.layout() })
     wc.on('leave-html-full-screen', () => { this.fullscreenTab = false; this.layout() })
     wc.on('context-menu', (e, params) => this.contextMenu(t, params))
-    wc.on('before-input-event', (e, input) => this.handleKeys(e, input))
+    wc.on('before-input-event', (e, input) => {
+      // 4.6.5: the Downloads popover opened by a new download leaves the keyboard with the page, so Esc there closes it
+      if (input.type === 'keyDown' && input.key === 'Escape' && this.overlay && this.quietOverlay) this.send('quiet-esc')
+      this.handleKeys(e, input)
+    })
     // a site's popup window gets the same rule as its tab: it can never open Lumen's internal pages
     wc.on('did-create-window', win => {
       const guard = (e, u) => { if (String(u).startsWith('lumen://')) e.preventDefault() }
@@ -2278,7 +2283,7 @@ function downloadAction(id, what) {
   broadcast('downloads', listDownloads())
 }
 
-const PUBLIC_SETTINGS = ['googleSignInMode', 'aiWebSearch', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
+const PUBLIC_SETTINGS = ['googleSignInMode', 'aiWebSearch', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'dlAutoShow', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
 function publicSettings() { const s = D.settings.get(); return Object.fromEntries(PUBLIC_SETTINGS.map(k => [k, s[k]])) }
 function setSetting(k, v) {
   if (!PUBLIC_SETTINGS.includes(k)) return

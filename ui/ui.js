@@ -1145,7 +1145,8 @@ const heroBits = icon => `<i class="hb a"></i><i class="hb b"></i><span class="h
 // ---------------------------------------------------------------- popovers (site info, downloads)
 const pop = $('#popover')
 const popG = new SpringGroup({ s: 0.96, o: 0, y: -6 }, 'calm', v => { pop.style.transform = `translateY(${v.y}px) scale(${v.s})`; pop.style.opacity = Math.max(0, Math.min(1, v.o)) })
-function openPopover(html, anchor, { above = false, wide = false, mini = false } = {}) {
+function openPopover(html, anchor, { above = false, wide = false, mini = false, quiet = false } = {}) {
+  dlQuiet = quiet
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
   pop.classList.toggle('wide', wide); pop.classList.remove('sheet', 'clipz'); pop.classList.toggle('mini', mini)
@@ -1165,12 +1166,12 @@ function openPopover(html, anchor, { above = false, wide = false, mini = false }
   pop.style.left = Math.max(8, Math.min(innerWidth - pw - 8, wide ? r.right - pw : r.left)) + 'px'
   pop.style.top = (above ? Math.max(8, r.top - h - 8) : r.bottom + 8) + 'px'
   pop.style.transformOrigin = above ? '20px 100%' : '20px 0'
-  showOverlay('pop')
-  scrimS.to(0.35)
+  if (quiet) { overlayOpen = 'pop'; overlay.classList.add('show'); api.do('overlay', true, true) } else showOverlay('pop')
+  scrimS.to(quiet ? 0.12 : 0.35)
   popG.set({ s: 0.88, o: 0, y: above ? 12 : -12 }).to({ s: 1, o: 1, y: 0 })
   glassUnder(pop)
   novaStagger(pop.querySelectorAll(':scope > h3, :scope > .sub, :scope > .chero, :scope > .mm-head, :scope > .mm-update, :scope > .mm-tiles > .mm-tile, :scope > .mm-zoom, :scope > .mm-card, :scope > .item'), { step: 40, max: 12, y: above ? -6 : 6 })
-  api.do('focusUI')
+  if (!quiet) api.do('focusUI')
 }
 function closePopover(instant) {
   if (overlayOpen !== 'pop') return
@@ -1460,14 +1461,15 @@ function downloadsHTML() {
     const pct = d.total ? Math.round(d.received / d.total * 100) : 0
     const status = d.state === 'progressing' ? `${fmtBytes(d.received)} of ${d.total ? fmtBytes(d.total) : '?'}${d.paused ? ' (paused)' : ''}` : d.state === 'completed' ? (d.exists ? fmtBytes(d.total || d.received) : 'Moved or deleted') : d.state === 'cancelled' ? 'Cancelled' : 'Failed'
     const ext = (String(d.name).match(/\.([a-z0-9]{1,5})$/i) || [, ''])[1].toUpperCase()
-    return `<div class="item dl ${d.state}" data-id="${d.id}" data-act="${d.state === 'completed' ? 'open' : ''}"><span class="ri ft">${d.state === 'progressing' ? ICONS.download : d.state === 'completed' ? ICONS.file : ICONS.close}${ext && d.state === 'completed' ? `<em>${esc(ext.slice(0, 4))}</em>` : ''}</span><div class="grow"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}</div><div class="small">${esc(status)}</div>${d.state === 'progressing' ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
+    const fr = dlFresh.has(d.id) ? ` fresh" style="--fr:-${Date.now() - dlFresh.get(d.id)}ms` : ''
+    return `<div class="item dl ${d.state}${fr}" data-id="${d.id}" data-act="${d.state === 'completed' ? 'open' : ''}"><span class="ri ft">${d.state === 'progressing' ? ICONS.download : d.state === 'completed' ? ICONS.file : ICONS.close}${ext && d.state === 'completed' ? `<em>${esc(ext.slice(0, 4))}</em>` : ''}</span><div class="grow"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}</div><div class="small">${esc(status)}</div>${d.state === 'progressing' ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
       ${d.state === 'completed' && d.exists ? `<button class="ib sm" data-act="show" title="Show in folder">${ICONS.folder}</button>` : ''}
       ${d.state === 'progressing' ? `<button class="ib sm" data-act="cancel" title="Cancel">${ICONS.close}</button>` : ''}
       ${d.state === 'interrupted' || d.state === 'cancelled' ? `<button class="ib sm" data-act="retry" title="Retry">${ICONS.reload}</button>` : ''}</div>`
   }).join('') + `<div class="sep"></div><div class="item" data-act="all"><span class="ri">${ICONS.arrowRight}</span><div class="grow">Show all downloads</div></div>`
 }
-function openDownloads() {
-  openPopover(downloadsHTML(), $('#btn-downloads'), { above: true })
+function openDownloads(quiet = false) {
+  openPopover(downloadsHTML(), $('#btn-downloads'), { above: true, quiet })
   $('#btn-downloads').classList.remove('done')
   pop.onclick = e => {
     const b = e.target.closest('[data-act]'); if (!b || !b.dataset.act) return
@@ -1643,7 +1645,22 @@ api.on('state', s => {
 })
 api.on('settings', s => applySettings(s))
 api.on('downloads', d => { downloads = d; renderDownloadsButton() })
-api.on('download-started', () => { const b = $('#btn-downloads'); b.classList.add('show', 'done'); requestAnimationFrame(() => Jelly.kick(b, 1.2, 1)) })
+// 4.6.5: a new download opens the Downloads popover by itself, quietly (the keyboard stays where you were typing), with
+// the new row ringed in the accent. It never covers another popover, menu or the command bar (the button pulses then),
+// opens once for several files (the open list updates live) and, once closed, is not opened again for that download.
+const dlFresh = new Map(), dlShown = new Set()
+let dlQuiet = false
+api.on('download-started', p => {
+  const id = p && typeof p === 'object' ? p.id : p, show = !p || typeof p !== 'object' || p.show !== false
+  const b = $('#btn-downloads'); b.classList.add('show', 'done')
+  dlFresh.set(id, Date.now()); setTimeout(() => dlFresh.delete(id), 1800)
+  const busy = (p && p.busy) || overlayOpen || peeking || introPlaying || cmd.classList.contains('show')
+  if (!show || dlShown.has(id) || (busy && !(overlayOpen === 'pop' && pop.querySelector('.item.dl')))) { requestAnimationFrame(() => Jelly.kick(b, 1.2, 1)); return }
+  dlShown.add(id)
+  if (overlayOpen === 'pop') { pop.innerHTML = downloadsHTML(); return }   // already open: the list updates in place
+  openDownloads(true)
+})
+api.on('quiet-esc', () => { if (dlQuiet && overlayOpen === 'pop') closePopover() })
 api.on('prompt', p => addPrompt(p))
 api.on('toast', m => toast(m))
 api.on('yt-stuck', h => toast(`Video still stuck on ${h || 'this site'}?`, { label: 'Pause ad blocker here', run: () => api.do('siteAdblock', false) }))
@@ -1759,9 +1776,12 @@ addEventListener('keydown', e => {
   else if (Intro.wantsWhatsNew && Intro.wantsWhatsNew(init.version, init.settings.whatsNewSeen)) playIntro({ whatsNew: init.version, askParcels: init.settings.parcelsAuto == null })
 })()
 let VERSION = ''
+let introPlaying = false
 function playIntro(opts = {}) {
+  introPlaying = true
   api.do('overlay', true); api.do('intro', true)
   Intro.play({ ...opts, onDone: res => {
+    introPlaying = false
     api.do('intro', false); api.do('setSetting', 'introSeen', true); api.do('setSetting', 'whatsNewSeen', VERSION)
     if (res && typeof res.parcels === 'boolean') { api.do('setSetting', 'parcelsAuto', res.parcels); if (res.parcels) setTimeout(() => toast('Orders you place will be saved to Parcels'), 900) }
     if (!overlayOpen && !peeking) api.do('overlay', false)

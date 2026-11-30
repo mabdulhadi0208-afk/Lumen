@@ -39,6 +39,7 @@ const settings = new Store('settings', {
   sync: { enabled: false, folder: '', lastSync: 0 },
   autoUpdate: true,
   askWhereToSave: false,
+  dlAutoShow: true,           // 4.6.5: open the Downloads popover when a download starts
   doNotTrack: true,
   showSuggestions: true,
   homeTiles: true,

@@ -780,6 +780,13 @@
   @keyframes u464{0%{transform:none}40%{transform:scale(.992)}100%{transform:none}}
   @media (prefers-reduced-motion:no-preference){.retheme .card{animation:mland .6s var(--m-ease) both,u464 .52s var(--m-ease)}}
   @media (prefers-reduced-motion:reduce){.retheme .card,.retheme .card *{transition:none!important}}
+  /* 4.6.5: the notes arrive one after another (a short cascade instead of all at once), and each number chip lands
+     with a small scale. Transform and opacity only, once. */
+  @keyframes u465{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    .notes li:nth-child(2){animation-delay:.07s}.notes li:nth-child(3){animation-delay:.14s}.notes li:nth-child(4){animation-delay:.21s}.notes li:nth-child(5){animation-delay:.28s}.notes li:nth-child(n+6){animation-delay:.35s}
+    .notes li::before{animation:u465 .5s cubic-bezier(.3,1.3,.5,1) .2s both}
+  }
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">

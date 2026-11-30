@@ -1081,7 +1081,7 @@ function dlRow(d, i) {
     + `<button class="ib" data-a="copylink" title="Copy download link" aria-label="Copy download link">${ICONS.link}</button><button class="ib" data-a="remove" title="Remove from list" aria-label="Remove from list">${ICONS.close}</button></span></div>`
 }
 async function downloadsPage(m) {
-  m.innerHTML = `<h2>Downloads</h2><p class="lead">Files you downloaded since Lumen started.</p><div id="dlglance"></div><div class="toolbar dltools"><input type="search" id="dlq" class="lg" placeholder="Search downloads by name or site" aria-label="Search downloads"><button class="btn" id="clr">${ICONS.trash || ''}Clear list</button></div><div id="dlkinds"></div><div id="out"></div>`
+  m.innerHTML = `<h2>Downloads</h2><p class="lead">Your recent downloads, kept when Lumen restarts or updates.</p><div id="dlglance"></div><div class="toolbar dltools"><input type="search" id="dlq" class="lg" placeholder="Search downloads by name or site" aria-label="Search downloads"><button class="btn" id="clr">${ICONS.trash || ''}Clear list</button></div><div id="dlkinds"></div><div id="out"></div>`
   let lastG = '', lastK = '', shape = '', timer = 0, kind = 'all', q = '', list = [], seen = null
   const shown = () => list.filter(d => (kind === 'all' || dlKindOf(d) === kind) && (!q || (d.name + ' ' + hostOf(d.url)).toLowerCase().includes(q)))
   const paint = () => {

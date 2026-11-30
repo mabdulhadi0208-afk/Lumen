@@ -558,6 +558,50 @@ function onPermissionRequest(wc, permission, callback, details) {
 // ---------------------------------------------------------------- downloads
 const downloads = []
 let dlSeq = 0
+// 4.6.10: the Downloads list survives a restart ("when you update all your downloads go away"). It is kept in
+// userData/downloads.json (at most 200 entries), written about 500 ms after a change and flushed synchronously when
+// Lumen quits (flushAll, which the quit watchdog and the install-on-quit update both run first), always as a temp file
+// renamed over the old one. A download still running when Lumen closed comes back as interrupted, with what Retry needs
+// to pick it up where it stopped. No file means an empty list; a broken file is skipped with a log line.
+const DL_MAX = 200
+const dlFile = () => path.join(app.getPath('userData'), 'downloads.json')
+const DL_KEEP = ['id', 'url', 'name', 'path', 'state', 'total', 'received', 'started', 'ended', 'mime', 'urlChain', 'etag', 'lastModified', 'offset']
+function dlRecord(d) {
+  const o = {}
+  for (const k of DL_KEEP) if (d[k] !== undefined && d[k] !== null && d[k] !== '') o[k] = d[k]
+  if (o.state !== 'interrupted' && o.state !== 'progressing') { delete o.urlChain; delete o.etag; delete o.lastModified; delete o.offset }
+  return o
+}
+let dlSaveT = null
+function flushDownloads() {
+  clearTimeout(dlSaveT); dlSaveT = null
+  try {
+    const f = dlFile(), tmp = f + '.tmp'
+    fs.mkdirSync(path.dirname(f), { recursive: true })
+    // a private window's downloads are never written to disk
+    fs.writeFileSync(tmp, JSON.stringify(downloads.filter(d => !d.priv).slice(0, DL_MAX).map(dlRecord)))
+    fs.renameSync(tmp, f)
+  } catch (e) { log('downloads save failed', e.message) }
+}
+function saveDownloadsSoon() { if (!dlSaveT) dlSaveT = setTimeout(flushDownloads, 500) }
+function loadDownloads() {
+  let list = []
+  try { const f = dlFile(); if (fs.existsSync(f)) { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (Array.isArray(j)) list = j; else log('downloads.json is not a list, ignored') } }
+  catch (e) { log('downloads.json could not be read, ignored:', e.message); list = [] }
+  const seen = new Set()
+  for (const r of list.slice(0, DL_MAX)) {
+    if (!r || typeof r !== 'object' || typeof r.url !== 'string' || !Number.isFinite(+r.id) || seen.has(+r.id)) continue
+    seen.add(+r.id)
+    const d = { ...dlRecord(r), id: +r.id, name: String(r.name || ''), received: +r.received || 0, total: +r.total || 0, paused: false, speed: 0 }
+    // still running when Lumen closed: it stopped there, so it can be resumed from what it had
+    if (d.state === 'progressing') { d.state = 'interrupted'; d.offset = d.received; d.ended = d.ended || Date.now() }
+    if (!['completed', 'cancelled', 'interrupted'].includes(d.state)) d.state = 'interrupted'
+    downloads.push(d)
+  }
+  dlSeq = Math.max(dlSeq, ...downloads.map(d => d.id), 0)
+  if (downloads.length) log('downloads restored:', downloads.length)
+}
+loadDownloads()
 function uniquePath(dir, name) {
   let p = path.join(dir, name), i = 1
   const ext = path.extname(name), base = path.basename(name, ext)
@@ -566,17 +610,24 @@ function uniquePath(dir, name) {
 }
 function onDownload(e, item, wc) {
   const d = { id: ++dlSeq, name: item.getFilename(), url: item.getURL(), received: 0, total: item.getTotalBytes(), state: 'progressing', path: '', started: Date.now(), paused: false, speed: 0 }
-  if (!D.settings.get('askWhereToSave')) {
+  // 4.6.10: a download picked up from where it stopped (Retry after a restart) already has its file
+  const resumed = (() => { try { return item.getState() === 'interrupted' && !!item.getSavePath() } catch { return false } })()
+  if (resumed) { d.path = item.getSavePath(); d.name = path.basename(d.path); d.received = item.getReceivedBytes() }
+  else if (!D.settings.get('askWhereToSave')) {
     const p = uniquePath(app.getPath('downloads'), item.getFilename())
     item.setSavePath(p); d.path = p; d.name = path.basename(p)
   }
+  try { const ww = winForWc(wc && wc.id); if (ww && ww.incognito) d.priv = true } catch {}
   downloads.unshift(d)
   spareChanged()
   d._item = item
+  dlResumeInfo(d, item); saveDownloadsSoon()
+  if (resumed) { try { if (item.canResume()) item.resume(); else log('download cannot resume', d.url) } catch (e) { log('download resume failed', e.message) } }
   const push = () => broadcast('downloads', listDownloads())
   item.on('updated', (ev, state) => {
     d.received = item.getReceivedBytes(); d.total = item.getTotalBytes(); d.state = state === 'interrupted' ? 'interrupted' : 'progressing'
     d.paused = item.isPaused(); if (!d.path) { d.path = item.getSavePath(); d.name = path.basename(d.path) || d.name }
+    dlResumeInfo(d, item); saveDownloadsSoon()
     // 4.4.22: the speed, smoothed over the last second or so, for the Downloads page (speed and time left)
     const now = Date.now(), dt = now - (d._t || d.started)
     if (d.paused || d.state !== 'progressing') { d.speed = 0; d._t = now; d._r = d.received }
@@ -586,7 +637,9 @@ function onDownload(e, item, wc) {
   item.once('done', (ev, state) => {
     d.state = state; d.received = item.getReceivedBytes(); d.path = item.getSavePath(); d.name = path.basename(d.path) || d.name; d.speed = 0; d.ended = Date.now()
     dlExists.delete(d.path)
+    dlResumeInfo(d, item); if (state === 'interrupted') d.offset = d.received
     delete d._item
+    saveDownloadsSoon()
     if (state === 'completed' && isMac) app.dock && app.dock.downloadFinished(d.path)
     push()
   })
@@ -612,6 +665,24 @@ function leaveNoBlank(w, wc) {
       else { t.url = 'lumen://newtab'; t.title = ''; wc.loadURL('lumen://newtab').catch(() => {}) }
     } catch (e) { log('blank tab after download', e.message) }
   }, 350)
+}
+function dlResumeInfo(d, item) {
+  try { const c = item.getURLChain(); if (c && c.length) d.urlChain = c } catch {}
+  try { const m = item.getMimeType(); if (m) d.mime = m } catch {}
+  try { const e = item.getETag(); if (e) d.etag = e } catch {}
+  try { const l = item.getLastModifiedTime(); if (l) d.lastModified = l } catch {}
+}
+// Retry: a download that stopped part way resumes from its offset when it can; otherwise it starts again from its url
+function retryDownload(d) {
+  const w = lastFocused(); if (!w) return false
+  const ses = w.incognito ? mainSession : w.ses
+  if (d.urlChain && d.urlChain.length && d.offset > 0 && d.path && fs.existsSync(d.path)) {
+    try {
+      ses.createInterruptedDownload({ path: d.path, urlChain: d.urlChain, mimeType: d.mime || '', offset: d.offset, length: d.total || 0, lastModified: d.lastModified || '', eTag: d.etag || '', startTime: (d.started || Date.now()) / 1000 })
+      return true
+    } catch (e) { log('resume failed, starting again', e.message) }
+  }
+  ses.downloadURL(d.url); return true
 }
 // whether each file is still on disk: looked up at most every few seconds per file (the list goes to the chrome five
 // times a second while something downloads, and it was a synchronous disk check for each of up to 100 files)
@@ -2351,15 +2422,16 @@ function openSettings(w, sub = '') {
   if (ex) { w.activate(ex.id); if (sub && ex.view) ex.view.webContents.executeJavaScript(`!!(window.__lumenGo && window.__lumenGo(${JSON.stringify(url)}))`, true).then(ok => { if (!ok) ex.view.webContents.loadURL(url) }, () => ex.view.webContents.loadURL(url)) } else w.createTab(url)
 }
 function downloadAction(id, what) {
-  if (what === 'clear') { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1); broadcast('downloads', listDownloads()); return }
+  if (what === 'clear') { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1); saveDownloadsSoon(); broadcast('downloads', listDownloads()); return }
   const d = downloads.find(x => x.id === id); if (!d) return
   if (what === 'open') shell.openPath(d.path)
   else if (what === 'show') shell.showItemInFolder(d.path)
   else if (what === 'cancel' && d._item) d._item.cancel()
   else if (what === 'pause' && d._item) d._item.isPaused() ? d._item.resume() : d._item.pause()
-  else if (what === 'retry') { const w = lastFocused(); if (w) w.ses.downloadURL(d.url); downloads.splice(downloads.indexOf(d), 1) }
+  else if (what === 'retry') { if (retryDownload(d)) downloads.splice(downloads.indexOf(d), 1) }
   else if (what === 'remove') downloads.splice(downloads.indexOf(d), 1)
   else if (what === 'clear') { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1) }
+  saveDownloadsSoon()
   broadcast('downloads', listDownloads())
 }
 
@@ -3222,6 +3294,7 @@ function flushAll() {
   saveSessionNow()
   for (const s of [D.settings, D.bookmarks, D.passwords, D.permissions, D.session, D.readLater, D.archive, D.highlights, Parcels.store, Passkeys.store]) s.flush()
   try { if (closedStore) { saveClosed(); closedStore.flush() } } catch {}
+  flushDownloads()
   D.historyStore.replace([...D.historyMap.values()].sort((a, b) => b.t - a.t)); D.historyStore.flush()
 }
 // 4.6.7: quitting is bounded. Once Lumen starts to quit, every window and helper leaves the screen at once (so nothing
@@ -3320,4 +3393,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

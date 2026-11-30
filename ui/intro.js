@@ -23,15 +23,15 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.9',
+    version: '4.6.10',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'Everything in frame.',
-    tagline: 'Extension popups open fully inside the window, wherever their button is.',
+    title: 'Nothing goes missing.',
+    tagline: 'Your Downloads list is still there after an update, a restart or a crash.',
     items: [
-      { icon: 'check', text: 'Fixed: an extension\'s popup opened from a button near the right end of the toolbar could run off the edge of the window' },
-      { icon: 'layers', text: 'Extension popups now line up under their button like in Chrome, size to what they show, and stay inside the window and the screen' },
-      { icon: 'bolt', text: 'A popup that grows after it opens is fitted again right away, so nothing gets cut off' },
-      { icon: 'sparkle', text: 'A What\'s new opening whose corners close in on the picture, like a lens finding focus' },
+      { icon: 'download', text: 'Fixed: updating or restarting Lumen emptied the Downloads list. It is now kept, up to your last 200 files' },
+      { icon: 'check', text: 'A download that was still running when Lumen closed comes back as interrupted, and Retry picks it up where it stopped when it can' },
+      { icon: 'layers', text: 'Clear and Remove are remembered too, and the list is saved safely even when Lumen quits to install an update' },
+      { icon: 'sparkle', text: 'A What\'s new opening whose headline arrives with a soft focus pull, and an update card that settles as it opens' },
     ],
   }
 
@@ -707,6 +707,12 @@
   @keyframes nw469{from{transform:scale(1.035)}to{transform:none}}
   @media (prefers-reduced-motion:no-preference){
     #intro .nw-frame{animation:nw467 1.1s cubic-bezier(.16,1,.3,1) .5s both,nw469 2.2s cubic-bezier(.16,1,.3,1) .5s both}
+  }
+  /* 4.6.10: the focus pull. The title card's headline arrives a touch larger and lighter, then settles to full ink at
+     its size, a breath before the frame closes in. Transform and opacity only, once, then still. */
+  @keyframes nw4610{from{opacity:.35;transform:scale(1.06)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw-dusk .ink .in{animation:nw4610 1.6s cubic-bezier(.16,1,.3,1) .25s both}
   }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}

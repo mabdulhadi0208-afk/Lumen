@@ -801,6 +801,10 @@
      once, before they land (backwards fill). */
   @keyframes u468{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:no-preference){.notes li{animation:u468 .6s cubic-bezier(.16,1,.3,1) backwards}.notes li:nth-child(2){animation-delay:.06s}.notes li:nth-child(3){animation-delay:.12s}.notes li:nth-child(4){animation-delay:.18s}.notes li:nth-child(5){animation-delay:.24s}.notes li:nth-child(6){animation-delay:.3s}}
+  /* 4.6.10: the card settles as it opens: it comes in a touch larger and eases down to its size, so opening it from the
+     Update button's menu feels like it was placed there. Transform and opacity only, once. */
+  @keyframes u4610{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){body>.card{animation:mland .6s var(--m-ease) both,u4610 .6s cubic-bezier(.16,1,.3,1) both}}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">

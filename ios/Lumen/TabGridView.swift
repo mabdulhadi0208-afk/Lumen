@@ -28,7 +28,7 @@ struct TabGridView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
-                        withAnimation(Maison.spring) { browser.newTab() }
+                        withAnimation(Maison.spring) { _ = browser.newTab() }
                         isPresented = false
                     } label: { Image(systemName: "plus") }
                     .accessibilityLabel("New tab")

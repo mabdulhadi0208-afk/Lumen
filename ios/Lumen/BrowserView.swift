@@ -30,6 +30,23 @@ struct BrowserView: View {
                 .environmentObject(settings)
                 .environmentObject(browser)
         }
+        .onAppear(perform: openScreenshotScene)
+    }
+
+    /// App Store screenshots (scripts in .github/workflows/ios-shots.yml) launch with
+    /// `-LumenShot tabs` or `-LumenShot settings` to open that screen. Nothing else uses it.
+    private func openScreenshotScene() {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-LumenShot"), i + 1 < args.count else { return }
+        let scene = args[i + 1]
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+            if scene == "tabs" {
+                browser.tabs.forEach { $0.takeSnapshot() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { showTabs = true }
+            } else if scene == "settings" {
+                showSettings = true
+            }
+        }
     }
 }
 

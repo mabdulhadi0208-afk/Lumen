@@ -23,15 +23,15 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.8',
+    version: '4.6.9',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'Out of your way.',
-    tagline: 'Updates wait quietly by the toolbar and install when you quit.',
+    title: 'Everything in frame.',
+    tagline: 'Extension popups open fully inside the window, wherever their button is.',
     items: [
-      { icon: 'download', text: 'No more update card over your page: when an update is ready, a small Update button appears by the toolbar (or at the bottom of the sidebar)' },
-      { icon: 'check', text: 'Click Update to restart now, or just quit Lumen when you are done: the update installs as Lumen closes and the next launch is the new version' },
-      { icon: 'layers', text: 'Right-click Update (or its arrow) for What\'s new in the new version, or Later to tuck the button away until next time' },
-      { icon: 'sparkle', text: 'A What\'s new opening whose frame draws itself in, line by line' },
+      { icon: 'check', text: 'Fixed: an extension\'s popup opened from a button near the right end of the toolbar could run off the edge of the window' },
+      { icon: 'layers', text: 'Extension popups now line up under their button like in Chrome, size to what they show, and stay inside the window and the screen' },
+      { icon: 'bolt', text: 'A popup that grows after it opens is fitted again right away, so nothing gets cut off' },
+      { icon: 'sparkle', text: 'A What\'s new opening whose corners close in on the picture, like a lens finding focus' },
     ],
   }
 
@@ -701,6 +701,12 @@
     #intro .nw-frame .r{transform-origin:50% 0;animation:nw468y .9s cubic-bezier(.16,1,.3,1) .95s both}
     #intro .nw-frame .b{transform-origin:100% 50%;animation:nw468x .9s cubic-bezier(.16,1,.3,1) 1.2s both}
     #intro .nw-frame .l{transform-origin:50% 100%;animation:nw468y .9s cubic-bezier(.16,1,.3,1) 1.45s both}
+  }
+  /* 4.6.9: the lens finds focus. After the frame has drawn itself in, the whole frame closes in from a touch wider
+     and settles, like a camera pulling the picture into frame. Transform and opacity only, once, then still. */
+  @keyframes nw469{from{transform:scale(1.035)}to{transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw-frame{animation:nw467 1.1s cubic-bezier(.16,1,.3,1) .5s both,nw469 2.2s cubic-bezier(.16,1,.3,1) .5s both}
   }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}

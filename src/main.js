@@ -398,6 +398,41 @@ function setAdblock(on) {
   }
 }
 
+// 4.6.9: an extension's toolbar popup stays inside the window. The library anchors it at the button's left edge (the
+// action list is aligned "bottom right"), so a popup from a button near the right end of the toolbar ran off the
+// window. Like Chrome: the popup sizes to its content (25 x 25 to 800 x 600), and when it would overflow it lines up
+// its right edge with the button's right edge, then it is clamped 8 px inside the window's content and inside the
+// screen's work area. It is fitted again every time the popup resizes or moves (popups often grow after they load).
+const EXT_POPUP = { min: 25, maxW: 800, maxH: 600, margin: 8 }
+function fitExtensionPopupBounds(b, anchor, content, work) {
+  const M = EXT_POPUP.margin
+  const area = { x: Math.max(content.x, work.x), y: Math.max(content.y, work.y) }
+  area.r = Math.min(content.x + content.width, work.x + work.width); area.b = Math.min(content.y + content.height, work.y + work.height)
+  const width = Math.max(EXT_POPUP.min, Math.min(b.width, EXT_POPUP.maxW, area.r - area.x - 2 * M))
+  const height = Math.max(EXT_POPUP.min, Math.min(b.height, EXT_POPUP.maxH, area.b - area.y - 2 * M))
+  let x = b.x, y = b.y
+  if (anchor && x + width > area.r - M) x = anchor.x + anchor.width - width   // right-aligned under the button
+  x = Math.max(area.x + M, Math.min(x, area.r - M - width))
+  y = Math.max(area.y + M, Math.min(y, area.b - M - height))
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) }
+}
+function fitExtensionPopup(popup) {
+  const fit = () => {
+    try {
+      const bw = popup.browserWindow, parent = popup.parent
+      if (!bw || bw.isDestroyed() || !parent || parent.isDestroyed()) return
+      const wb = parent.getBounds(), cb = parent.getContentBounds(), a = popup.anchorRect || null
+      const anchor = a ? { x: wb.x + a.x, y: wb.y + (wb.height - cb.height) + a.y, width: a.width, height: a.height } : null
+      const work = screen.getDisplayMatching(wb).workArea
+      const b = bw.getBounds(), n = fitExtensionPopupBounds(b, anchor, cb, work)
+      if (n.x !== b.x || n.y !== b.y || n.width !== b.width || n.height !== b.height) bw.setBounds(n)
+    } catch (e) { log('extension popup fit failed: ' + e.message) }
+  }
+  popup.on('moved', fit); popup.on('resized', fit)
+  try { popup.browserWindow.once('show', fit) } catch {}
+  fit()
+}
+
 async function setupExtensions() {
   try {
     const { ElectronChromeExtensions } = require('electron-chrome-extensions')
@@ -419,6 +454,7 @@ async function setupExtensions() {
     })
     ElectronChromeExtensions.handleCRXProtocol(session.defaultSession)
     extensions.on('url-overrides-updated', () => {})
+    extensions.on('browser-action-popup-created', popup => fitExtensionPopup(popup))
     await installChromeWebStore({
       session: mainSession,
       async beforeInstall(d) {
@@ -3284,4 +3320,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

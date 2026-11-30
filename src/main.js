@@ -2007,7 +2007,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
   const wc = t && t.view && t.view.webContents
   try {
     switch (action) {
-      case 'ready': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, mas: IS_MAS, update: Updater.getState(), downloads: listDownloads() }
+      case 'ready': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, mas: IS_MAS, update: Updater.getState(), updateButton: updateButton(Updater.getState()), downloads: listDownloads() }
       case 'newTab': return w.createTab(a[0] ? toURL(a[0]) : 'lumen://newtab').id
       case 'newTabAfter': { const ref = w.tabs.get(a[0]); if (!ref) return; const n = w.createTab('lumen://newtab', { active: true, index: w.order.indexOf(ref.id) + 1 }); if (ref.group && !ref.pinned) { n.group = ref.group; w.layout(); w.pushState(); saveSession() } return n.id }
       case 'navigate': {
@@ -2149,7 +2149,13 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'siteDark': return toggleSiteDark(w, !!a[0])
       case 'siteAdblock': return toggleSiteAdblock(w, !!a[0])
       case 'resetSite': { if (!t) return; try { const o = new URL(t.url).origin; const all = D.permissions.get(); delete all[o]; D.permissions.set(all) } catch {} return }
-      case 'update': if (a[0] === 'check') return Updater.check(true); if (a[0] === 'install') return Updater.install(true); return Updater.getState()
+      case 'update':
+        if (a[0] === 'check') return Updater.check(true)
+        if (a[0] === 'install') return Updater.install(true)
+        if (a[0] === 'whatsnew') return Updater.whatsNew()
+        if (a[0] === 'later') return Updater.dismiss()
+        if (a[0] === 'menu') return updateMenu(w, a[1])
+        return Updater.getState()
       case 'trafficLights': if (isMac) { w.win.setWindowButtonVisibility(!!a[0]); if (a[1] && w.win.setWindowButtonPosition) { try { w.win.setWindowButtonPosition(a[1]) } catch {} } } return
       case 'focusUI': w.ui.webContents.focus(); return
       case 'toastView': return w.win.isDestroyed() ? false : Nova.toast(w, a[0] && typeof a[0] === 'object' ? a[0] : null)
@@ -2232,6 +2238,19 @@ function closeMany(w, ids, what = 'tabs') {
 // the same page: trackers and the part after # do not make a tab different
 const samePage = u => { try { const c = cleanLink(String(u || '')).url, x = new URL(c); x.hash = ''; return x.toString() } catch { return String(u || '') } }
 
+// 4.6.8: the Update button's menu (right-click, or its chevron): restart now, the card with what is new, or later
+function updateMenu(w, at) {
+  const st = Updater.getState(); if (st.status !== 'ready') return
+  const v = String(st.latest || '').replace(/^v/, '')
+  Nova.popupMenu(w, [
+    { label: 'Restart now', click: () => Updater.install(true) },
+    { label: `What's new in ${v}`, click: () => Updater.whatsNew() },
+    { type: 'separator' },
+    { label: 'Later', click: () => Updater.dismiss() },
+  ], { kind: 'update', ...(at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) })
+}
+// what the browser chrome's Update button shows: only a staged update that was not put off with Later
+function updateButton(s) { return { show: !!(s && s.status === 'ready' && s.staged && !s.hidden), version: String((s && s.latest) || '').replace(/^v/, '') } }
 function tabMenu(w, id) {
   const t = w.tabs.get(id); if (!t) return
   const others = w.order.filter(i => i !== id)
@@ -3237,7 +3256,7 @@ app.whenReady().then(async () => {
   handleArgs(process.argv)
   setupDockAndJumpList()
   applyAppIcon()
-  Updater.onState(s => broadcast('update', s))
+  Updater.onState(s => { broadcast('update', s); broadcast('update-button', updateButton(s)) })
   Updater.start({
     autoUpdate: () => D.settings.get('autoUpdate'),
     autoDownload: () => D.settings.get('autoUpdate'),
@@ -3265,4 +3284,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

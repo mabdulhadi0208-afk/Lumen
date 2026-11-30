@@ -31,8 +31,11 @@ $('#find-prev').firstChild.style.transform = 'rotate(90deg)'; $('#find-next').fi
 $('.newtab .plus').innerHTML = ICONS.plus
 $('#find-ic').innerHTML = ICONS.search
 if (INCOGNITO) { const pc = $('#privchip'); pc.innerHTML = `${ICONS.mask}<span>Private</span>`; pc.classList.add('show') }
-$('#btn-update').innerHTML = `<i class="up-orb">${ICONS.download}</i><span class="up-l">Restart</span><span class="up-more">&nbsp;to update</span>`
-$('#btn-update').title = 'A new Lumen is ready. Restart to update.'
+// 4.6.8: a small emerald Update pill instead of a card that covers the page. It shows only once an update is staged.
+const UP_ARROW = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.6V3.6M4.6 7 8 3.6 11.4 7"/></svg>'
+const UP_CHEV = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.6 6.4 3.4 3.4 3.4-3.4"/></svg>'
+$('#btn-update').innerHTML = `<i class="up-orb">${UP_ARROW}</i><span class="up-l">Update</span><span class="up-chev" title="More">${UP_CHEV}</span>`
+$('#btn-update').title = 'A new Lumen is ready. Restart to update'
 LKeys.mac = IS_MAC
 // 4.6.2: every shortcut hint goes through LKeys (ui/icons.js): one order, one keycap per key
 $('#kbd-newtab').outerHTML = LKeys.caps('Cmd T').replace('<span class="keys"', '<span id="kbd-newtab" class="keys nt-keys"')
@@ -201,7 +204,26 @@ $('#urltext').onclick = () => openCmd('location')
 $('#btn-site').onclick = () => openSiteInfo()
 for (const [sel, fn] of [['#btn-menu', () => prefetchMenu()], ['#btn-site', () => prefetchSite()], ['#shield', () => prefetchSite()]]) { const el = $(sel); if (el) el.addEventListener('pointerenter', fn) }
 $('#btn-downloads').onclick = () => openDownloads()
-$('#btn-update').onclick = () => api.do('update', 'install')
+// the Update pill: a click restarts and installs (the restart screen plays); right-click or the chevron offers
+// Restart now, What's new in X.Y.Z (the card, on demand) and Later (hidden until the next launch)
+const updateMenuAt = e => { e.preventDefault(); e.stopPropagation(); const r = $('#btn-update').getBoundingClientRect(); api.do('update', 'menu', { x: r.left, y: r.bottom + 6 }) }
+$('#btn-update').onclick = e => { if (e.target.closest('.up-chev')) return updateMenuAt(e); api.do('update', 'install') }
+$('#btn-update').addEventListener('contextmenu', updateMenuAt)
+// shows the pill (with its one spring entrance the first time it appears) or hides it
+let upShown = false, upSpring = null
+function setUpdateButton(b) {
+  const el = $('#btn-update'), show = !!(b && b.show)
+  if (show) el.title = `Lumen ${b.version} is ready. Restart to update`
+  if (show === upShown) return
+  upShown = show; el.classList.toggle('show', show)
+  if (!show) { el.style.transform = ''; el.style.opacity = ''; return }
+  const still = getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (still || document.hidden) return
+  // once, on a spring: transform and opacity only, and the springs stop when they settle
+  upSpring = new SpringGroup({ s: 0.6, o: 0, y: 6 }, 'bounce', v => { el.style.transform = `translateY(${v.y.toFixed(2)}px) scale(${v.s.toFixed(4)})`; el.style.opacity = Math.max(0, Math.min(1, v.o)).toFixed(3) })
+  upSpring.to({ s: 1, o: 1, y: 0 }); upSpring.onRest(() => { el.style.transform = ''; el.style.opacity = ''; upSpring = null })
+}
+window.__setUpdateButton = setUpdateButton
 
 function toggleSplit() {
   if (S.splitId) return api.do('unsplit')
@@ -1675,7 +1697,8 @@ api.on('hover-url', u => {
   if (u) { let host = u, rest = ''; try { const x = new URL(u); host = x.host.replace(/^www\./, ''); rest = (x.pathname === '/' ? '' : x.pathname) + x.search } catch {} h.innerHTML = `${ICONS.link}<span class="hu-t"><b>${esc(host)}</b>${esc(rest)}</span>` }
   h.classList.toggle('show', !!u)
 })
-api.on('update', u => { updateState = u; $('#btn-update').classList.toggle('show', u.status === 'ready') })
+api.on('update', u => { updateState = u })
+api.on('update-button', setUpdateButton)
 api.on('fullscreen', f => { fullscreenWindow = f; document.body.classList.toggle('winfs', !!f); queueLayout() })
 let fullscreenWindow = false
 api.on('command', c => {
@@ -1765,7 +1788,7 @@ addEventListener('keydown', e => {
   updateState = init.update || {}
   // Mac App Store build: the App Store updates Lumen and the store build links to no outside downloads
   if (init.mas) { document.documentElement.dataset.mas = '1'; for (const t of ['Get Koi', 'Get YourperDock', 'Check for Updates']) { const i = COMMANDS.findIndex(c => c.t === t); if (i >= 0) COMMANDS.splice(i, 1) } }
-  $('#btn-update').classList.toggle('show', updateState.status === 'ready')
+  setUpdateButton(init.updateButton)
   applySettings(init.settings)
   sidebarW = init.settings.sidebarWidth || 248
   setCollapsed(!!init.settings.sidebarCollapsed && init.settings.tabLayout !== 'top', { save: false, instant: true })

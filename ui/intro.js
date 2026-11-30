@@ -23,15 +23,15 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.7',
+    version: '4.6.8',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'Closed means closed.',
-    tagline: 'No window is ever left behind when Lumen closes or quits.',
+    title: 'Out of your way.',
+    tagline: 'Updates wait quietly by the toolbar and install when you quit.',
     items: [
-      { icon: 'check', text: 'Fixed: after closing or quitting, a Lumen window could stay on screen without its close buttons while Lumen showed as closed' },
-      { icon: 'layers', text: 'A closing window takes its right-click menu, dialogs and the update card with it, and a page can no longer hold it open while Lumen quits' },
-      { icon: 'bolt', text: 'Quitting always finishes, even with downloads running or a menu open: if anything gets stuck, Lumen closes within a few seconds' },
-      { icon: 'sparkle', text: 'A calmer What\'s new opening and a steadier update card' },
+      { icon: 'download', text: 'No more update card over your page: when an update is ready, a small Update button appears by the toolbar (or at the bottom of the sidebar)' },
+      { icon: 'check', text: 'Click Update to restart now, or just quit Lumen when you are done: the update installs as Lumen closes and the next launch is the new version' },
+      { icon: 'layers', text: 'Right-click Update (or its arrow) for What\'s new in the new version, or Later to tuck the button away until next time' },
+      { icon: 'sparkle', text: 'A What\'s new opening whose frame draws itself in, line by line' },
     ],
   }
 
@@ -690,6 +690,17 @@
   @keyframes nw467{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:no-preference){
     #intro .nw-frame{animation:nw467 1.1s cubic-bezier(.16,1,.3,1) .5s both}
+  }
+  /* 4.6.8: the frame draws itself in. Each hairline grows from its corner, one after another (top, right, bottom,
+     left) once the headline has landed, so the opening closes on a line that walks around the picture. Transform and
+     opacity only, once, then still. */
+  @keyframes nw468x{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:none}}
+  @keyframes nw468y{from{opacity:0;transform:scaleY(0)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw-frame .t{transform-origin:0 50%;animation:nw468x .9s cubic-bezier(.16,1,.3,1) .7s both}
+    #intro .nw-frame .r{transform-origin:50% 0;animation:nw468y .9s cubic-bezier(.16,1,.3,1) .95s both}
+    #intro .nw-frame .b{transform-origin:100% 50%;animation:nw468x .9s cubic-bezier(.16,1,.3,1) 1.2s both}
+    #intro .nw-frame .l{transform-origin:50% 100%;animation:nw468y .9s cubic-bezier(.16,1,.3,1) 1.45s both}
   }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}

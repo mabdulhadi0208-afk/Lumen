@@ -49,5 +49,23 @@ app.whenReady().then(async () => {
   } else LOG('SKIP GitHub API not reachable here')
   const f = '/tmp/lumen-upd/x.bin'; fs.writeFileSync(f, 'lumen')
   ok(await U.__sha256File(f) === require('crypto').createHash('sha256').update('lumen').digest('hex'), 'fingerprints a file the same way GitHub does')
+  // 4.6.8: the card never opens by itself. A staged update shows the toolbar's Update button instead; the card opens
+  // only on demand (What's new in X.Y.Z from that button's menu, or Check for Updates)
+  U.start({ autoUpdate: () => false, autoDownload: () => false, cardEnabled: () => true, skipped: () => null, setSkipped: () => {}, flush: () => {}, toast: () => {}, appIcon: () => 'default', accent: () => '#1f6b52', sounds: () => false, notify: () => { ok(false, 'no system notification for a staged update') } })
+  U.__staged('/tmp/lumen-upd/update/Lumen.app', 'v1.17.0', NOTES); await wait(1500)
+  ok(!U.__card(), 'a staged update does not open the card by itself')
+  ok(U.isReady() && U.getState().status === 'ready', 'the update is staged and ready')
+  cur = U.getState()   // this test's stand-in for the update:action handler answers with the real state from here on
+  U.whatsNew(); for (let i = 0; i < 40 && !(U.__card() && U.__card().isVisible()); i++) await wait(150)
+  const card = U.__card()
+  ok(!!card && card.isVisible(), "What's new opens the card on demand")
+  if (card) {
+    await wait(1200)
+    const t = await card.webContents.executeJavaScript(`({ title: document.getElementById('title').textContent, notes: document.querySelectorAll('#notes li').length, btn: document.getElementById('go').textContent })`).catch(() => ({}))
+    ok(t.notes === 5 && /Restart now/.test(t.btn || ''), `the on-demand card shows the notes and Restart now ("${t.title}", ${t.notes} notes)`)
+    await shot(card, `${SHOTS}/upd-ondemand.png`)
+  }
+  U.dismiss(); ok(U.getState().hidden === true && U.isReady(), 'Later hides the button and keeps the update staged')
+  U.closeCard(); await wait(300); ok(!U.__card(), 'the card closes')
   LOG(fails ? 'FAILED ' + fails : 'ALL PASS'); app.exit(fails ? 1 : 0)
 })

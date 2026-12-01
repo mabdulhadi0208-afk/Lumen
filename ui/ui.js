@@ -367,11 +367,15 @@ function tabInner(t) {
     ${broken ? `<button class="rl" title="${t.crashed ? 'This tab crashed. Reload it' : 'This page is not responding. Reload it'}">${ICONS.reload}</button>` : ''}
     <span class="split-badge">SPLIT</span>
     <span class="eq"><i></i><i></i><i></i></span>
-    <button class="audio" title="${t.muted ? 'Unmute' : 'Mute'}">${t.muted ? ICONS.muted : ICONS.speaker}</button>
+    <button class="audio" title="${soundTip(t)}">${t.muted || t.bgMuted ? ICONS.muted : t.bgPaused ? ICONS.speakerPause : ICONS.speaker}</button>
     <button class="add" title="New tab next to this one">${ICONS.plus}</button>
     <button class="x" title="Close tab">${ICONS.close}</button>`
 }
-function tabSig(t) { return [t.title, t.url, t.favicon, t.loading, t.muted, t.audible, t.crashed, t.hung].join('|') }
+function tabSig(t) { return [t.title, t.url, t.favicon, t.loading, t.muted, t.audible, t.crashed, t.hung, t.bgPaused, t.bgMuted, t.keepBg].join('|') }
+// 4.6.14: the speaker on a tab says what its sound is doing; a click opens its menu (Mute, Keep playing in the background)
+function soundTip(t) {
+  return t.muted ? 'Muted. Sound options' : t.bgPaused ? 'Paused while you are away. Sound options' : t.bgMuted ? 'Muted while you are away. Sound options' : t.keepBg ? 'Keeps playing in the background. Sound options' : 'Sound options'
+}
 
 // a click on a tab shows it as the tab in front in this same frame; the browser's state (which follows a few
 // milliseconds later) then fills in the rest of the toolbar
@@ -456,6 +460,7 @@ function renderTabs() {
     v.el.classList.toggle('asleep', t.asleep)
     v.el.classList.toggle('audible', t.audible)
     v.el.classList.toggle('muted', t.muted)
+    v.el.classList.toggle('bgpaused', !!t.bgPaused); v.el.classList.toggle('bgmuted', !!t.bgMuted); v.el.classList.toggle('keepbg', !!t.keepBg)
     v.el.classList.toggle('crashed', !!t.crashed)
     v.el.classList.toggle('hung', !t.crashed && !!t.hung)
     v.el.classList.toggle('insplit', t.id === S.splitId || (S.splitId && t.id === S.activeId))
@@ -621,7 +626,7 @@ function bindTab(v, id) {
   el.addEventListener('click', e => {
     if (e.target.closest('.x')) { e.stopPropagation(); localClose(id); api.do('close', id) }
     else if (e.target.closest('.add')) { e.stopPropagation(); api.do('newTabAfter', id) }
-    else if (e.target.closest('.audio')) { e.stopPropagation(); api.do('mute', id) }
+    else if (e.target.closest('.audio')) { e.stopPropagation(); const r = e.target.closest('.audio').getBoundingClientRect(); api.do('soundMenu', id, { x: r.left, y: r.bottom + 6 }) }
     else if (e.target.closest('.rl')) { e.stopPropagation(); reloadTab(id) }
   })
   el.addEventListener('contextmenu', e => { e.preventDefault(); api.do('tabMenu', id) })
@@ -1308,13 +1313,15 @@ function renderNowPlaying() {
   const media = S.tabs.filter(t => t.id !== S.activeId && (t.playing || (t.mediaAt && Date.now() - t.mediaAt < 10 * 60000)))
     .sort((a, b) => (b.playing - a.playing) || (b.mediaAt - a.mediaAt))[0]
   if (!media) { np.classList.remove('show'); if (np.firstChild) np.innerHTML = ''; npSig = ''; return }
-  np.classList.add('show'); np.classList.toggle('playing', !!media.playing)
+  np.classList.add('show'); np.classList.toggle('playing', !!media.playing && !media.bgMuted)
   // rebuilt only when what it shows changes, not on every state update while something plays
-  const sig = [media.id, media.playing, titleOf(media), media.url, media.favicon].join('\n')
+  const held = !media.playing && (media.bgPaused || media.bgMuted), live = media.playing && !media.bgMuted
+  np.classList.toggle('held', !!held || !!media.bgMuted)
+  const sig = [media.id, media.playing, media.bgPaused, media.bgMuted, titleOf(media), media.url, media.favicon].join('\n')
   if (sig === npSig && np.firstChild) return
   npSig = sig
-  np.innerHTML = `<button class="np-main" data-np="go" title="Go to tab"><span class="np-ico">${favHTML(media)}</span><span class="np-t"><b>${esc(titleOf(media))}</b><span>${media.playing ? '<i class="np-eq"><i></i><i></i><i></i></i>Playing' : 'Paused'}  ·  ${esc(hostOf(media.url))}</span></span></button>
-    <button class="ib" data-np="toggle" title="${media.playing ? 'Pause' : 'Play'}">${media.playing ? '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>' : '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M5 3.2v9.6c0 .5.6.8 1 .5l7-4.8c.4-.3.4-.8 0-1L6 2.7c-.4-.3-1 0-1 .5z"/></svg>'}</button>`
+  np.innerHTML = `<button class="np-main" data-np="go" title="Go to tab"><span class="np-ico">${favHTML(media)}</span><span class="np-t"><b>${esc(titleOf(media))}</b><span>${media.bgMuted ? 'Muted while away' : live ? '<i class="np-eq"><i></i><i></i><i></i></i>Playing' : held ? 'Paused while away' : 'Paused'}  ·  ${esc(hostOf(media.url))}</span></span></button>
+    <button class="ib" data-np="toggle" title="${media.bgMuted || held ? 'Go back and play' : media.playing ? 'Pause' : 'Play'}">${live ? '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>' : '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M5 3.2v9.6c0 .5.6.8 1 .5l7-4.8c.4-.3.4-.8 0-1L6 2.7c-.4-.3-1 0-1 .5z"/></svg>'}</button>`
   np.dataset.tab = media.id
 }
 np.addEventListener('click', e => { const b = e.target.closest('[data-np]'); if (b) api.do('media', +np.dataset.tab, b.dataset.np) })
@@ -1719,6 +1726,8 @@ api.on('download-started', p => {
 api.on('quiet-esc', () => { if (dlQuiet && overlayOpen === 'pop') closePopover() })
 api.on('prompt', p => addPrompt(p))
 api.on('toast', m => toast(m))
+// 4.6.14: the first time Lumen pauses a music site you left, it offers to let that site play on in the background
+api.on('bg-suggest', d => { if (d && d.host) toast(`Paused ${d.host} while you are away. Let it play in the background?`, { label: 'Always allow', run: () => api.do('bgAllowSite', d.host, true) }) })
 api.on('yt-stuck', h => toast(`Video still stuck on ${h || 'this site'}?`, { label: 'Pause ad blocker here', run: () => api.do('siteAdblock', false) }))
 api.on('parcel-saved', p => toast(/^(Tracking|Already)/.test(p.name || '') ? p.name : p.shop ? 'Shop order saved to Parcels' : 'Order saved to Parcels', { label: 'View', run: () => api.do('openPage', 'parcels') }))
 // 4.4.14: several tabs closed at once: one Undo brings them all back where they were

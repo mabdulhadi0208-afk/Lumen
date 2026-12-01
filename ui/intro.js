@@ -1,4 +1,4 @@
-/* What's new in Lumen, the list (4.6.13).
+/* What's new in Lumen, the list (4.6.14).
    The owner removed the intro on 2026-12-01 ("also remove the intro"): Lumen plays no film of its own any more. No
    first-run intro, no What's new film after an update, no full-screen arrival after the update restart. Launch goes
    straight to the browser. After an update the Update pill says "Updated to X.Y.Z" for a few seconds (ui.js
@@ -7,15 +7,17 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const WHATS_NEW = {
-    version: '4.6.13',
+    version: '4.6.14',
     // the sheet's headline and the line under it: both from this release
-    title: 'Straight to your tabs.',
-    tagline: 'Lumen opens on your browser every time. What is new waits until you ask for it.',
+    title: 'Sound from the tab you are on.',
+    tagline: 'Leave a tab and its music waits for you. Come back and it carries on.',
     items: [
-      { icon: 'bolt', text: 'Lumen opens straight to your tabs: no intro film on the first launch and none after an update' },
-      { icon: 'check', text: 'After an update the Update button says Updated to 4.6.13 for a few seconds. Click it to see what is new' },
-      { icon: 'sparkle', text: 'What\'s new is a calm sheet that opens only when you ask: from the command bar, the More menu or Settings, About' },
-      { icon: 'reload', text: 'Restarting to update comes back right onto your browser, with no full-screen animation on the way in' },
+      { icon: 'speaker', text: 'Switch tabs and the video or music you left pauses. Come back and it picks up where it stopped' },
+      { icon: 'check', text: 'A pause of your own stays paused, and calls on your camera or microphone and picture in picture keep going' },
+      { icon: 'play', text: 'The speaker on a playing tab opens its sound menu: Mute, or Keep Playing in the Background for that tab' },
+      { icon: 'star', text: 'Always allow background sound for the sites you choose, like open.spotify.com, in Settings, General, Sound' },
+      { icon: 'bolt', text: 'The media pill says Paused while away, and its play button takes you back to that tab' },
+      { icon: 'close', text: 'A closed tab, window or Peek goes quiet at once' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

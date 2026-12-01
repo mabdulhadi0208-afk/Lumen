@@ -1,0 +1,16 @@
+/* ---------------------------------------------------------------- 4.6.14: sound only from the tab you are on
+   A tab Lumen paused when you left it keeps its speaker in view, drawn as a paused speaker; a tab muted while away
+   shows the muted speaker; a tab set to keep playing wears a small emerald dot on its speaker. The speaker opens the
+   tab's sound menu (Mute, Keep playing in the background, Always allow the site). The media pill says "Paused while away"
+   in a quieter ink, and its play button takes you back to the tab. Only colour and opacity change here. */
+.tab.bgpaused .audio, .tab.bgmuted .audio, .tab.keepbg.audible .audio { display: grid; }
+.tab.bgpaused .eq, .tab.bgmuted .eq { display: none !important; }
+.tab.bgmuted.audible:not(.muted) .audio, .tab.bgmuted.audible:not(.muted):hover .audio { display: grid; }
+.tab.bgpaused .audio, .tab.bgmuted .audio { color: var(--m-fg2, var(--fg2)) !important; }
+.tab.bgpaused .audio svg, .tab.bgmuted .audio svg { opacity: .9; }
+.tab .audio { position: relative; }
+.tab.keepbg .audio::after { content: ''; position: absolute; right: 2px; top: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 1.5px var(--m-bg, var(--bg)); pointer-events: none; }
+.tab.keepbg.audible:not(.muted) .eq { display: none; }
+#nowplaying.held .np-t span { color: var(--m-fg3, var(--fg3)); }
+#nowplaying.held .np-ico { opacity: .82; }
+#nowplaying.held .ib { color: var(--accent); }

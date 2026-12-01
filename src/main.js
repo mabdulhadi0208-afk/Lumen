@@ -16,6 +16,7 @@ const Passkeys = require('./passkeys')
 const Translate = require('./translate')
 const Groups = require('./groups')
 const Nova = require('./nova')
+const BgSound = require('./bgsound')   // 4.6.14: sound only from the tab you are on
 const { Store: WStore } = require('./store')
 let wallpaperStore
 app.whenReady().then(() => { wallpaperStore = new WStore('wallpaper', { image: '' }) })
@@ -656,6 +657,58 @@ ipcMain.on('lumen:capture', (e, st) => {
   if (v.video || v.audio || v.screen) m.set(key, v); else m.delete(key)
   const w = winForWc(wc.id); if (w) w.pushState()
 })
+// ---------------------------------------------------------------- 4.6.14: sound only from the tab you are on
+// the rules live here; the Window class (bgSweep, bgLeave, bgReturn) and src/bgsound.js do the pausing
+const bgOn = () => D.settings.get('bgSoundPause') !== false
+const bgSites = () => { const v = D.settings.get('bgSoundSites'); return Array.isArray(v) ? v : [] }
+function bgHost(t) { try { return BgSound.hostOf(t.view && !t.view.webContents.isDestroyed() ? t.view.webContents.getURL() : t.url) } catch { return '' } }
+// why a tab may keep playing when you leave it: you said so for this tab, the site is on your list, or it is on a call
+function bgExempt(t) {
+  if (t.keepBg) return 'keep'
+  if (BgSound.listed(bgSites(), bgHost(t))) return 'site'
+  if (t.view && !t.view.webContents.isDestroyed() && captureOf(t.view.webContents.id)) return 'call'
+  return ''
+}
+// after a change of the rules: tabs that may now play (setting off, site allowed, Keep playing) pick up in the
+// background; with the setting back on, tabs playing off screen are paused
+function bgRecheck() {
+  for (const w of windows) for (const t of w.tabs.values()) {
+    if (t.bgOn) continue
+    if (t.bgAway && (!bgOn() || bgExempt(t))) w.bgReturn(t)
+    else if (!t.bgAway && bgOn() && !bgExempt(t) && (t.playing || t.audible)) w.bgLeave(t)
+  }
+  for (const w of windows) w.pushStateSoon()
+}
+// the first time Lumen pauses a music site, it offers to keep that site playing (once per site)
+function bgSuggest(w, t) {
+  const h = bgHost(t)
+  if (w.incognito || !BgSound.isMusic(h)) return
+  const asked = D.settings.get('bgSoundAsked') || []
+  if (asked.includes(h)) return
+  D.settings.set({ bgSoundAsked: [...asked, h].slice(-200) })
+  w.send('bg-suggest', { id: t.id, host: h })
+}
+function bgAllowSite(host, on) {
+  const h = BgSound.cleanSite(host); if (!h) return false
+  const list = bgSites().filter(x => x !== h)
+  setSetting('bgSoundSites', on ? [...list, h] : list)
+  return true
+}
+function bgKeep(w, t, on) { t.keepBg = !!on; if (!t.bgOn) bgRecheck(); w.pushState() }
+// the speaker on a tab: mute, keep playing in the background, always allow the site
+function soundMenu(w, id, at) {
+  const t = w.tabs.get(id); if (!t) return
+  const h = bgHost(t), allowed = BgSound.listed(bgSites(), h), call = t.view && !t.view.webContents.isDestroyed() && captureOf(t.view.webContents.id)
+  Nova.popupMenu(w, [
+    { label: t.muted ? 'Unmute Tab' : 'Mute Tab', enabled: !!t.view, click: () => { if (!t.view) return; t.muted = !t.muted; t.autoMuted = false; t.view.webContents.setAudioMuted(t.muted); w.pushState() } },
+    { type: 'separator' },
+    { label: 'Keep Playing in the Background', type: 'checkbox', checked: !!t.keepBg || !!call, enabled: !call, click: () => bgKeep(w, t, !t.keepBg) },
+    ...(h ? [{ label: `Always Allow Sound on ${h}`, type: 'checkbox', checked: allowed, enabled: !w.incognito, click: () => bgAllowSite(h, !allowed) }] : []),
+    { type: 'separator' },
+    { label: 'Sound Settings', click: () => w.createTab('lumen://settings/general#' + encodeURIComponent("play sound only from the tab you're on")) },
+  ], { kind: 'tab', ...(at && isFinite(at.x) && isFinite(at.y) ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) })
+}
+
 // what the page's Permissions API and Notification.permission say when Electron has no "ask" state (see perms.js)
 ipcMain.on('lumen:perm-query', (e, name) => {
   let o = ''; try { o = e.senderFrame ? e.senderFrame.origin || new URL(e.senderFrame.url).origin : '' } catch {}
@@ -923,7 +976,7 @@ class BrowserWin {
       } catch {}
     })
     this.win.on('closed', () => {
-      if (this.peek && !this.peek.webContents.isDestroyed()) this.peek.webContents.close()   // a peeked video must not keep playing
+      if (this.peek && !this.peek.webContents.isDestroyed()) { try { this.peek.webContents.setAudioMuted(true) } catch {} this.peek.webContents.close() }   // a peeked video must not keep playing
       for (const t of this.tabs.values()) this.destroyView(t)
       this.dropSpare(); this.dropSetSpare(); clearTimeout(this._setT); clearTimeout(this._pst)
       if (!this.ui.webContents.isDestroyed()) this.ui.webContents.close()
@@ -1173,8 +1226,8 @@ class BrowserWin {
     })
     wc.on('unresponsive', () => { t.hung = true; upd() })
     wc.on('responsive', () => { t.hung = false; upd() })
-    wc.on('audio-state-changed', e => { t.audible = e.audible; upd() })
-    wc.on('media-started-playing', () => { t.playing = true; t.mediaAt = Date.now(); upd() })
+    wc.on('audio-state-changed', e => { t.audible = e.audible; upd(); if (e.audible) this.bgStarted(t) })
+    wc.on('media-started-playing', () => { t.playing = true; t.mediaAt = Date.now(); upd(); this.bgStarted(t) })
     wc.on('media-paused', () => { t.playing = false; t.mediaAt = Date.now(); upd() })
     wc.on('update-target-url', (e, url) => { if (this.activeId === t.id) this.hoverURL(url) })
     wc.on('found-in-page', (e, r) => this.send('find-result', { active: r.activeMatchOrdinal, total: r.matches }))
@@ -1234,6 +1287,9 @@ class BrowserWin {
 
   destroyView(t) {
     if (!t.view) return
+    // 4.6.14: silent at once (closing a page takes a moment, and its sound must not run on into the next tab)
+    try { if (!t.view.webContents.isDestroyed()) t.view.webContents.setAudioMuted(true) } catch {}
+    t.bgAway = t.bgSent = t.bgPaused = t.autoMuted = false
     try { this.win.contentView.removeChildView(t.view) } catch {}
     try { if (!t.view.webContents.isDestroyed()) t.view.webContents.close({ waitForBeforeUnload: false }) } catch {}
     t.view = null
@@ -1252,8 +1308,9 @@ class BrowserWin {
     if (!t) return
     const prev = this.active()
     if (prev && prev.id !== id && prev.view && prev.audible && D.settings.get('autoPip') && id !== this.splitId) {
-      prev.view.webContents.executeJavaScript(`(() => { const v = [...document.querySelectorAll('video')].find(v => !v.paused && v.readyState > 2 && !v.disablePictureInPicture); if (v && !document.pictureInPictureElement) return v.requestPictureInPicture().then(() => true, () => false); return false })()`, true).catch(() => {})
+      prev.pipTry = prev.view.webContents.executeJavaScript(`(() => { const v = [...document.querySelectorAll('video')].find(v => !v.paused && v.readyState > 2 && !v.disablePictureInPicture); if (v && !document.pictureInPictureElement) return v.requestPictureInPicture().then(() => true, () => false); return false })()`, true).catch(() => {})
     }
+    t.everShown = true
     const fresh = t.adopted; t.adopted = false   // a just-taken New Tab: nothing to undo in it, and the rest can wait a frame
     if (t.view && !t.asleep && !fresh) t.view.webContents.executeJavaScript('document.pictureInPictureElement && document.exitPictureInPicture()', true).catch(() => {})
     if (this.splitId) {
@@ -1265,8 +1322,6 @@ class BrowserWin {
     t.lastActive = Date.now()
     if (t.offerLater) { t.offerLater = false; setTimeout(() => offerTranslate(this, t).catch(() => {}), 400) }
     if (t.readDue) { t.readDue = false; setTimeout(() => { if (this.tabs.has(t.id)) readingTime(this, t) }, 250) }
-    if (D.settings.get('soundActiveOnly')) for (const o of this.tabs.values()) if (o.view && o.id !== id && o.id !== this.splitId) { o.view.webContents.setAudioMuted(true); o.autoMuted = true }
-    if (t.autoMuted && t.view) { t.view.webContents.setAudioMuted(!!t.muted); t.autoMuted = false }
     if (!t.view) this.makeView(t)
     this.layout()
     if (!this.overlay) t.view.webContents.focus()
@@ -1274,6 +1329,64 @@ class BrowserWin {
     if (fresh) setImmediate(() => this.hoverURL('')); else this.hoverURL('')
     this.pushState()
     saveSession()
+  }
+
+  // ---- 4.6.14: sound only from the tab you are on (src/bgsound.js has the page scripts and the rules)
+  // The tabs on screen (the one in front and its split partner) may play; a tab that leaves the screen while it plays
+  // is paused, and played again when it comes back. layout() runs on every change of what is on screen, so it calls this.
+  bgSweep() {
+    if (this.win.isDestroyed()) return
+    for (const t of this.tabs.values()) {
+      const on = t.id === this.activeId || (!!this.splitId && t.id === this.splitId)
+      if (on === !!t.bgOn) continue
+      t.bgOn = on
+      if (on) this.bgReturn(t); else this.bgLeave(t)
+    }
+  }
+  bgIsAway(t, gen) { return this.tabs.get(t.id) === t && !t.bgOn && t.bgGen === gen && !!t.view && !t.view.webContents.isDestroyed() }
+  async bgLeave(t, { again = false } = {}) {
+    if (!bgOn() || !t.view || t.asleep || t.view.webContents.isDestroyed() || !this.tabs.has(t.id)) return
+    if (!again && !(t.playing || t.audible)) return
+    if (bgExempt(t)) return
+    const wc = t.view.webContents
+    const gen = t.bgGen = (t.bgGen || 0) + 1
+    t.bgAway = true
+    // picture in picture (Lumen opens it for a playing video when you switch, if that setting is on) keeps playing
+    if (t.pipTry) { await Promise.race([t.pipTry, new Promise(r => setTimeout(r, 900))]).catch(() => {}); t.pipTry = null }
+    if (!this.bgIsAway(t, gen)) return
+    if ((await BgSound.runAll(wc, BgSound.PIP_JS)).some(x => x === true)) { t.bgPip = true; return }
+    t.bgPip = false
+    if (!this.bgIsAway(t, gen) || bgExempt(t)) return
+    t.bgSent = true
+    const r = await BgSound.runAll(wc, BgSound.PAUSE_JS)
+    if (!this.bgIsAway(t, gen)) return   // back already: bgReturn has sent the resume, which runs after this pause
+    const n = r.reduce((a, b) => a + (b > 0 ? b : 0), 0)
+    if (n) { t.bgPaused = true; t.bgAt = Date.now() }
+    // anything still sounding (Web Audio, a player that will not pause) is muted until you come back
+    const muteIfLoud = () => { if (this.bgIsAway(t, gen) && t.audible && !t.muted && !t.autoMuted && !bgExempt(t) && !t.bgPip) { wc.setAudioMuted(true); t.autoMuted = true; this.pushStateSoon() } }
+    if (!n) muteIfLoud(); else setTimeout(muteIfLoud, 900)
+    this.pushStateSoon()
+    if (n || t.autoMuted) bgSuggest(this, t)
+  }
+  bgReturn(t) {
+    t.bgGen = (t.bgGen || 0) + 1
+    const wasAway = t.bgAway
+    t.bgAway = false; t.bgPip = false
+    if (!t.view || t.view.webContents.isDestroyed()) { t.bgSent = t.bgPaused = t.autoMuted = false; return }
+    const wc = t.view.webContents
+    if (t.bgSent || t.bgPaused) BgSound.runAll(wc, BgSound.RESUME_JS)
+    t.bgSent = false; t.bgPaused = false
+    if (t.autoMuted) { wc.setAudioMuted(!!t.muted); t.autoMuted = false }
+    if (wasAway) this.pushStateSoon()
+  }
+  // a tab off screen started to sound: one Lumen paused that plays again by itself, or a page opened behind and never
+  // looked at that starts playing on its own. A short sound (a notification chime) is over before this looks again.
+  bgStarted(t) {
+    if (!bgOn() || t.bgOn || !this.tabs.has(t.id) || t.spare || !(t.bgAway || !t.everShown) || t.bgStartT) return
+    t.bgStartT = setTimeout(() => {
+      t.bgStartT = null
+      if (!t.bgOn && this.tabs.has(t.id) && (t.playing || t.audible) && !t.autoMuted && !t.bgPip) this.bgLeave(t, { again: true })
+    }, 1500)
   }
 
   layout() {
@@ -1307,6 +1420,7 @@ class BrowserWin {
       if (shown.has(t)) { if (!this.win.contentView.children.includes(t.view)) this.win.contentView.addChildView(t.view); t.view.setVisible(true) }
       else if (this.win.contentView.children.includes(t.view)) { t.view.setVisible(false); this.win.contentView.removeChildView(t.view) }
     }
+    this.bgSweep()
     if (this.overlay) this.win.contentView.addChildView(this.ui) // keep UI on top while an overlay is open
     if (this.peek) { this.win.contentView.addChildView(this.peek); this.peek.setBounds(this.peekRect()) }
     this.placeSpare()
@@ -1341,6 +1455,7 @@ class BrowserWin {
     const v = this.peek; if (!v) return
     const url = v.webContents.getURL()
     this.peek = null
+    try { if (action !== 'tab' && action !== 'split') v.webContents.setAudioMuted(true) } catch {}   // 4.6.14: a closed Peek is silent at once
     try { this.win.contentView.removeChildView(v) } catch {}
     try { v.webContents.close() } catch {}
     this.send('peek', { open: false })
@@ -1462,7 +1577,7 @@ class BrowserWin {
     return {
       tabs: this.order.map(id => {
         const t = this.tabs.get(id)
-        return { id: t.id, title: t.title, url: t.url, favicon: t.favicon, pinned: t.pinned, loading: t.loading, audible: t.audible, muted: t.muted, asleep: t.asleep, crashed: t.crashed, hung: !!t.hung, playing: !!t.playing, mediaAt: t.mediaAt || 0, group: t.group || null }
+        return { id: t.id, title: t.title, url: t.url, favicon: t.favicon, pinned: t.pinned, loading: t.loading, audible: t.audible, muted: t.muted, asleep: t.asleep, crashed: t.crashed, hung: !!t.hung, playing: !!t.playing, mediaAt: t.mediaAt || 0, group: t.group || null, bgPaused: !!(t.bgPaused && t.bgAway), bgMuted: !!(t.autoMuted && t.bgAway), keepBg: !!t.keepBg }
       }),
       activeId: this.activeId, splitId: this.splitId, incognito: this.incognito, groups: [...this.groups.values()],
       canBack: !!(awc && awc.navigationHistory.canGoBack()), canForward: !!(awc && awc.navigationHistory.canGoForward()),
@@ -2252,10 +2367,13 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'pin': { const x = w.tabs.get(a[0]); if (x) { x.pinned = !x.pinned; const others = w.order.filter(i => i !== x.id); const pinnedCount = others.filter(i => w.tabs.get(i).pinned).length; w.moveTab(x.id, x.pinned ? pinnedCount : pinnedCount) } return }
       // click the tab you are already on: the page glides back to the top (its main scroller, even inside web apps)
       case 'scrollTop': { const x = w.tabs.get(a[0]); if (!x || !x.view || x.view.webContents.isDestroyed()) return false; try { return !!(await x.view.webContents.executeJavaScriptInIsolatedWorld(1014, [{ code: SCROLL_TOP.replace('__STILL__', D.settings.get('motion') === 'off' ? 'true' : 'false') }])) } catch { return false } }
-      case 'mute': { const x = w.tabs.get(a[0]); if (x && x.view) { x.muted = !x.muted; x.view.webContents.setAudioMuted(x.muted); w.pushState() } return }
+      case 'mute': { const x = w.tabs.get(a[0]); if (x && x.view) { x.muted = !x.muted; x.autoMuted = false; x.view.webContents.setAudioMuted(x.muted); w.pushState() } return }
       case 'split': { if (a[0] && a[0] !== w.activeId) { w.splitId = a[0]; w.layout(); w.pushState() } return }
       case 'unsplit': w.splitId = null; w.layout(); w.pushState(); return
       case 'tabMenu': return tabMenu(w, a[0])
+      case 'soundMenu': return soundMenu(w, a[0], a[1])
+      case 'bgKeep': { const x = w.tabs.get(a[0]); if (x) bgKeep(w, x, a[1]); return !!x }
+      case 'bgAllowSite': return bgAllowSite(a[0], a[1] !== false)
       case 'appMenu': return Menu.getApplicationMenu() && appMenuPopup(w)
       case 'print': return wc && printPage(w, wc)
       case 'autoGroup': return autoGroupWindow(w)
@@ -2285,6 +2403,8 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'media': {
         const x = w.tabs.get(a[0]); if (!x || !x.view) return
         if (a[1] === 'go') return w.activate(x.id)
+        // 4.6.14: a tab Lumen paused or muted when you left it plays again by coming back to it
+        if (x.bgAway && (x.bgPaused || x.autoMuted || x.bgSent)) return w.activate(x.id)
         return x.view.webContents.executeJavaScript(`(() => { const m = [...document.querySelectorAll('video,audio')]; const p = m.filter(v => !v.paused); if (p.length) { p.forEach(v => v.pause()); return 'paused' } const v = m.sort((a, b) => (b.currentTime > 0) - (a.currentTime > 0))[0]; if (v) { v.play(); return 'playing' } return 'none' })()`, true).catch(() => 'none')
       }
       case 'copyAllLinks': return copyAllLinks(w)
@@ -2470,6 +2590,7 @@ function tabMenu(w, id) {
     { label: 'Duplicate', click: () => w.createTab(t.view ? t.view.webContents.getURL() : t.url, { index: w.order.indexOf(id) + 1 }) },
     { label: t.pinned ? 'Unpin' : 'Pin', click: () => { t.pinned = !t.pinned; const pc = w.order.filter(i => i !== id && w.tabs.get(i).pinned).length; w.moveTab(id, pc) } },
     { label: t.muted ? 'Unmute' : 'Mute', enabled: !!t.view, click: () => { t.muted = !t.muted; t.view.webContents.setAudioMuted(t.muted); w.pushState() } },
+    { label: 'Keep Playing in the Background', type: 'checkbox', checked: !!t.keepBg, click: () => bgKeep(w, t, !t.keepBg) },
     { label: id === w.splitId || id === w.activeId && w.splitId ? 'Exit Split View' : 'Open in Split View', enabled: w.order.length > 1, click: () => {
       if (w.splitId) { w.splitId = null; w.layout(); w.pushState(); return }
       if (id === w.activeId) { const other = others[others.length - 1]; if (other) { w.splitId = other; w.layout(); w.pushState() } }
@@ -2539,11 +2660,13 @@ function downloadAction(id, what) {
   broadcast('downloads', listDownloads())
 }
 
-const PUBLIC_SETTINGS = ['googleSignInMode', 'aiWebSearch', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'dlAutoShow', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
+const PUBLIC_SETTINGS = ['googleSignInMode', 'aiWebSearch', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'bgSoundPause', 'bgSoundSites', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'dlAutoShow', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
 function publicSettings() { const s = D.settings.get(); return Object.fromEntries(PUBLIC_SETTINGS.map(k => [k, s[k]])) }
 function setSetting(k, v) {
   if (!PUBLIC_SETTINGS.includes(k)) return
   if (k === 'tabLayout' && !['side', 'top'].includes(v)) return
+  if (k === 'bgSoundSites') { v = BgSound.cleanList(v); if (!v) return }
+  if (k === 'bgSoundPause') v = !!v
   if (k === 'adblockAllow') { if (!Array.isArray(v)) return; v = v.filter(x => typeof x === 'string' && /^[a-z0-9.-]+$/i.test(x)).slice(0, 500) }
   if (k === 'ntpOrder' || k === 'ntpHide') { if (!Array.isArray(v)) return; v = [...new Set(v.filter(x => typeof x === 'string' && /^[a-z]{1,20}$/.test(x)))].slice(0, 30) }
   if (k === 'ntpNote') v = String(v || '').slice(0, 4000)
@@ -2555,7 +2678,7 @@ function setSetting(k, v) {
   if (k === 'adblock') setAdblock(!!v)
   if (k === 'darkStyle' && !DARK_STYLES[v]) return
   if (k === 'forceDark' || k === 'darkOffSites' || k === 'darkStyle') setTimeout(darkAll, 0)
-  if (k === 'soundActiveOnly' && !v) for (const w of windows) for (const t of w.tabs.values()) if (t.autoMuted && t.view) { t.view.webContents.setAudioMuted(!!t.muted); t.autoMuted = false }
+  if (k === 'bgSoundPause' || k === 'bgSoundSites') setImmediate(bgRecheck)   // off, or a site now allowed: those tabs play on
   if (k === 'hideCookieBanners') setupAdblock().then(() => { setAdblock(!!D.settings.get('adblock')); refreshAdblock().catch(() => {}) })
   if (k === 'theme') nativeTheme.themeSource = v
   if (k === 'autoUpdate') Updater.setEnabled(!!v)
@@ -3260,7 +3383,7 @@ setInterval(() => {
   const mins = D.settings.get('sleepTabsAfterMin')
   if (!mins) return
   const cutoff = Date.now() - mins * 60000
-  for (const w of windows) for (const t of w.tabs.values()) if (t.view && t.lastActive < cutoff) w.sleep(t)
+  for (const w of windows) for (const t of w.tabs.values()) if (t.view && t.lastActive < cutoff && !t.bgPaused) w.sleep(t)   // a paused video waits for you
 }, 60000)
 
 // ---------------------------------------------------------------- tab archive
@@ -3496,4 +3619,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

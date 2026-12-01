@@ -282,6 +282,31 @@ function bindTiles(m) {
   })
 }
 
+// 4.6.14: sound only from the tab you are on, and the sites that may always play in the background
+function soundCard() {
+  const sites = S.bgSoundSites || []
+  return `<div class="card fcard" id="sound"><h3>SOUND</h3>
+    <div class="ftiles">
+      ${ft('bgSoundPause', S.bgSoundPause !== false, "Play sound only from the tab you're on", 'Leave a tab and its video or music pauses. Come back and it picks up where it stopped. A pause of your own stays paused, and calls and picture in picture keep going.', 'speaker', 240, `<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>${faIc('speakerPause')}${ARR}${faIc('speaker')}`, { wide: true })}
+    </div>
+    ${row('Always allow background sound', sites.length ? 'These sites keep playing when you switch tabs. Music sites are a good fit. Any tab can also keep playing from its speaker icon.' : 'None yet. Add music sites here, like open.spotify.com or music.youtube.com, and they keep playing when you switch tabs. Any tab can also keep playing from its speaker icon.', `<form class="bgs-add" id="bgsadd"><input id="bgsin" type="text" placeholder="open.spotify.com" aria-label="Site to allow" spellcheck="false" autocomplete="off"><button class="btn sm" type="submit">${ICONS.plus || ''}Add</button></form>`)}
+    ${sites.length ? `<div class="allowchips">${sites.map(h => `<span class="allowchip">${letterFav(h)}${esc(h)}<button class="btn sm" data-bgsdel="${esc(h)}">Remove</button></span>`).join('')}</div>` : ''}
+    <div class="setmsg" id="bgsmsg" role="status" aria-live="polite"></div>
+  </div>`
+}
+function bindSound(m) {
+  const card = m.querySelector('#sound'); if (!card) return
+  const redraw = () => { card.outerHTML = soundCard(); const c = m.querySelector('#sound'); bindSettings(c); bindSound(m) }
+  const f = card.querySelector('#bgsadd'), inp = card.querySelector('#bgsin'), msg = card.querySelector('#bgsmsg')
+  if (f) f.onsubmit = async e => {
+    e.preventDefault()
+    let h = String(inp.value || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '')
+    if (!/^[a-z0-9.-]+\.[a-z0-9-]{2,}$/.test(h)) { msg.textContent = 'Type a site like open.spotify.com'; msg.classList.add('on'); inp.focus(); return }
+    S.bgSoundSites = [...new Set([...(S.bgSoundSites || []), h])]
+    await L.invoke('setSetting', 'bgSoundSites', S.bgSoundSites); redraw()
+  }
+  card.querySelectorAll('[data-bgsdel]').forEach(b => b.onclick = async () => { S.bgSoundSites = (S.bgSoundSites || []).filter(x => x !== b.dataset.bgsdel); await L.invoke('setSetting', 'bgSoundSites', S.bgSoundSites); redraw() })
+}
 async function general(m) {
   const isDefault = await L.invoke('defaultBrowser')
   const eng = ENGINES[S.searchEngine] || 'Google'
@@ -305,11 +330,11 @@ async function general(m) {
   ${ftCard('PAGES AND MEDIA', [
     ft('autoPip', S.autoPip !== false, 'Picture in picture when you switch tabs', 'A playing video pops out into a floating window when you leave its tab, and back in when you return.', 'pip', 180, '<span class="fa-page"><span class="vid"></span></span>'),
     ft('videoSpeedKeys', on('videoSpeedKeys'), 'Video speed keys', 'Shift &gt; speeds up and Shift &lt; slows down any video, on any site.', 'play', 210, `${K('Shift', '&gt;')}${chip('1.5x', 'ac')}`),
-    ft('soundActiveOnly', !!S.soundActiveOnly, 'Only play sound from the tab you are on', 'Other tabs are muted while you look at something else.', 'speaker', 240, `${faIc('speaker')}${faIc('muted', true)}${faIc('muted', true)}`),
     ft('rememberZoom', on('rememberZoom'), 'Remember zoom for each site', 'A site you zoomed stays zoomed next time.', 'search', 270, `${chip('example.com')}${chip('125%', 'ac')}`),
     ft('swipeNav', on('swipeNav'), 'Swipe to go back and forward', 'Two-finger swipe left or right on the trackpad.', 'back', 300, `${faIc('back')}<span class="fa-page"></span>${faIc('forward')}`),
     ft('wheelTabs', on('wheelTabs'), 'Scroll on the tab bar to switch tabs', 'Works when tabs are on top.', 'tabsTop', 330, '<span class="fa-tabs"><i></i><i class="on"></i><i></i><i></i></span>'),
   ])}
+  ${soundCard()}
   ${ftCard('A CALMER WEB', [
     ft('hideCookieBanners', on('hideCookieBanners'), 'Hide cookie pop-ups', 'Blocks cookie consent banners and other annoyances along with ads.', 'shield', 140, `<span class="fa-page"><span class="ban"></span></span>${ARR}<span class="fa-page"></span>`),
     ft('blockNotifications', !!S.blockNotifications, 'Block notification requests', 'Sites never ask to send you notifications.', 'info', 20, `${chip('Allow notifications?')}${faIc('close', true)}`),
@@ -337,7 +362,7 @@ async function general(m) {
     ${row('Take your settings with you', 'Save your look, tab layout, New Tab and privacy switches to a file, then load it on another Mac or PC. Passwords, passkeys, keys and history never go in it.', `<div class="setfile-btns"><button class="btn" id="sexp">${ICONS.download}Export</button><button class="btn" id="simp">${ICONS.folder}Import</button></div>`)}
     <div class="setmsg" id="setmsg" role="status" aria-live="polite"></div>
   </div>`
-  bindSettings(m)
+  bindSettings(m); bindSound(m)
   const b = $('#mkdef'); if (b) b.onclick = async () => { await L.invoke('defaultBrowser', 'set'); setTimeout(() => general(m), 1200) }
   // 4.6: export and import settings, with Undo after an import
   const say = (html) => { const e = m.querySelector('#setmsg'); if (e) { e.innerHTML = html; e.classList.toggle('on', !!html) } }

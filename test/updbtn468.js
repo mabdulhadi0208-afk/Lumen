@@ -53,7 +53,7 @@ if (!CHILD) {
     ok(!fs.existsSync(app1 + '.old'), 'the old copy was cleaned up')
     ok(fs.existsSync(path.join(app1, 'Contents', 'MacOS', 'Lumen')), 'the new copy has its executable')
     ok(!fs.existsSync(path.join(ud1, 'update', 'Lumen.app')), 'the staged copy was used up')
-    ok(fs.existsSync(path.join(ud1, 'just-updated')), 'the next launch knows it was just updated (What\'s new plays)')
+    ok(fs.existsSync(path.join(ud1, 'just-updated')), 'the next launch knows it was just updated (the log says so; the Update pill says Updated to)')
     let ulog = ''; try { ulog = fs.readFileSync(path.join(ud1, 'logs', 'update.log'), 'utf8') } catch { try { ulog = fs.readFileSync(path.join(app.getPath('logs').replace(/[^/]+$/, ''), 'update.log'), 'utf8') } catch {} }
     const logs = (() => { try { const lg = a.r.logs; return fs.readFileSync(path.join(lg, 'update.log'), 'utf8') } catch { return ulog } })()
     ok(/relaunch=0/.test(logs) && /swapped/.test(logs) && /stays closed, ok=1/.test(logs), 'the swap ran without a relaunch and finished: ' + JSON.stringify(logs.split('\n').filter(Boolean).slice(-3)))

@@ -31,7 +31,6 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 // Clean, plain-Chrome user agent so sites (and Google sign-in) treat Lumen like Chrome.
-const ARRIVE_BG = '#05060d'   // the restart screen's ink (ui/update.html and Intro.arrive in ui/intro.js)
 // what a window or a view paints before its page does: the Nova porcelain or ink (docs/NOVA.md), never flat grey.
 // Private windows are always deep violet ink; Lumen's own pages paint porcelain or ink, web pages white or ink.
 const NOVA_BG = { light: '#f5f6fb', dark: '#0a0c15', private: '#0c081a' }
@@ -879,8 +878,8 @@ class BrowserWin {
       titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
       trafficLightPosition: { x: 16, y: 18 },
       // solid window: macOS vibrancy behind WebContentsViews breaks video layers (YouTube showed a blank player)
-      // right after an update it opens in the same ink the restart screen ended on, never grey
-      backgroundColor: Updater.arriving() ? ARRIVE_BG : winBg(incognito),
+      // 4.6.13: no arrival screen after an update any more (the owner removed the intro): always the normal background
+      backgroundColor: winBg(incognito),
       transparent: false, icon: ICON,
     })
     this.tabs = new Map()
@@ -897,9 +896,7 @@ class BrowserWin {
     })
     this.ui.setBackgroundColor('#00000000')
     this.win.contentView.addChildView(this.ui)
-    this.arrived = !incognito && Updater.arriving()
-    const arrive = !incognito && Updater.arriving() ? { arrive: app.getVersion(), aicon: String(D.settings.get('appIcon') || 'default'), aacc: String(D.settings.get('accent') || '') } : {}
-    this.ui.webContents.loadFile(path.join(ROOT, 'ui', 'index.html'), { query: { incognito: incognito ? '1' : '0', platform: process.platform, ...arrive } })
+    this.ui.webContents.loadFile(path.join(ROOT, 'ui', 'index.html'), { query: { incognito: incognito ? '1' : '0', platform: process.platform } })
     const fit = () => { const [w, h] = this.win.getContentSize(); this.ui.setBounds({ x: 0, y: 0, width: w, height: h }); if (this.fullscreenTab) this.layout() }
     fit()
     this.win.on('resize', fit)
@@ -1305,8 +1302,6 @@ class BrowserWin {
         shown.add(a)
       }
     }
-    // while the first-run intro plays, nothing renders behind it
-    if (this.introOn) shown.clear()
     for (const t of this.tabs.values()) {
       if (!t.view) continue
       if (shown.has(t)) { if (!this.win.contentView.children.includes(t.view)) this.win.contentView.addChildView(t.view); t.view.setVisible(true) }
@@ -1752,8 +1747,8 @@ function separateAppsCheck() {
   let tries = 0
   const wait = () => {
     const w = windows.find(x => !x.incognito && !x.win.isDestroyed())
-    // never over the intro or the restart arrival, and only once a window is up; give up quietly after a few minutes
-    if (!w || w.introOn || w.overlay || !w.win.isVisible()) { if (++tries < 120) setTimeout(wait, 1500); return }
+    // never over a sheet or menu of the chrome, and only once a window is up; give up quietly after a few minutes
+    if (!w || w.overlay || !w.win.isVisible()) { if (++tries < 120) setTimeout(wait, 1500); return }
     D.settings.set({ separateAppsShown: true }); D.settings.flush()   // stored first: a crash here never brings it back
     novaDialog(w, { type: 'info', kind: 'apps', icon: 'apps', title: 'Lumen 4.0',
       buttons: ['Get Koi', 'Not now'], defaultId: 0, cancelId: 1,
@@ -2376,7 +2371,6 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'trafficLights': if (isMac) { w.win.setWindowButtonVisibility(!!a[0]); if (a[1] && w.win.setWindowButtonPosition) { try { w.win.setWindowButtonPosition(a[1]) } catch {} } } return
       case 'focusUI': w.ui.webContents.focus(); return
       case 'toastView': return w.win.isDestroyed() ? false : Nova.toast(w, a[0] && typeof a[0] === 'object' ? a[0] : null)
-      case 'intro': w.introOn = !!a[0]; w.layout(); return
       case 'focusTab': if (wc && !w.overlay) wc.focus(); return
       case 'devtools': return wc && wc.toggleDevTools()
       case 'windowControl': {
@@ -2950,7 +2944,8 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         return app.isDefaultProtocolClient('https')
       }
       case 'restart': app.relaunch(); app.quit(); return
-      case 'replayIntro': { if (w) { w.win.focus(); w.send('command', 'intro') } return }
+      // 4.6.13: What's new, on demand (Settings > About): the calm sheet in the browser chrome, never a film
+      case 'whatsNew': { if (w) { w.win.focus(); w.send('command', 'whatsnew') } return }
       case 'retry': { const u = String(a[0] || ''); if (/^(https?|lumen):\/\//i.test(u)) e.sender.loadURL(u); return }
     }
   } catch (err) { console.error('lumen action failed', action, err); return { ok: false, error: String(err.message || err) } }
@@ -3489,8 +3484,6 @@ app.whenReady().then(async () => {
     sounds: () => D.settings.get('uiSounds') !== false,
     notify: (title, body) => { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title, body, silent: true }).show() } catch {} },
   })
-  // the windows opened in the restart screen's ink: back to the normal background once the arrival has played
-  if (windows.some(w => w.arrived)) setTimeout(() => { for (const w of windows) { try { w.win.setBackgroundColor(winBg(w.incognito)) } catch {} } }, 6000)
   log('boot ' + app.getVersion())
   separateAppsCheck()
   // 4.4.23: passkeys and passwords move into Lumen's key vault while their old key still opens (just after boot,

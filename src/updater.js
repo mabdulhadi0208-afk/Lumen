@@ -88,8 +88,8 @@ function showCard() {
 function cardHeight() { const n = Math.min(6, (state.notes || []).length); return n ? 272 + n * 26 : 226 }   // room for the notes and the progress bar
 function fitCard() { if (popup && !popup.isDestroyed()) { const b = popup.getBounds(), h = cardHeight(); if (b.height !== h) popup.setBounds({ ...b, height: h }) } }
 // The restart screen: when Lumen restarts to update, the card grows into a full-screen ink frame (the app icon in a
-// glass orb and the new number) and holds it for a moment before Lumen quits. The relaunched window opens on that same
-// frame (main.js paints it in the same ink and the browser chrome plays Intro.arrive), so there is never a grey window.
+// glass orb and the new number) and holds it for a moment before Lumen quits. 4.6.13: the relaunched window opens
+// straight onto the browser (no arrival animation: the owner removed the intro); the Update pill says "Updated to X.Y.Z".
 // Purely visual: if anything about it fails, Lumen quits on the old schedule and the update goes ahead the same.
 const CURTAIN_MS = 1700   // 4.1: long enough to see the number land and the rail check off, still well under 2 s
 function curtain() {
@@ -102,13 +102,6 @@ function curtain() {
     if (popup.webContents.isLoading()) popup.once('ready-to-show', () => { try { popup.showInactive() } catch {} }); else popup.showInactive()
     return true
   } catch (e) { log('restart screen failed:', e.message); return false }
-}
-// true for the windows Lumen opens right after an update restarted it (until start() runs)
-let arriveFlag = null, booted = false
-function arriving() {
-  if (booted) return false
-  if (arriveFlag === null) { try { arriveFlag = fs.existsSync(path.join(app.getPath('userData'), 'just-updated')) } catch { arriveFlag = false } }
-  return arriveFlag
 }
 function hideCard() { if (popup && !popup.isDestroyed()) popup.hide() }
 // 4.6.7: the card is a frameless, always-on-top window with no buttons of its own. When Lumen quits, or its last
@@ -287,13 +280,13 @@ async function poll() {
 
 function start(ctx) {
   C = ctx
-  booted = true
   enabled = !!ctx.autoUpdate()
   skipVersion = ctx.skipped() || null
   if (!app.isPackaged && process.env.LUMEN_SELFTEST !== 'swap') return
   try {
     const f = path.join(app.getPath('userData'), 'just-updated')
-    if (fs.existsSync(f)) { fs.rmSync(f); setTimeout(() => C.toast(`Updated to Lumen ${app.getVersion()}`), 2500); log('updated to', app.getVersion()) }
+    // 4.6.13: no toast over the page; the browser chrome's Update pill says "Updated to X.Y.Z" for a few seconds
+    if (fs.existsSync(f)) { fs.rmSync(f); log('updated to', app.getVersion()) }
   } catch {}
   // A fresh DMG install is ad-hoc signed (so Gatekeeper opens it). Updates are cert-signed (so Keychain and permissions survive).
   // Switch to the cert build of the SAME version right away, so no later update ever changes the app's identity.
@@ -324,10 +317,10 @@ const MAS = require('./mas')
 const off = () => ({ ...snapshot(), status: 'off', mas: true })
 module.exports = MAS ? {
   // Mac App Store: the App Store updates Lumen. Nothing here checks, downloads or installs anything.
-  REPO, MAS, start: () => { booted = true }, check: async () => off(), arriving: () => false, download: async () => {}, install: () => off(), setEnabled: () => {},
+  REPO, MAS, start: () => {}, check: async () => off(), download: async () => {}, install: () => off(), setEnabled: () => {},
   __releaseInfo: releaseInfo, __sha256File: sha256File, closeCard: () => {}, whatsNew: () => off(), dismiss: () => off(), __showCard: () => {}, __card: () => null, later: () => {}, skip: () => {}, cancel: () => {}, isReady: () => false, getState: off, onState: () => () => {},
 } : {
-  REPO, MAS: false, start, check, arriving, download, install, setEnabled, closeCard, whatsNew, dismiss, __showCard: showCard, __card: () => (popup && !popup.isDestroyed() ? popup : null), __releaseInfo: releaseInfo, __sha256File: sha256File,
+  REPO, MAS: false, start, check, download, install, setEnabled, closeCard, whatsNew, dismiss, __showCard: showCard, __card: () => (popup && !popup.isDestroyed() ? popup : null), __releaseInfo: releaseInfo, __sha256File: sha256File,
   later: () => { snoozedUntil = Date.now() + 2 * 3600000; hideCard() },
   skip: () => { skipVersion = state.latest; try { C.setSkipped(skipVersion) } catch {} hideCard() },
   cancel: () => { try { dlProc && dlProc.kill('SIGTERM') } catch {} set({ status: 'available', progress: 0 }) },

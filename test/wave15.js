@@ -1,4 +1,4 @@
-// 1.15: the new intro (with the parcels question), parcels: carriers, status words, auto-saved orders, the page, the new tab row, background checks.
+// 1.15 (4.6.13: no intro any more, so no parcels question over the page), parcels: carriers, status words, auto-saved orders, the page, the new tab row, background checks.
 const http = require('http'), fs = require('fs'); const { app } = require('electron')
 let stage = 'Out for delivery'
 http.createServer((q, r) => {
@@ -33,17 +33,14 @@ app.whenReady().then(async () => {
   const errors = []; w.ui.webContents.on('console-message', e => { if (e.level === 'error' || e.level === 3) errors.push(e.message) })
   const shot = async n => fs.writeFileSync(`${SHOTS}/w15-${n}.png`, (await w.ui.webContents.capturePage()).toPNG())
 
-  // ---- the film: grab frames along the way
-  ok(await ex(`!!document.getElementById('intro')`), 'intro plays on first launch')
-  const filmStart = Date.now()
-  for (const [ms, n] of [[1800, 'cold'], [4600, 'warp'], [6400, 'ignite'], [8400, 'logo'], [13500, 'carousel'], [17500, 'carousel2'], [22500, 'whatsnew']]) { await wait(Math.max(0, ms - (Date.now() - filmStart))); await shot('intro-' + n) }
-  if (!(await ex(`!!document.querySelector('#intro .ask')`))) { await ex(`document.querySelector('#intro .skip').click()`); await wait(2600) }
-  ok(await ex(`!!document.querySelector('#intro .ask') && !!document.querySelector('#intro .go') && !!document.querySelector('#intro .no')`), 'skipping still lands on the parcels question')
-  await shot('intro-finale')
-  ok(L.D.settings.get('parcelsAuto') === null, 'not decided before answering')
-  await ex(`document.querySelector('#intro .go').click()`); await wait(1600)
-  ok(await ex(`!document.getElementById('intro')`), 'intro closes')
-  ok(L.D.settings.get('parcelsAuto') === true && L.D.settings.get('introSeen') === true, 'Yes saves the choice')
+  // ---- 4.6.13: no film on the first launch (the owner removed the intro); straight to the browser
+  await shot('first-launch')
+  ok(await ex(`!document.getElementById('intro') && !document.getElementById('arrive')`), 'no intro plays on first launch')
+  ok(!w.overlay && L.D.settings.get('introSeen') === true, 'the browser is there at once, and the first launch is remembered')
+  ok(L.D.settings.get('parcelsAuto') === null, 'nothing asked about parcels by itself')
+  // saving orders is turned on where it lives (the Parcels page and Settings use the same setting)
+  await ex(`api.do('setSetting', 'parcelsAuto', true)`); await wait(300)
+  ok(L.D.settings.get('parcelsAuto') === true, 'saving orders turned on')
 
   // ---- auto-saved order
   const t = w.createTab(U('checkout/thank-you?id=9'), { active: true }); await wait(3200)
@@ -103,15 +100,17 @@ app.whenReady().then(async () => {
   ok(!P.list().some(x => x.id === books.id), 'remove')
   ok(await ex(`api.do('parcelsCount')`) === P.active().length, 'menu count matches')
 
-  // ---- the what's-new cut after an update, asking about parcels if never asked
+  // ---- after an update: no film, no question over the page; only the quiet pill note, and What's new on a click
   L.D.settings.set({ parcelsAuto: null })
-  await ex(`playIntro({ whatsNew: '1.15.0', askParcels: true })`); await wait(8200)
+  await ex(`__noteUpdated(VERSION); 1`); await wait(900)
+  await shot('updated-note')
+  ok(await ex(`(() => { const b = document.getElementById('btn-update'); return b.classList.contains('show') && b.classList.contains('noted') && /^Updated to /.test(b.textContent.trim()) })()`), "the Update pill says Updated to X.Y.Z")
+  ok(await ex(`!document.getElementById('intro')`) && !w.overlay, 'and nothing covers the page')
+  await ex(`document.getElementById('btn-update').click(); 1`); await wait(900)
   await shot('whatsnew')
-  ok(await ex(`!!document.querySelector('#intro .new .eyebrow') && /New in Lumen 1\\.15/.test(document.querySelector('#intro .new .eyebrow').textContent)`) || await ex(`!!document.querySelector('#intro .go')`), "what's new act plays")
-  await ex(`document.querySelector('#intro .skip').click()`); await wait(2200)
-  ok(await ex(`!!document.querySelector('#intro .ask')`), 'and asks about parcels when it was never asked')
-  await ex(`document.querySelector('#intro .no').click()`); await wait(1500)
-  ok(L.D.settings.get('parcelsAuto') === false && await ex(`!document.getElementById('intro')`), 'Not now saves no')
+  ok(await ex(`!!document.querySelector('.popover.wn.show') && document.querySelectorAll('.popover.wn .wn-row').length === Intro.WHATS_NEW.items.length`), "a click opens the What's new sheet with this release's items")
+  await ex(`closePopover(); 1`); await wait(800)
+  ok(L.D.settings.get('parcelsAuto') === null && await ex(`!document.querySelector('.popover.wn.show')`), 'it closes, and parcels were never asked about')
 
   ok(!errors.length, 'no UI errors ' + errors.join(' | '))
   LOG(fails ? 'FAILED ' + fails : 'ALL PASS'); app.exit(fails ? 1 : 0)

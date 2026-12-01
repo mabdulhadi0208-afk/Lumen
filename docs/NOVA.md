@@ -61,7 +61,7 @@ Nova's glass gave way to Maison in 4.5, and 4.6 finished it everywhere. What win
 - Instrument Serif for big titles and numbers, Geist for the interface (`ui/fonts`).
 - One accent, deep emerald (#1f6b52) by default, only on small details. No rainbow, no gradients of several colours,
   no glows, no auroras or nebulas, no gradient text. Wallpapers, themes and tab group colours are calm tones.
-- Covers (the main menu header, Settings heroes, the update card's poster, the intro) are noir in every theme.
+- Covers (the main menu header, Settings heroes, the update card's poster) are noir in every theme.
 - The flow hover on every button, chip, tab and menu item: a circle grows from where the pointer came in (transform
   only, .42 s, cubic-bezier(.2,.8,.2,1)) and the label, icons and key caps flip to contrast with it (3:1 or better).
 - Only transform and opacity animate; nothing loops but loading indicators; no backdrop-filter; reduced motion is still.

@@ -169,15 +169,13 @@ const pageParams = (o = {}) => ({ x: 300, y: 200, linkURL: 'https://example.com/
 app.whenReady().then(async () => {
   await wait(4000); const w = L.windows[0], ex = s => w.ui.webContents.executeJavaScript(s)
   w.win.setContentSize(1280, 800); await wait(500)
-  // the intro: the What's new cut and its finale (the film plays in the chrome's own page)
-  await ex(`document.querySelector('#intro .skip') && document.querySelector('#intro .skip').click()`); await wait(2500)
-  await ex(`document.querySelector('#intro .go') && document.querySelector('#intro .go').click()`); await wait(1200)
-  await ex(`playIntro({ whatsNew: '4.6.1' })`); await wait(9000)
-  await audit(w.ui.webContents, `intro, What's new`, { shotPref: '#intro *', shot: 'intro-whats-new' })
-  for (let k = 0; k < 40; k++) { const v = await ex(`(() => { const g = document.querySelector('#intro .go'); return !!g && getComputedStyle(g).visibility === 'visible' && g.getBoundingClientRect().width > 0 })()`); if (v) break; await wait(500) }
-  await wait(2500)
-  await audit(w.ui.webContents, `intro, finale`, { timing: 1, pref: '#intro *', shotPref: '#intro .go', shot: 'intro-finale' })
-  await ex(`document.querySelector('#intro .go') && document.querySelector('#intro .go').click()`); await wait(2500)
+  // 4.6.13: the intro film is gone. What's new is a sheet in the chrome, and the Update pill's "Updated to" note
+  await ex(`openWhatsNew(); 1`); await wait(1200)
+  await audit(w.ui.webContents, `What's new sheet`, { timing: 1, pref: '.popover.wn .btn, .popover.wn .ib', shotPref: '.popover.wn .btn', shot: 'whats-new' })
+  await ex(`closePopover(true); 1`); await wait(600)
+  await ex(`__noteUpdated(VERSION); 1`); await wait(1200)
+  await audit(w.ui.webContents, `Updated to pill`, { timing: 1, pref: '#btn-update', shotPref: '#btn-update', shot: 'updated-pill' })
+  await ex(`endUpdatedNote(true); 1`); await wait(600)
   const page = 'data:text/html,' + encodeURIComponent('<title>Flow test</title><body style="background:#fff">Flow <a href="https://example.com/">a link</a></body>')
   for (const theme of ['light', 'dark']) {
     L.D.settings.set({ theme }); await ex(`lumenUI.do('setSetting', 'theme', ${JSON.stringify(theme)})`); nativeTheme.themeSource = theme; await wait(900)

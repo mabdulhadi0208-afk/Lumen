@@ -207,13 +207,14 @@ $('#btn-downloads').onclick = () => openDownloads()
 // the Update pill: a click restarts and installs (the restart screen plays); right-click or the chevron offers
 // Restart now, What's new in X.Y.Z (the card, on demand) and Later (hidden until the next launch)
 const updateMenuAt = e => { e.preventDefault(); e.stopPropagation(); const r = $('#btn-update').getBoundingClientRect(); api.do('update', 'menu', { x: r.left, y: r.bottom + 6 }) }
-$('#btn-update').onclick = e => { if (e.target.closest('.up-chev')) return updateMenuAt(e); api.do('update', 'install') }
-$('#btn-update').addEventListener('contextmenu', updateMenuAt)
+$('#btn-update').onclick = e => { if (upNote) { e.preventDefault(); endUpdatedNote(true); openWhatsNew(); return } if (e.target.closest('.up-chev')) return updateMenuAt(e); api.do('update', 'install') }
+$('#btn-update').addEventListener('contextmenu', e => { if (upNote) { e.preventDefault(); return } updateMenuAt(e) })
 // shows the pill (with its one spring entrance the first time it appears) or hides it
 let upShown = false, upSpring = null
 function setUpdateButton(b) {
   const el = $('#btn-update'), show = !!(b && b.show)
-  if (show) el.title = `Lumen ${b.version} is ready. Restart to update`
+  if (upNote && !(b && b.note)) { if (!show) return; endUpdatedNote(false, true) }   // the note holds; a newer staged update takes the pill back
+  if (show && !b.note) el.title = `Lumen ${b.version} is ready. Restart to update`
   if (show === upShown) return
   upShown = show; el.classList.toggle('show', show)
   if (!show) { el.style.transform = ''; el.style.opacity = ''; return }
@@ -763,7 +764,7 @@ const COMMANDS = [
   { t: 'Tabs in Sidebar', k: ['side', 'tabs in sidebar', 'vertical', 'layout', 'sidebar left'], i: 'sidebar', run: () => api.do('setSetting', 'tabLayout', 'side') },
   { t: 'Developer Tools', s: () => IS_MAC ? `${K.opt} ${K.cmd} I` : 'Ctrl Shift I', k: ['devtools', 'inspect', 'console'], i: 'bolt', run: () => api.do('devtools') },
   { t: 'Clear Browsing Data', k: ['clear', 'delete history', 'cookies'], i: 'close', run: () => api.do('openPage', 'settings/privacy') },
-  { t: 'Replay Intro', k: ['intro', 'tutorial', 'tour', 'welcome'], i: 'bolt', run: () => playIntro() },
+  { t: "What's New in Lumen", k: ['whats new', 'what is new', 'new', 'changes', 'release notes', 'changelog', 'intro'], i: 'sparkle', run: () => openWhatsNew() },
   { t: 'Check for Updates', k: ['update', 'version'], i: 'download', run: () => api.do('openPage', 'settings/about') },
 ]
 
@@ -1462,7 +1463,7 @@ function mainMenuHTML(info) {
     ${(info.closed || []).length ? `<div class="mm-card" data-c="5"><div class="mm-label">Recently closed</div>` + info.closed.map((c, i) => `<div class="item mm" data-mm="reopen" data-i="${c.i ?? i}"><span class="ri">${c.kind && c.kind !== 'tab' ? `<span class="mm-kind">${ICONS.tabs}</span>` : favHTML({ url: c.url })}</span><div class="grow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.title)}</div></div>`).join('') + '</div>' : ''}
     <div class="mm-card" data-c="0">
     ${item('layout', info.tabLayout === 'top' ? 'sidebarL' : 'tabsTop', info.tabLayout === 'top' ? 'Move tabs to the sidebar' : 'Move tabs to the top', `${K.opt} ${K.cmd} S`)}
-    ${item('intro', 'play', 'Replay intro', '')}</div>`
+    ${item('whatsnew', 'sparkle', "What's new", '')}</div>`
   return html
 }
 function mainMenuWire() {
@@ -1486,7 +1487,7 @@ function mainMenuWire() {
       passwords: () => api.do('openPage', 'passwords'), extensions: () => api.do('openPage', 'extensions'),
       find: () => openFind(), translate: () => api.do('translate'), reader: () => api.do('reader'), pip: () => api.do('pip').then(ok => { if (ok === false) toast('No video on this page') }),
       split: () => toggleSplit(), screenshot: () => api.do('screenshot'), print: () => api.do('print'),
-      layout: () => api.do('setSetting', 'tabLayout', TOP ? 'side' : 'top'), intro: () => playIntro(),
+      layout: () => api.do('setSetting', 'tabLayout', TOP ? 'side' : 'top'), whatsnew: () => setTimeout(openWhatsNew, 80),
       tabgrid: () => setTimeout(openTabGrid, 80), ai: () => openAI(), focus: () => api.do('focusMode'), parcels: () => api.do('openPage', 'parcels'), autogroup: () => api.do('autoGroup'), ungroup: () => api.do('ungroupAll'),
     }[a]
     if (run) run()
@@ -1709,7 +1710,7 @@ api.on('download-started', p => {
   const id = p && typeof p === 'object' ? p.id : p, show = !p || typeof p !== 'object' || p.show !== false
   const b = $('#btn-downloads'); b.classList.add('show', 'done')
   dlFresh.set(id, Date.now()); setTimeout(() => dlFresh.delete(id), 1800)
-  const busy = (p && p.busy) || overlayOpen || peeking || introPlaying || cmd.classList.contains('show')
+  const busy = (p && p.busy) || overlayOpen || peeking || cmd.classList.contains('show')
   if (!show || dlShown.has(id) || (busy && !(overlayOpen === 'pop' && pop.querySelector('.item.dl')))) { requestAnimationFrame(() => Jelly.kick(b, 1.2, 1)); return }
   dlShown.add(id)
   if (overlayOpen === 'pop') { pop.innerHTML = downloadsHTML(); return }   // already open: the list updates in place
@@ -1747,7 +1748,7 @@ api.on('command', c => {
   else if (c === 'palette') openCmd('newtab')
   else if (c === 'menu') openMainMenu()
   else if (c === 'shortcuts') openShortcuts()
-  else if (c === 'intro') playIntro()
+  else if (c === 'whatsnew' || c === 'intro') openWhatsNew()
   else if (c === 'location') openCmd('location')
   else if (c === 'find') openFind()
   else if (c === 'findNext') { if (!findOpen) openFind(); else if (findInput.value) api.do('find', findInput.value, true, true) }
@@ -1827,22 +1828,67 @@ addEventListener('keydown', e => {
   setCollapsed(!!init.settings.sidebarCollapsed && init.settings.tabLayout !== 'top', { save: false, instant: true })
   renderDownloadsButton()
   queueLayout()
-  if (!init.settings.introSeen) playIntro()
-  // after an update: the short what's-new film, once per version that has one
-  else if (Intro.wantsWhatsNew && Intro.wantsWhatsNew(init.version, init.settings.whatsNewSeen)) playIntro({ whatsNew: init.version, askParcels: init.settings.parcelsAuto == null })
+  // 4.6.13: the owner removed the intro ("also remove the intro"). Launch goes straight to the browser: no film on the
+  // first launch, and none after an update. After an update the Update pill says "Updated to X.Y.Z" for a few seconds
+  // (a click opens What's new); nothing covers the page.
+  if (!init.settings.introSeen) { api.do('setSetting', 'introSeen', true); api.do('setSetting', 'whatsNewSeen', VERSION) }
+  else if (Intro.wantsWhatsNew(init.version, init.settings.whatsNewSeen)) noteUpdated(VERSION)
 })()
 let VERSION = ''
-let introPlaying = false
-function playIntro(opts = {}) {
-  introPlaying = true
-  api.do('overlay', true); api.do('intro', true)
-  Intro.play({ ...opts, onDone: res => {
-    introPlaying = false
-    api.do('intro', false); api.do('setSetting', 'introSeen', true); api.do('setSetting', 'whatsNewSeen', VERSION)
-    if (res && typeof res.parcels === 'boolean') { api.do('setSetting', 'parcelsAuto', res.parcels); if (res.parcels) setTimeout(() => toast('Orders you place will be saved to Parcels'), 900) }
-    if (!overlayOpen && !peeking) api.do('overlay', false)
-  } })
+
+// ---------------------------------------------------------------- What's new: a calm sheet, only when asked for
+// Opened from the command bar, the main menu, Settings > About, or the "Updated to" pill. It lists Intro.WHATS_NEW
+// (ui/intro.js), this version's changes only. Same sheet as Keyboard shortcuts: centred, one spring in, Esc closes.
+function openWhatsNew() {
+  const W = Intro.WHATS_NEW, v = String(W.version || VERSION).replace(/(\.0)+$/, '')
+  const html = `<div class="sc-head chero wn-head">${heroBits('sparkle')}<span class="sc-orb">${ICONS.sparkle}</span><div class="grow"><b>What's new in Lumen ${esc(v)}</b><div class="sc-sub">${esc(W.title)} ${esc(W.tagline)}</div></div><button class="ib sm" data-wn="close" title="Close">${ICONS.close}</button></div><ol class="wn-list">${W.items.map((it, i) => `<li class="wn-row"><span class="wn-ic">${ICONS[it.icon] || ICONS.sparkle}</span><span class="wn-t">${esc(it.text)}</span><span class="wn-n">${String(i + 1).padStart(2, '0')}</span></li>`).join('')}</ol><div class="wn-foot">You are on Lumen ${esc(VERSION || v)}.<button class="btn" data-wn="close">Done</button></div>`
+  if (overlayOpen === 'cmd') closeCmd(true)
+  pop.innerHTML = html
+  pop.classList.add('wide', 'sheet', 'wn'); pop.classList.remove('mini', 'sc-empty', 'clipz')
+  pop.style.maxHeight = ''; pop.style.overflowY = ''
+  overlay.classList.add('show'); pop.classList.add('show')
+  if (pop.offsetHeight > innerHeight - 40) { pop.style.maxHeight = (innerHeight - 40) + 'px'; pop.style.overflowY = 'auto' }
+  pop.style.left = Math.max(8, (innerWidth - pop.offsetWidth) / 2) + 'px'
+  pop.style.top = Math.max(20, (innerHeight - pop.offsetHeight) / 2.4) + 'px'
+  pop.style.transformOrigin = '50% 30%'
+  showOverlay('pop'); scrimS.to(0.35)
+  popG.set({ s: 0.94, o: 0, y: 8 }).to({ s: 1, o: 1, y: 0 })
+  novaStagger(pop.querySelectorAll('.wn-row'), { step: 45, y: 6 })
+  glassUnder(pop)
+  api.do('focusUI')
+  api.do('setSetting', 'whatsNewSeen', VERSION)
+  pop.onclick = e => { if (e.target.closest('[data-wn="close"]')) closePopover() }
 }
+window.openWhatsNew = openWhatsNew
+
+// the quiet note after an update: the Update pill reads "Updated to X.Y.Z" for a few seconds, then goes. It never
+// covers the page and never opens anything by itself; a click opens What's new.
+let upNote = null
+function noteUpdated(v) {
+  const el = $('#btn-update')
+  api.do('setSetting', 'whatsNewSeen', v)
+  if (!el || upShown) return   // an even newer update is already waiting: the pill stays the Update button
+  const ver = String(v).replace(/(\.0)+$/, '')
+  upNote = { t: setTimeout(() => endUpdatedNote(), 7000) }
+  el.classList.add('noted')
+  el.querySelector('.up-orb').innerHTML = ICONS.check
+  el.querySelector('.up-l').textContent = `Updated to ${ver}`
+  el.title = `Lumen ${ver} is installed. Click to see what is new`
+  setUpdateButton({ show: true, version: ver, note: true })
+}
+function endUpdatedNote(instant, keep) {
+  if (!upNote) return
+  clearTimeout(upNote.t); upNote = null
+  const el = $('#btn-update')
+  const reset = () => { el.classList.remove('noted'); el.querySelector('.up-orb').innerHTML = UP_ARROW; el.querySelector('.up-l').textContent = 'Update'; el.title = 'A new Lumen is ready. Restart to update' }
+  if (keep) { reset(); return }
+  const still = instant || getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden
+  if (still) { upShown = true; setUpdateButton({ show: false }); reset(); return }
+  if (upSpring) upSpring = null
+  const sg = new SpringGroup({ s: 1, o: 1 }, 'calm', x => { el.style.transform = `scale(${x.s.toFixed(4)})`; el.style.opacity = Math.max(0, Math.min(1, x.o)).toFixed(3) })
+  sg.to({ s: 0.9, o: 0 }); sg.onRest(() => { if (upNote) return; upShown = true; setUpdateButton({ show: false }); reset() })
+}
+window.__noteUpdated = noteUpdated
 
 
 // ---------------------------------------------------------------- Lumen AI: the panel, command bar answers and actions live in ui/ai41.js
@@ -2219,7 +2265,7 @@ function sfx(kind) {
 }
 // 4.6.1: a soft tick when the pointer comes onto a flow control, a soft tock when you press a control (ui/sounds.js)
 LumenSounds.init({ enabled: () => !!settings.uiSounds,
-  hover: '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #intro .go, #intro .btns button, #intro .skip',
+  hover: '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button',
   press: 'button, .ib, .tab, .pin, .bm, .popover .item, .res, .qa, .clip, .mm-tile, .tg-card, .np-main, [role=button]', toggle: 'input[type=checkbox]' })
 api.on('state', s => {
   const cur = { n: s.tabs.length, a: s.activeId }
@@ -2381,7 +2427,7 @@ var Tips = window.Tips = (() => {
 // went out (ui/maison45.css draws it with transform only); this just tells it where. One passive listener, no layout
 // reads while the pointer moves inside an element.
 ;(() => {
-  const FLOW = '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #intro .go, #intro .btns button, #intro .skip, #aipanel .ai-chip, #aipanel .a4-sug, .capdot'
+  const FLOW = '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #aipanel .ai-chip, #aipanel .a4-sug, .capdot'
   const at = e => {
     const t = e.target && e.target.closest ? e.target.closest(FLOW) : null
     if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return

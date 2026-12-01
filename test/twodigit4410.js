@@ -1,6 +1,6 @@
 // 4.4.10: two-digit versions fit. The update card's title ("Downloading Lumen 4.4.10") used to be cut off with an
-// ellipsis, and the What's new film's big version number ran under the note cards ("4.4.1"). Both now ease down in
-// size to fit. Checked with long versions in light and dark, and the short ones keep their full size.
+// ellipsis. It now eases down in size to fit. (4.6.13: the What's new film is gone; its sheet's headline and the
+// "Updated to" pill are checked with long versions instead.) Checked with long versions in light and dark, and the short ones keep their full size.
 // Run: xvfb-run -a npx electron test/twodigit4410.js --no-sandbox   (log: /tmp/lumen-twodigit4410.log)
 const fs = require('fs'), path = require('path'); const { app, BrowserWindow, nativeTheme, ipcMain } = require('electron')
 fs.rmSync('/tmp/lumen-twodigit4410', { recursive: true, force: true }); app.setPath('userData', '/tmp/lumen-twodigit4410')
@@ -13,32 +13,29 @@ app.on('window-all-closed', () => {})
 const L = require('../src/main.js')
 
 app.whenReady().then(async () => {
-  // ---- the What's new film
+  // ---- the What's new sheet and the "Updated to" pill (4.6.13: they replace the film)
   await wait(3500)
   const w = L.windows[0], ex = s => w.ui.webContents.executeJavaScript(s)
-  await ex(`document.querySelector('#intro .skip') && document.querySelector('#intro .skip').click()`); await wait(2500)
-  await ex(`document.querySelector('#intro .no') && document.querySelector('#intro .no').click()`); await wait(800)
   w.win.setContentSize(1280, 800); await wait(400)
-  const MEASURE = `(() => { const bv = document.querySelector('#intro .nw4 .bigv'), it = document.querySelector('#intro .nw4 .it'); if (!bv || !it) return null
-        const a = bv.getBoundingClientRect(), b = it.getBoundingClientRect(), lh = document.querySelector('#intro .nw4 .lh').getBoundingClientRect()
-        return { text: bv.textContent, right: Math.round(a.right), lhRight: Math.round(lh.right), card: Math.round(b.left), fits: (() => { const rg = document.createRange(); rg.selectNodeContents(bv); return Math.round(rg.getBoundingClientRect().right) <= Math.round(lh.right) + 2 })(), size: parseFloat(getComputedStyle(bv).fontSize) } })()`
+  const MEASURE = `(() => { const p = document.querySelector('.popover.wn.show'); if (!p) return null
+        const b = p.querySelector('.wn-head b'), r = b.getBoundingClientRect(), pr = p.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(b); const tr = rg.getBoundingClientRect()
+        return { text: b.textContent, fits: tr.right <= pr.right - 8 && r.left >= pr.left, clip: b.scrollWidth > b.clientWidth + 1 || getComputedStyle(b).textOverflow === 'ellipsis' && b.scrollWidth > b.clientWidth } })()`
+  const PILL = `(() => { const b = document.getElementById('btn-update'), l = b.querySelector('.up-l'), r = b.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(l); const tr = rg.getBoundingClientRect()
+        return { text: l.textContent, shown: b.classList.contains('show') && r.width > 0, fits: tr.right <= r.right && tr.left >= r.left && r.right <= innerWidth && r.left >= 0 } })()`
+  const real = await ex(`Intro.WHATS_NEW.version`)
   for (const v of ['4.4.10', '12.10.10', '4.5']) {
-    await ex(`(() => { Intro.WHATS_NEW.version = ${JSON.stringify(v)}; Intro.play({ whatsNew: ${JSON.stringify(v)} }) })()`)
-    const t0 = Date.now(); let m = null
-    while (Date.now() - t0 < 15000) {
-      m = await ex(MEASURE)
-      if (m) break; await wait(200)
-    }
-    // measure again once the number's entrance (a scale from 1.5) has settled
-    if (m) { await wait(1600); m = await ex(MEASURE) }
-    ok(!!m && m.text === v, `the film reaches What's new for ${v}`)
-    if (m) ok(m.fits && m.right <= m.card + 2, `the big ${v} stays clear of the note cards (ends ${m.right}px, cards start ${m.card}px, ${m.size}px)`)
-    if (m && v === '4.5') ok(m.size > 120, `a short version keeps its big size (${m.size}px)`)
-    if (m && v === '4.4.10') try { fs.mkdirSync('/tmp/lumen-shots', { recursive: true }); await wait(1800); fs.writeFileSync('/tmp/lumen-shots/twodigit4410.png', (await w.ui.webContents.capturePage()).toPNG()) } catch {}
-    await ex(`document.querySelector('#intro .skip') && document.querySelector('#intro .skip').click()`); await wait(2600)
-    await ex(`document.querySelector('#intro .go, #intro .no, #intro .done') && document.querySelector('#intro .go, #intro .no, #intro .done').click()`); await wait(1500)
-    await ex(`document.getElementById('intro') && document.getElementById('intro').remove()`); await wait(300)
+    await ex(`(() => { Intro.WHATS_NEW.version = ${JSON.stringify(v)}; openWhatsNew(); 1 })()`); await wait(900)
+    const m = await ex(MEASURE)
+    ok(!!m && m.text === `What's new in Lumen ${v}`, `the sheet names ${v} (${m && m.text})`)
+    if (m) ok(m.fits && !m.clip, `the headline for ${v} fits inside the sheet, not cut off`)
+    if (v === '4.4.10') try { fs.mkdirSync('/tmp/lumen-shots', { recursive: true }); fs.writeFileSync('/tmp/lumen-shots/twodigit4410.png', (await w.ui.webContents.capturePage()).toPNG()) } catch {}
+    await ex(`closePopover(true); 1`); await wait(400)
+    await ex(`__noteUpdated(${JSON.stringify(v)}); 1`); await wait(1200)
+    const pm = await ex(PILL)
+    ok(pm.shown && pm.text === `Updated to ${v}` && pm.fits, `the pill reads "Updated to ${v}" and the words fit in it (${JSON.stringify(pm)})`)
+    await ex(`endUpdatedNote(true); 1`); await wait(400)
   }
+  await ex(`Intro.WHATS_NEW.version = ${JSON.stringify(real)}; 1`)
   // ---- the update card
   let cur = {}
   ipcMain.removeHandler('update:action'); ipcMain.handle('update:action', (e, n) => n === 'state' ? cur : null)

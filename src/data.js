@@ -46,7 +46,7 @@ const settings = new Store('settings', {
   archiveTabsAfterH: 0,       // 0 = never
   parcelsAuto: null,          // null = not asked yet
   googleSignInMode: 'chrome', // chrome | firefox (compatibility)
-  whatsNewSeen: '',           // last version whose what's-new film was shown
+  whatsNewSeen: '',           // last version whose What's new was noted (the "Updated to" pill) or opened
 })
 
 const bookmarks = new Store('bookmarks', [])

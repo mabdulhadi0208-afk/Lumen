@@ -72,7 +72,7 @@ window.ICONS = {
 }
 
 // Surge and Koi logos, drawn in the accent color you pick in Lumen (and turned a little round the color wheel for the
-// second stop, so blue goes to purple, pink goes to orange and so on). Used in the toolbar, Settings and the intro.
+// second stop, so blue goes to purple, pink goes to orange and so on). Used in the toolbar and Settings.
 // Nova 2: a glass bevel, a caustic glow at the bottom and a sharper glyph.
 let logoN = 0
 window.appLogo = (id, cls = '') => {

@@ -1,7 +1,7 @@
 // 4.6.3: the immersive round, and proof that nothing moved the views.
 //   - the view order: Cmd K, the AI panel's page dim and Reader focus mode never add, remove or reorder a view; the
-//     chrome is above the page while an overlay is open and back under it after; the intro hides the page and the
-//     page comes back when it ends; the intro's tagline and headline come from this release's WHATS_NEW
+//     chrome is above the page while an overlay is open and back under it after; no intro plays (4.6.13), and
+//     the What's new sheet, on demand, sits above the page with this release's WHATS_NEW and leaves the page as it was
 //   - Cmd K: the page recedes (the frame's window at .985) and comes back when it closes
 //   - the Cmd K glide: in every frame of a move the selected row's words are paper only when the ink is under them
 //   - Lumen AI: the page dims a touch while the panel is open, on the tab you are on, and not after it closes
@@ -74,21 +74,20 @@ app.whenReady().then(async () => {
   t.view.webContents.reload(); await wait(1800)
   ok(!w.focusMode, 'Reader focus mode: leaving Reader (a reload) leaves focus mode too')
 
-  // ---- the intro: above everything, from this release, and the page back after
-  const WN = await ex(`({ v: Intro.WHATS_NEW.version, tag: Intro.WHATS_NEW.tagline, title: Intro.WHATS_NEW.title })`)
-  ok(WN.v === require('../package.json').version && WN.tag && WN.title, `WHATS_NEW is ${WN.v}, with a tagline and a headline of its own`)
-  await ex(`playIntro({ whatsNew: Intro.WHATS_NEW.version }); 1`); await wait(1200)
-  ok(w.introOn && w.overlay && !kids().includes(t.view) && kids().includes(w.ui), `the intro: the chrome is up and the page is out of the way while it plays (${order()})`)
-  let tag = ''
-  for (let i = 0; i < 60 && !tag; i++) { await wait(100); tag = await ex(`(() => { const e = document.querySelector('#intro .tag'); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : '' })()`) }
-  await wait(1500); tag = await ex(`(() => { const e = document.querySelector('#intro .tag'); return e ? e.textContent.replace(/\\s+/g, ' ').trim() : '' })()`)
-  ok(tag === WN.tag, `the intro's tagline is this release's (${JSON.stringify(tag)})`)
-  let h1 = ''
-  for (let i = 0; i < 120 && !h1; i++) { await wait(100); h1 = await ex(`(() => { const e = document.querySelector('#intro .nw4 h1'); return e ? e.textContent.trim() : '' })()`) }
-  ok(h1 === WN.title, `the What's new sheet's headline is this release's (${JSON.stringify(h1)})`)
-  for (let i = 0; i < 60 && (await ex(`!!document.getElementById('intro')`)); i++) { await ex(`document.querySelector('#intro .skip') && document.querySelector('#intro .skip').click(); document.querySelector('#intro .go') && document.querySelector('#intro .go').click(); 1`); await wait(300) }
-  await wait(1200)
-  ok(!w.introOn && !w.overlay && order() === base && kids().includes(t.view) && t.view.getVisible(), `after the intro the page is back and the views are as they were (${order()})`)
+  // ---- What's new (4.6.13: the intro is gone): nothing plays by itself; on demand the calm sheet is above the page,
+  // its words come from this release's WHATS_NEW, and the page is back where it was after
+  const WN = await ex(`({ v: Intro.WHATS_NEW.version, tag: Intro.WHATS_NEW.tagline, title: Intro.WHATS_NEW.title, n: Intro.WHATS_NEW.items.length })`)
+  ok(WN.v === require('../package.json').version && WN.tag && WN.title && WN.n > 0, `WHATS_NEW is ${WN.v}, with a tagline, a headline and ${WN.n} items of its own`)
+  ok(await ex(`typeof Intro.play === 'undefined' && typeof playIntro === 'undefined' && !document.getElementById('intro') && !document.getElementById('arrive')`), 'no intro film is left to play: no Intro.play, no playIntro, no #intro or #arrive')
+  ok(!w.overlay && order() === base && kids().includes(t.view) && t.view.getVisible(), `nothing covers the page by itself (${order()})`)
+  await ex(`openWhatsNew(); 1`); await wait(900)
+  ok(w.overlay && kids().includes(t.view) && uiAbovePage(), `What's new: the chrome is above the page while the sheet is open (${order()})`)
+  const sh = await ex(`(() => { const p = document.querySelector('.popover.wn.show'); return p ? { h: p.querySelector('.wn-head b').textContent.trim(), sub: p.querySelector('.wn-head .sc-sub').textContent.replace(/\\s+/g, ' ').trim(), rows: p.querySelectorAll('.wn-row').length, film: !!p.querySelector('video, canvas') } : null })()`)
+  ok(sh && sh.h === `What's new in Lumen ${WN.v.replace(/(\.0)+$/, '')}`, `the sheet's headline names this release (${JSON.stringify(sh && sh.h)})`)
+  ok(sh && sh.sub.includes(WN.title) && sh.sub.includes(WN.tag), `the sheet's line is this release's headline and tagline (${JSON.stringify(sh && sh.sub)})`)
+  ok(sh && sh.rows === WN.n && !sh.film, `the sheet lists the ${WN.n} items, with no film in it`)
+  ui.focus(); ui.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); ui.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await wait(1200)
+  ok(!w.overlay && order() === base && kids().includes(t.view) && t.view.getVisible() && !(await ex(`!!document.querySelector('.popover.wn.show')`)), `Esc closes it and the page is back, the views as they were (${order()})`)
 
   // ---- New Tab: the numbers start at 0
   L.D.addReadLater('https://springs.example/delight', 'Springs'); L.D.addReadLater('https://glass.example/x', 'Glass')

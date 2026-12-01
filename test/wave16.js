@@ -35,15 +35,14 @@ app.whenReady().then(async () => {
   await wait(3500); const w = L.windows[0], ex = s => w.ui.webContents.executeJavaScript(s)
   const errors = []; w.ui.webContents.on('console-message', e => { if (e.level === 'error' || e.level === 3) errors.push(e.message) })
 
-  // ---- the tour is in the film
-  // the film runs on its own clock: on a slow machine it can be a beat behind, so give the tour a few seconds to come up
-  await wait(6000)
-  const TOUR = `!!document.querySelector('#intro .mw') && !!document.querySelector('#intro .tourcap .n') && /\\d\\d  \\/  \\d\\d/.test(document.querySelector('#intro .tourcap .n').textContent)`
-  let toured = false; for (let i = 0; i < 120 && !(toured = await ex(TOUR)); i++) await wait(250)   // watch from 6 s to 36 s
-  ok(toured, 'the intro tours the features with live demos')
-  await ex(`document.querySelector('#intro .skip').click()`); await wait(2500)
-  await ex(`document.querySelector('#intro .go').click()`); await wait(1500)
-  ok(await ex(`!document.getElementById('intro')`), 'intro done')
+  // ---- 4.6.13: the intro (and its tour) is gone; the first launch opens straight onto the browser, and the command
+  // bar offers What's new instead
+  await wait(3000)
+  ok(await ex(`!document.getElementById('intro') && typeof playIntro === 'undefined'`), 'no intro film on the first launch')
+  ok(await ex(`COMMANDS.some(c => c.t === "What's New in Lumen") && !COMMANDS.some(c => /Replay Intro/i.test(c.t))`), "the command bar has What's New in Lumen, and no Replay Intro")
+  await ex(`COMMANDS.find(c => c.t === "What's New in Lumen").run(); 1`); await wait(900)
+  ok(await ex(`!!document.querySelector('.popover.wn.show')`), "What's New in Lumen opens the sheet")
+  await ex(`closePopover(); 1`); await wait(700)
 
   // ---- command bar: quick actions, footer, track a number
   await ex(`openCmd()`); await wait(700)
@@ -107,7 +106,11 @@ app.whenReady().then(async () => {
 
   // ---- About and error pages
   const ab = w.createTab('lumen://settings/about', { active: true }); await wait(1800)
-  ok(await ab.view.webContents.executeJavaScript(`!!document.querySelector('.abouthero img') && document.querySelector('.abouthero img').naturalWidth > 0 && !!document.getElementById('replay')`), 'About has the icon hero and Replay the intro')
+  ok(await ab.view.webContents.executeJavaScript(`!!document.querySelector('.abouthero img') && document.querySelector('.abouthero img').naturalWidth > 0 && !!document.getElementById('whatsnew') && !document.getElementById('replay')`), "About has the icon hero and What's new (no Replay the intro)")
+  await ab.view.webContents.executeJavaScript(`document.getElementById('whatsnew').click(); 1`); await wait(1200)
+  ok(await ex(`!!document.querySelector('.popover.wn.show')`), "About's What's new opens the sheet in the browser")
+  await ex(`closePopover(); 1`); await wait(700)
+  ok(await ab.view.webContents.executeJavaScript(`!!document.getElementById('wnrow')`), "Settings' Updates card has a What's new row")
   const er = w.createTab('lumen://error/?code=-106&url=' + encodeURIComponent('https://example.com/') + '&desc=ERR_INTERNET_DISCONNECTED', { active: true }); await wait(1800)
   ok(await er.view.webContents.executeJavaScript(`document.querySelector('.err').classList.contains('k-offline') && !!document.querySelector('.errwait')`), 'offline error explains it will reload by itself')
   fs.writeFileSync(`${SHOTS}/w16-offline.png`, (await er.view.webContents.capturePage()).toPNG())

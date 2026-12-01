@@ -54,11 +54,12 @@ const click = (w, i) => nv(w).dialogView.webContents.executeJavaScript(`document
 app.whenReady().then(() => main().catch(e => { LOG('FAIL test crashed: ' + (e && e.stack || e)); app.exit(1) }))
 async function main() {
   await wait(1200); const w = L.windows[0]
-  // the card waits while the intro plays
-  w.introOn = true
+  // the card waits while a sheet of the chrome is open (4.6.13: there is no intro to wait for any more)
+  ok(await w.ui.webContents.executeJavaScript(`!document.getElementById('intro') && typeof playIntro === 'undefined'`), 'no intro plays before the card')
+  await w.ui.webContents.executeJavaScript(`openWhatsNew(); 1`)
   await wait(7000)
-  ok(cards().length === 0, 'no card while the intro is on screen')
-  w.introOn = false
+  ok(w.overlay && cards().length === 0, "no card while the What's new sheet is on screen")
+  await w.ui.webContents.executeJavaScript(`closePopover(true); 1`)
   await untilDialog(w)
 
   // ---- nothing of Surge and Koi runs

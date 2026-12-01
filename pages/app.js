@@ -1145,10 +1145,11 @@ async function about(m) {
   const desc = s => !s ? '' : s.status === 'checking' ? 'Checking for updates...' : s.status === 'downloading' ? `Downloading update... ${Math.round(s.progress || 0)}%` : s.status === 'ready' ? `Version ${esc(s.latest)} is ready. Restart to finish updating.` : s.status === 'available' ? (s.reason || `Version ${esc(s.latest)} is available.`) : s.status === 'uptodate' ? 'Lumen is up to date.' : s.status === 'unpacking' ? 'Unpacking the update...' : s.status === 'installing' ? 'Restarting...' : s.status === 'error' ? 'Could not check for updates. ' + esc(s.error || '') : ''
   const title = s => !s ? 'Updates' : s.status === 'ready' ? 'Ready to restart' : s.status === 'downloading' || s.status === 'unpacking' ? 'Getting the update' : s.status === 'checking' ? 'Checking' : s.status === 'uptodate' ? 'You have the latest Lumen' : s.status === 'available' ? 'An update is available' : s.status === 'error' ? 'Updates' : 'Updates'
   m.innerHTML = `<div class="abouthero rise enter" style="--ic:var(--accent)">${heroBack(ICONS.info || '', 'about')}<img class="ahicon" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><div><h2>Lumen</h2><div class="ahver">Version ${esc(VERSION)}</div><p class="lead">A fast, private browser with Chrome's engine and a calmer feel.</p>
-    <div class="ahbtns"><button class="btn" id="replay">${ICONS.play}Replay the intro</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Lumen website">${ICONS.globe}getlumen.info</a></div></div></div>
+    <div class="ahbtns"><button class="btn" id="whatsnew">${ICONS.sparkle}What's new</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Lumen website">${ICONS.globe}getlumen.info</a></div></div></div>
   ${MAS() ? `<div class="card"><h3>UPDATES</h3>${row('App Store updates', 'This copy of Lumen came from the Mac App Store, which keeps it up to date.', '')}</div>` : `<div class="card"><h3>UPDATES</h3>
     <div class="row updrow"><span class="updorb" id="udorb"></span><div class="grow"><div class="t" id="udt"></div><div class="d"><span id="ud">${desc(st)}</span></div><div class="bar hidden" id="udbar"><i></i></div></div><div class="updbtns"><button class="btn" id="chk">Check for updates</button><button class="btn primary ${st && st.status === 'ready' ? '' : 'hidden'}" id="rst">${ICONS.reload}Restart</button></div></div>
     ${row('Automatic updates', 'Download updates in the background and install them when you quit.', sw('autoUpdate', S.autoUpdate))}
+    ${row(`What's new in ${esc(VERSION)}`, 'The changes in this version, in a short list. Lumen never plays it by itself.', '<button class="btn" id="wnrow">Show</button>')}
   </div>`}
   <div class="card"><h3>INSIDE LUMEN</h3>
     ${row('Engine', 'Chromium, the same engine as Google Chrome, so every site works the same.', '<span class="pill">Chromium</span>')}
@@ -1166,11 +1167,11 @@ async function about(m) {
     $('#rst').classList.toggle('hidden', !(s && s.status === 'ready'))
     clearTimeout(poll); if (busy && document.getElementById('udorb')) poll = setTimeout(async () => paint(await L.invoke('update', 'state')), 1000)
   }
-  if (MAS()) { $('#replay').onclick = () => L.invoke('replayIntro'); return }
+  if (MAS()) { $('#whatsnew').onclick = () => L.invoke('whatsNew'); return }
   paint(st)
   $('#chk').onclick = async () => { paint({ status: 'checking' }); paint(await L.invoke('update', 'check')) }
   $('#rst').onclick = () => L.invoke('update', 'install')
-  $('#replay').onclick = () => L.invoke('replayIntro')
+  $('#whatsnew').onclick = () => L.invoke('whatsNew'); $('#wnrow').onclick = () => L.invoke('whatsNew')
 }
 
 // ======================================================================= error page

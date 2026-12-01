@@ -72,11 +72,12 @@ if (!CHILD) {
     const base = `http://127.0.0.1:${site.address().port}/`
     const w = await waitWin(1); await skipIntro(w)
     if (CHILD === 'close') {
-      // a second window with the intro playing, then one with the popover, menu and dialog open, then closed
-      for (const kind of ['intro', 'helpers', 'card']) {
+      // a second window with the What's new sheet open (4.6.13: there is no intro film), then one with the popover,
+      // menu and dialog open, then closed
+      for (const kind of ['whatsnew', 'helpers', 'card']) {
         const before = visible()
         const w2 = L.createWindow(); const ww = await waitWin(L.windows.length)
-        if (kind === 'intro') { await ww.ui.webContents.executeJavaScript(`playIntro(); 1`); await wait(1200) }
+        if (kind === 'whatsnew') { await skipIntro(ww); await ww.ui.webContents.executeJavaScript(`openWhatsNew(); 1`); await wait(1200); ok(await ww.ui.webContents.executeJavaScript(`!!document.querySelector('.popover.wn.show') && !document.getElementById('intro')`), "the What's new sheet is open, and no film") }
         if (kind === 'helpers') { await skipIntro(ww); await helpers(ww) }
         if (kind === 'card') { await skipIntro(ww); Updater.__showCard(); await wait(1500); ok(!!Updater.__card() && Updater.__card().isVisible(), 'the update card is up') }
         ww.win.close(); await wait(1500)
@@ -87,7 +88,7 @@ if (!CHILD) {
       ok(!!Updater.__card(), 'the update card stays while a Lumen window is still open')
       res.done = true; save(); clearTimeout(guard); app.exit(0); return
     }
-    if (CHILD === 'quit-helpers') { await helpers(w); Updater.__showCard(); await wait(1200); L.createWindow(); const w2 = await waitWin(2); await w2.ui.webContents.executeJavaScript(`playIntro(); 1`); await wait(800) }
+    if (CHILD === 'quit-helpers') { await helpers(w); Updater.__showCard(); await wait(1200); L.createWindow(); const w2 = await waitWin(2); await w2.ui.webContents.executeJavaScript(`openWhatsNew(); 1`); await wait(800) }
     if (CHILD === 'quit-download') { w.ses.downloadURL(base + 'slow.bin'); await wait(1500); ok(L.__downloads().some(d => d.state === 'progressing'), 'a download is running') ; await helpers(w) }
     if (CHILD === 'quit-unload') {
       const t = w.createTab(base, { active: true }); await wait(2000)

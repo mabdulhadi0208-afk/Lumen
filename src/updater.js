@@ -320,7 +320,7 @@ module.exports = MAS ? {
   REPO, MAS, start: () => {}, check: async () => off(), download: async () => {}, install: () => off(), setEnabled: () => {},
   __releaseInfo: releaseInfo, __sha256File: sha256File, closeCard: () => {}, whatsNew: () => off(), dismiss: () => off(), __showCard: () => {}, __card: () => null, later: () => {}, skip: () => {}, cancel: () => {}, isReady: () => false, getState: off, onState: () => () => {},
 } : {
-  REPO, MAS: false, start, check, download, install, setEnabled, closeCard, whatsNew, dismiss, __showCard: showCard, __card: () => (popup && !popup.isDestroyed() ? popup : null), __releaseInfo: releaseInfo, __sha256File: sha256File,
+  REPO, MAS: false, helpers: { REPO, sh, curl, sha256File }, start, check, download, install, setEnabled, closeCard, whatsNew, dismiss, __showCard: showCard, __card: () => (popup && !popup.isDestroyed() ? popup : null), __releaseInfo: releaseInfo, __sha256File: sha256File,
   later: () => { snoozedUntil = Date.now() + 2 * 3600000; hideCard() },
   skip: () => { skipVersion = state.latest; try { C.setSkipped(skipVersion) } catch {} hideCard() },
   cancel: () => { try { dlProc && dlProc.kill('SIGTERM') } catch {} set({ status: 'available', progress: 0 }) },

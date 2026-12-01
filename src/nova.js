@@ -47,7 +47,7 @@ function makeView(host, kind) {
   // a Nova surface never navigates anywhere and never opens windows
   wc.on('will-navigate', e => e.preventDefault())
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
-  wc.loadFile(path.join(ROOT, 'ui', kind === 'menu' ? 'menu.html' : kind === 'toast' ? 'toast.html' : 'dialog.html')).catch(() => {})
+  wc.loadFile(path.join((host && host.uiRoot) || ROOT, 'ui', kind === 'menu' ? 'menu.html' : kind === 'toast' ? 'toast.html' : 'dialog.html')).catch(() => {})
   return o
 }
 function fit(host, o) {
@@ -83,6 +83,18 @@ function restack(host) {
   for (const o of [n.menu, n.dialog]) if (o && o.attached) { fit(host, o); try { host.win.contentView.addChildView(o.view) } catch {} }
 }
 // load the menu surface ahead of time so the first right-click is instant
+// 4.7.0: the window's chrome went back to the built-in UI (src/liveui.js): its menu and spare dialog views are made
+// again, from the same UI as the chrome. Nothing is open over the page at that moment (the chrome had not come up).
+function reset(host) {
+  const n = host && host._nova; if (!n) return
+  try { if (n.menuState) closeMenu(host, 'reset') } catch {}
+  for (const k of ['menu', 'spare']) {
+    const o = n[k]; if (!o) continue
+    n[k] = null
+    try { host.win.contentView.removeChildView(o.view) } catch {}
+    destroy(o)
+  }
+}
 function prewarm(host) {
   try { if (NATIVE() || !host || host.win.isDestroyed()) return; const n = setup(host); if (!n.menu) n.menu = makeView(host, 'menu'); if (!n.spare) n.spare = makeView(host, 'dialog') } catch {}
 }
@@ -396,4 +408,4 @@ function retheme(host) {
   const th = theme(host)
   for (const o of [n.menu, n.dialog, n.spare, n.toast]) if (o && o.loaded && !o.failed) try { if (!o.view.webContents.isDestroyed()) o.view.webContents.send('nova:theme', th) } catch {}
 }
-module.exports = { configure, prewarm, popupMenu, closeMenu, novaDialog, closeDialog, restack, state, keycaps, toast, retheme }
+module.exports = { configure, prewarm, reset, popupMenu, closeMenu, novaDialog, closeDialog, restack, state, keycaps, toast, retheme }

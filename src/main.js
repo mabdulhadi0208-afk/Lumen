@@ -16,6 +16,7 @@ const Passkeys = require('./passkeys')
 const Translate = require('./translate')
 const Groups = require('./groups')
 const Nova = require('./nova')
+const LiveUI = require('./liveui')     // 4.7.0: live UI updates (ui/ and pages/ between releases)
 const BgSound = require('./bgsound')   // 4.6.14: sound only from the tab you are on
 const { Store: WStore } = require('./store')
 let wallpaperStore
@@ -484,6 +485,8 @@ const SET_SPARE_URL = /^lumen:\/\/(settings\/?(general|appearance|apps|ai|privac
 async function serveInternal(req) {
   const u = new URL(req.url)
   let file
+  // 4.7.0: a page that starts loading takes the newest verified UI bundle (src/liveui.js); its files then come from there
+  const ROOT = u.host === 'assets' ? LiveUI.root() : LiveUI.adopt()
   if (u.host === 'assets' && u.pathname === '/themes.js') { const f = path.join(ROOT, 'ui', 'themes.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets' && u.pathname === '/jelly.js') { const f = path.join(ROOT, 'ui', 'jelly.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets' && u.pathname === '/sounds.js') { const f = path.join(ROOT, 'ui', 'sounds.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
@@ -949,7 +952,7 @@ class BrowserWin {
     })
     this.ui.setBackgroundColor('#00000000')
     this.win.contentView.addChildView(this.ui)
-    this.ui.webContents.loadFile(path.join(ROOT, 'ui', 'index.html'), { query: { incognito: incognito ? '1' : '0', platform: process.platform } })
+    this.loadChrome(LiveUI.adopt())
     const fit = () => { const [w, h] = this.win.getContentSize(); this.ui.setBounds({ x: 0, y: 0, width: w, height: h }); if (this.fullscreenTab) this.layout() }
     fit()
     this.win.on('resize', fit)
@@ -996,6 +999,42 @@ class BrowserWin {
     this.ui.webContents.on('render-process-gone', () => { this._lastState = null; setTimeout(() => { if (!this.ui.webContents.isDestroyed()) this.ui.webContents.reload() }, 300) })
     this.ui.webContents.on('before-input-event', (e, input) => this.handleKeys(e, input))
     windows.push(this)
+  }
+
+  // ---- 4.7.0: the chrome comes from the built-in UI or a live UI bundle (src/liveui.js). From a bundle it must come up:
+  // load, keep its renderer, and draw its tabs within a few seconds. If not, it is loaded once more; a second failure
+  // marks the bundle bad and the window (its menus too) goes back to the built-in UI.
+  loadChrome(root) {
+    this.uiRoot = root
+    const wc = this.ui.webContents
+    const q = { query: { incognito: this.incognito ? '1' : '0', platform: process.platform } }
+    // a chrome loaded again (a retry, or the built-in UI after a bundle failed) gets the whole state once it is up
+    if ((this._chromeLoads = (this._chromeLoads || 0) + 1) > 1) wc.once('did-finish-load', () => { this._lastState = null; setTimeout(() => { if (!this.win.isDestroyed()) this.pushState() }, 60) })
+    if (!LiveUI.isLive(root)) { wc.loadFile(path.join(root, 'ui', 'index.html'), q).catch(() => {}); return }
+    this.uiTries = (this.uiTries || 0) + 1
+    LiveUI.loading(root)
+    const gen = this._uiGen = (this._uiGen || 0) + 1
+    let settled = false
+    const fail = why => {
+      if (settled || gen !== this._uiGen || wc.isDestroyed() || this.win.isDestroyed()) return
+      settled = true; clearTimeout(t); clearInterval(probe)
+      LiveUI.failed(root, why)
+      if (this.uiTries < 2) return this.loadChrome(root)   // once more
+      LiveUI.markBad(path.basename(root), why)
+      this.uiFallback = true
+      try { Nova.reset(this) } catch {}
+      this._lastState = null
+      this.loadChrome(LiveUI.BUILTIN)
+    }
+    const good = () => { if (settled || gen !== this._uiGen) return; settled = true; clearTimeout(t); clearInterval(probe); LiveUI.loaded(root) }
+    const t = setTimeout(() => fail('no tabs drawn in time'), +(process.env.LUMEN_LIVEUI_GUARD_MS || 9000))
+    const probe = setInterval(() => {
+      if (wc.isDestroyed() || settled) { clearInterval(probe); return }
+      wc.executeJavaScript(`document.querySelectorAll('.tab, .pin').length > 0 && typeof api === 'object'`).then(ok => { if (ok) good() }, () => {})
+    }, 400)
+    wc.once('did-fail-load', (e, code, desc, url, isMain) => { if (isMain !== false && code !== -3) fail('load failed: ' + desc) })
+    wc.once('render-process-gone', () => fail('the renderer went away'))
+    wc.loadFile(path.join(root, 'ui', 'index.html'), q).catch(() => {})
   }
 
   send(ch, data) { if (!this.ui.webContents.isDestroyed()) this.ui.webContents.send(ch, data) }
@@ -2371,6 +2410,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'split': { if (a[0] && a[0] !== w.activeId) { w.splitId = a[0]; w.layout(); w.pushState() } return }
       case 'unsplit': w.splitId = null; w.layout(); w.pushState(); return
       case 'tabMenu': return tabMenu(w, a[0])
+      case 'liveUI': return { ...LiveUI.info(), window: LiveUI.isLive(w.uiRoot) ? path.basename(w.uiRoot) : '', fallback: !!w.uiFallback }
       case 'soundMenu': return soundMenu(w, a[0], a[1])
       case 'bgKeep': { const x = w.tabs.get(a[0]); if (x) bgKeep(w, x, a[1]); return !!x }
       case 'bgAllowSite': return bgAllowSite(a[0], a[1] !== false)
@@ -3062,6 +3102,8 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         return null
       }
       case 'update': if (a[0] === 'check') return Updater.check(true); if (a[0] === 'install') return Updater.install(true); return Updater.getState()
+      case 'liveUI': return LiveUI.info()
+      case 'liveUICheck': return LiveUI.check().then(r => ({ result: r, ...LiveUI.info() }))
       case 'defaultBrowser': {
         if (a[0] === 'set') { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https') }
         return app.isDefaultProtocolClient('https')
@@ -3574,6 +3616,8 @@ process.on('unhandledRejection', err => { console.error('unhandled', err); log('
 app.whenReady().then(async () => {
   nativeTheme.themeSource = D.settings.get('theme') || 'system'
   Nova.configure({ accent: () => D.settings.get('accent'), motion: () => D.settings.get('motion'), sounds: () => D.settings.get('uiSounds') !== false, dark: () => nativeTheme.shouldUseDarkColors, log })
+  // 4.7.0: live UI updates, before the first window so a verified bundle from last time serves it
+  LiveUI.start({ helpers: Updater.helpers, log, enabled: () => !IS_MAS && !Updater.MAS && D.settings.get('autoUpdate') !== false })
   app.userAgentFallback = chromeUA(app.userAgentFallback)
   mainSession = session.fromPartition('persist:lumen')
   setupSession(mainSession)
@@ -3619,4 +3663,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

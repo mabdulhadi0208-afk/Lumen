@@ -1175,6 +1175,7 @@ async function about(m) {
     <div class="row updrow"><span class="updorb" id="udorb"></span><div class="grow"><div class="t" id="udt"></div><div class="d"><span id="ud">${desc(st)}</span></div><div class="bar hidden" id="udbar"><i></i></div></div><div class="updbtns"><button class="btn" id="chk">Check for updates</button><button class="btn primary ${st && st.status === 'ready' ? '' : 'hidden'}" id="rst">${ICONS.reload}Restart</button></div></div>
     ${row('Automatic updates', 'Download updates in the background and install them when you quit.', sw('autoUpdate', S.autoUpdate))}
     ${row(`What's new in ${esc(VERSION)}`, 'The changes in this version, in a short list. Lumen never plays it by itself.', '<button class="btn" id="wnrow">Show</button>')}
+    ${row('Interface refreshes', '<span id="lvd">Small changes to Lumen\'s look and pages arrive between versions, checked and verified, and show up in your next window or tab.</span>', '<span class="pill" id="lvp">Built in</span>')}
   </div>`}
   <div class="card"><h3>INSIDE LUMEN</h3>
     ${row('Engine', 'Chromium, the same engine as Google Chrome, so every site works the same.', '<span class="pill">Chromium</span>')}
@@ -1194,6 +1195,13 @@ async function about(m) {
   }
   if (MAS()) { $('#whatsnew').onclick = () => L.invoke('whatsNew'); return }
   paint(st)
+  // 4.7.0: live UI updates (src/liveui.js): which interface this Lumen serves new windows and pages from
+  L.invoke('liveUI').then(i => {
+    if (!i || !document.getElementById('lvp')) return
+    const when = i.at ? new Date(i.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''
+    $('#lvp').textContent = i.live ? 'Refreshed' + (when ? ' ' + when : '') : i.on ? 'Built in' : 'Off'
+    if (!i.on) $('#lvd').textContent = i.live ? 'Automatic updates are off, so Lumen keeps this refresh and does not look for newer ones.' : 'Turn on automatic updates to get small changes to Lumen\'s look and pages between versions.'
+  }).catch(() => {})
   $('#chk').onclick = async () => { paint({ status: 'checking' }); paint(await L.invoke('update', 'check')) }
   $('#rst').onclick = () => L.invoke('update', 'install')
   $('#whatsnew').onclick = () => L.invoke('whatsNew'); $('#wnrow').onclick = () => L.invoke('whatsNew')

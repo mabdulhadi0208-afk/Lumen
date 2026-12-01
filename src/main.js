@@ -457,6 +457,8 @@ async function setupExtensions() {
       removeWindow(win) { const w = windows.find(x => x.win === win); if (w) w.win.close() },
     })
     ElectronChromeExtensions.handleCRXProtocol(session.defaultSession)
+    // 4.6.12: where the extension layer differs from Chrome (src/extcompat.js)
+    try { require('./extcompat').install(extensions, { log }) } catch (e) { log('extension compat failed', e.message) }
     extensions.on('url-overrides-updated', () => {})
     extensions.on('browser-action-popup-created', popup => fitExtensionPopup(popup))
     await installChromeWebStore({

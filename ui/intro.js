@@ -23,16 +23,16 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.11',
+    version: '4.6.12',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'You are on camera.',
-    tagline: 'Google Meet, Zoom and every other site can ask for your camera and microphone again.',
+    title: 'Your extensions, at home.',
+    tagline: 'Stylish, Stylus, Dark Reader and other extensions that restyle pages work the way they do in Chrome.',
     items: [
-      { icon: 'camera', text: 'Fixed: Google Meet said "Permission needed" for your camera and microphone and never asked. Sites now ask, and Lumen asks you' },
-      { icon: 'layers', text: 'Present now shows a picker of your screens and windows, and if macOS is blocking Lumen\'s camera, microphone or screen, a card takes you to the right setting' },
-      { icon: 'shield', text: 'Settings, Site permissions: Allow, Ask or Block for each site\'s camera, microphone, location and more, and an emerald dot in the address bar while a tab uses them' },
-      { icon: 'check', text: 'Notifications, location, MIDI, clipboard, HID, USB, serial and Bluetooth devices all ask properly now' },
-      { icon: 'sparkle', text: 'A What\'s new opening where the lines rise in after the headline, like a shutter opening, and an update card whose notes come up in step' },
+      { icon: 'puzzle', text: 'Fixed: Stylish said it could not run on Google Classroom and other sites. An extension\'s button now resets when the tab goes to another page, like in Chrome' },
+      { icon: 'layers', text: 'Extensions can style the page and the frames inside it: a file, every frame or one frame, and take the style off again' },
+      { icon: 'search', text: 'Extensions find the right tab: the tab in this window, and tabs that match an address on any port' },
+      { icon: 'shield', text: 'An extension allowed on every site is told so when it asks, and it still only touches the sites it asked for' },
+      { icon: 'sparkle', text: 'A What\'s new opening where each new thing\'s icon is dealt onto its card one after another, and an update card whose progress bar fills smoothly' },
     ],
   }
 
@@ -722,6 +722,12 @@
     #intro .nw4 .lh .eyebrow{animation:nw4611 .9s cubic-bezier(.16,1,.3,1) .15s both}
     #intro .nw4 .lh .bigv{animation:nw4611 1.1s cubic-bezier(.16,1,.3,1) .3s both}
     #intro .nw4 .lh .lede{animation:nw4611 1s cubic-bezier(.16,1,.3,1) .55s both}
+  }
+  /* 4.6.12: the dealt cards. As each new-thing card lands, its icon slides in after it from the right, one card after
+     another, like cards dealt onto the table, then holds still. Transform and opacity only, once. */
+  @keyframes nw4612{from{opacity:0;transform:translateX(16px) rotate(-6deg)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw4 .bento .it .k{animation:nw4612 .9s cubic-bezier(.16,1,.3,1) calc(var(--sd, 1.3s) + .18s) both}
   }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}

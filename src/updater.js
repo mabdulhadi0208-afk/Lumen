@@ -7,11 +7,15 @@
 // - windows: silent NSIS install retried up to 4 times, always leaves a running Lumen
 // - fresh DMG installs are ad-hoc signed; the first update moves them to the cert-signed build so
 //   Keychain (saved passwords) and camera / mic permissions survive every later update
+// - 4.7.1: releases are signed with the Developer ID of team F44TV4P765 and notarized. The staged copy's signature is
+//   checked before the swap (src/signcheck.js): ad-hoc -> Developer ID is accepted, and once on the Developer ID
+//   Lumen only ever takes copies signed by that same team
 const { app, BrowserWindow, screen, powerMonitor } = require('electron')
 const { execFile, execFileSync, spawn } = require('child_process')
 const fs = require('fs')
 const path = require('path')
 const pkg = require('../package.json')
+const Sign = require('./signcheck')
 
 const REPO = (pkg.lumen && pkg.lumen.repo) || 'mabdulhadi0208-afk/lumen'
 const IS_WIN = process.platform === 'win32'
@@ -19,7 +23,7 @@ const ARCH = process.arch === 'arm64' ? 'arm64' : 'x64'
 const ZIP = `Lumen-mac-${ARCH}.zip`, DMG = `Lumen-mac-${ARCH}.dmg`, EXE = 'Lumen-win-x64.exe'
 const state = { notes: [], sha256: null, status: 'idle', latest: null, url: null, size: 0, progress: 0, bytes: 0, speed: 0, eta: 0, error: null, staged: null, isZip: true }
 let C = null, timer = null, popup = null, snoozedUntil = 0, skipVersion = null, polling = false, misses = 0, lastTag = null, lastCheck = 0, dlProc = null
-let adhoc = false, migrate = false, enabled = true
+let adhoc = false, migrate = false, enabled = true, selfSig = null
 const listeners = new Set()
 
 const semver = v => String(v).replace(/^v/, '').split('.').map(n => parseInt(n, 10) || 0)
@@ -194,6 +198,10 @@ async function download() {
     const staged = path.join(dir, 'Lumen.app'), sv = stagedVersion(staged)
     if (!sv || !same(sv, state.latest)) throw new Error(`unpacked version mismatch (${sv})`)
     await sh('xattr', ['-cr', staged]).catch(() => {})
+    // 4.7.1: the copy must carry a valid signature from Lumen's developer (or, before the Developer ID, ad-hoc)
+    const sig = await Sign.read(staged, { verify: true }).catch(() => null), sv2 = Sign.verdict(selfSig, sig)
+    if (!sv2.ok) { log('signature refused:', sv2.why, (sig && sig.detail) || ''); fs.rmSync(staged, { recursive: true, force: true }); throw new Error(`the new copy was thrown away because ${sv2.why}`) }
+    log('signature ok:', sv2.why)
     set({ staged, status: 'ready' }); log('staged', state.latest)
     if (migrate) return
     announce(false)
@@ -288,14 +296,18 @@ function start(ctx) {
     // 4.6.13: no toast over the page; the browser chrome's Update pill says "Updated to X.Y.Z" for a few seconds
     if (fs.existsSync(f)) { fs.rmSync(f); log('updated to', app.getVersion()) }
   } catch {}
-  // A fresh DMG install is ad-hoc signed (so Gatekeeper opens it). Updates are cert-signed (so Keychain and permissions survive).
+  // Builds without the Developer ID (forks; Lumen before 4.7.1): a fresh DMG install is ad-hoc signed (so Gatekeeper opens it). Updates are cert-signed (so Keychain and permissions survive).
   // Switch to the cert build of the SAME version right away, so no later update ever changes the app's identity.
-  if (process.platform === 'darwin' && bundlePath()) execFile('codesign', ['-dv', bundlePath()], (e, o, er) => { adhoc = /Signature=adhoc/.test((o || '') + (er || '')); if (adhoc) log('ad-hoc build detected, will switch to the stable-identity build') })
+  // 4.7.1: the same answer also says whether this copy carries the Developer ID (signcheck.js uses it)
+  if (process.platform === 'darwin' && bundlePath()) execFile('codesign', ['-dv', bundlePath()], (e, o, er) => { const t = (o || '') + (er || ''); adhoc = /Signature=adhoc/.test(t); if (!e || typeof e.code === 'number') selfSig = Sign.parse(t); if (adhoc) log('ad-hoc build detected, will switch to the stable-identity build'); else if (selfSig && selfSig.team === Sign.TEAM) log('signed with Developer ID', Sign.TEAM) })
   if (process.env.LUMEN_SELFTEST === 'swap') setTimeout(async () => {
     try {
       log('SELFTEST swap: staging a copy of myself')
       const dir = updDir(); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true })
       await sh('ditto', [bundlePath(), path.join(dir, 'Lumen.app')])
+      // 4.7.1: the release gate also checks the signature rules on a real Mac (it looks for this line)
+      const sig = await Sign.read(path.join(dir, 'Lumen.app'), { verify: true }).catch(() => null), sv = Sign.verdict(selfSig, sig)
+      log(sv.ok ? 'SELFTEST signature ok:' : 'SELFTEST signature refused:', sv.why)
       state.staged = path.join(dir, 'Lumen.app'); state.latest = 'v' + app.getVersion(); migrate = true
       await install(true)
     } catch (e) { log('SELFTEST failed', e.message) }
@@ -320,7 +332,7 @@ module.exports = MAS ? {
   REPO, MAS, start: () => {}, check: async () => off(), download: async () => {}, install: () => off(), setEnabled: () => {},
   __releaseInfo: releaseInfo, __sha256File: sha256File, closeCard: () => {}, whatsNew: () => off(), dismiss: () => off(), __showCard: () => {}, __card: () => null, later: () => {}, skip: () => {}, cancel: () => {}, isReady: () => false, getState: off, onState: () => () => {},
 } : {
-  REPO, MAS: false, helpers: { REPO, sh, curl, sha256File }, start, check, download, install, setEnabled, closeCard, whatsNew, dismiss, __showCard: showCard, __card: () => (popup && !popup.isDestroyed() ? popup : null), __releaseInfo: releaseInfo, __sha256File: sha256File,
+  REPO, MAS: false, helpers: { REPO, sh, curl, sha256File, Sign }, start, check, download, install, setEnabled, closeCard, whatsNew, dismiss, __showCard: showCard, __card: () => (popup && !popup.isDestroyed() ? popup : null), __releaseInfo: releaseInfo, __sha256File: sha256File,
   later: () => { snoozedUntil = Date.now() + 2 * 3600000; hideCard() },
   skip: () => { skipVersion = state.latest; try { C.setSkipped(skipVersion) } catch {} hideCard() },
   cancel: () => { try { dlProc && dlProc.kill('SIGTERM') } catch {} set({ status: 'available', progress: 0 }) },

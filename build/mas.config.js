@@ -16,6 +16,8 @@ module.exports = {
     target: undefined,
     identity: undefined,
     hardenedRuntime: false,
+    entitlements: undefined,        // 4.7.1: the Developer ID entitlements are not for the store build
+    entitlementsInherit: undefined,
     category: 'public.app-category.productivity',
     ...(BUILD ? { bundleVersion: BUILD } : {}),
   },

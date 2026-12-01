@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Developer ID build (hardened runtime, notarized), used for the app and every helper inside it.
+     allow-jit / allow-unsigned-executable-memory: V8 and WebAssembly in an Electron (Chromium) browser.
+     disable-library-validation: macOS loads virtual camera (CoreMediaIO) and audio plug-ins from other developers
+     into the browser when a website uses the camera or microphone.
+     camera / audio-input / location: websites the person allows (getUserMedia, geolocation).
+     Bluetooth, USB, HID and screen sharing need no entitlement outside the sandbox (only Info.plist strings and TCC).
+     No Apple Events: Lumen does not script other apps. -->
 <plist version="1.0">
 <dict>
   <key>com.apple.security.cs.allow-jit</key><true/>

@@ -3,6 +3,8 @@
 // Why: Electron's safeStorage keeps its key in the macOS Keychain, and the Keychain only hands that key to the same
 // code signature that saved it. Lumen's releases are ad-hoc signed, so every update has a new signature, and macOS
 // may refuse the new build the old key. Everything encrypted with safeStorage alone could then never be opened again.
+// 4.7.1: releases are signed with the Developer ID of team F44TV4P765, so from then on the Keychain sees every update
+// as the same app; the move from ad-hoc may still ask once. Nothing below changes for it.
 //
 // The vault key is wrapped with safeStorage ("ss"; on Windows this is DPAPI, tied to the user, not the build).
 // The owner chose (4.4.23) not to keep a second, signature-free Keychain copy, because any program running as the

@@ -1,4 +1,4 @@
-/* What's new in Lumen, the list (4.7.0).
+/* What's new in Lumen, the list (4.7.1).
    The owner removed the intro on 2026-12-01 ("also remove the intro"): Lumen plays no film of its own any more. No
    first-run intro, no What's new film after an update, no full-screen arrival after the update restart. Launch goes
    straight to the browser. After an update the Update pill says "Updated to X.Y.Z" for a few seconds (ui.js
@@ -7,16 +7,15 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const WHATS_NEW = {
-    version: '4.7.0',
+    version: '4.7.1',
     // the sheet's headline and the line under it: both from this release
-    title: 'Fresh, without the wait.',
-    tagline: 'Small changes to how Lumen looks now reach you between versions, with no restart.',
+    title: 'Signed, sealed, yours.',
+    tagline: 'Lumen now carries its developer\'s signature and Apple\'s notarization.',
     items: [
-      { icon: 'sparkle', text: 'Fixes and touches to Lumen\'s look and its pages arrive on their own between versions, as fast as the website' },
-      { icon: 'tabs', text: 'Nothing changes under you: the next window or tab you open has them, and what is open stays as it is' },
-      { icon: 'shield', text: 'Every file is checked against its fingerprint before it is used, and only the interface ever changes this way' },
-      { icon: 'reload', text: 'If a refreshed interface ever fails to come up, Lumen goes back to the one built in and never uses that refresh again' },
-      { icon: 'info', text: 'Settings, About shows when the interface was last refreshed. It follows Automatic updates' },
+      { icon: 'shield', text: 'Lumen is now signed and notarized by its developer, so macOS opens it without warnings' },
+      { icon: 'camera', text: 'Permissions like camera, microphone and screen sharing stay granted across updates. macOS may ask one last time after this one' },
+      { icon: 'check', text: 'Before an update is installed, Lumen checks it is signed by its developer, and throws away any copy that is not' },
+      { icon: 'lock', text: 'Saved passwords stay unlocked across updates too: macOS knows every new version is the same Lumen' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

@@ -23,7 +23,8 @@ jobs:
     # With the repository variable USE_SELF_HOSTED=true the job runs on the owner's own Mac instead (labels self-hosted,
     # macOS, ARM64, lumen-builder); the release gate then tests the arm64 build, the one that matches that chip.
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","macOS","ARM64","lumen-builder"]') || 'macos-15-intel' }}
-    timeout-minutes: 90
+    # 4.7.1: room for Apple's notary service (two apps and two DMGs); each notarizing step has its own limit below
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,15 +43,22 @@ jobs:
         env:
           P12_BASE64: ${{ secrets.MAC_CERT_P12 }}
           P12_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-          DEVID_P12: ${{ secrets.MAC_DEVID_P12 }}
-          DEVID_PASSWORD: ${{ secrets.MAC_DEVID_PASSWORD }}
+          # 4.7.1: the Developer ID comes from CSC_LINK (base64 .p12) and CSC_KEY_PASSWORD; the older names still work.
+          # They are only read here, never handed to electron-builder, so the app is signed exactly once (by osx-sign below).
+          DEVID_P12: ${{ secrets.CSC_LINK || secrets.MAC_DEVID_P12 }}
+          DEVID_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD || secrets.MAC_DEVID_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD || secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           # Apple Developer ID: the real thing. Signed with the hardened runtime and notarized by Apple, so Lumen opens with no warnings.
-          if [ -n "$DEVID_P12" ] && [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
-            echo "$DEVID_P12" | base64 --decode > devid.p12
+          # A certificate without everything notarizing needs is a broken setup: fail, never ship it signed but not notarized.
+          if [ -n "$DEVID_P12" ] && { [ -z "$APPLE_ID" ] || [ -z "$APPLE_APP_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; }; then
+            echo "::error::CSC_LINK is set but APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD or APPLE_TEAM_ID is missing, so the build could not be notarized"; exit 1
+          fi
+          if [ -n "$DEVID_P12" ]; then
+            # base64, with or without line breaks or a data: prefix
+            printf '%s' "$DEVID_P12" | sed -E 's/^data:[^,]*base64,//' | tr -d ' \r\n' | base64 --decode > devid.p12 || { echo "::error::CSC_LINK is not a base64 .p12"; exit 1; }
             security delete-keychain build.keychain 2>/dev/null || true
             security create-keychain -p temp build.keychain
             security default-keychain -s build.keychain
@@ -61,7 +69,8 @@ jobs:
             security import devid.p12 -k build.keychain -P "$DEVID_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
             security set-key-partition-list -S apple-tool:,apple: -s -k temp build.keychain >/dev/null
             ID=$(security find-identity -v -p codesigning build.keychain | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)".*/\1/')
-            [ -n "$ID" ] || { echo "MAC_DEVID_P12 does not contain a Developer ID Application certificate"; security find-identity -v build.keychain; exit 1; }
+            [ -n "$ID" ] || { echo "::error::CSC_LINK does not contain a Developer ID Application certificate"; security find-identity -v -p codesigning build.keychain | sed -E 's/[0-9A-F]{40}/<hash>/'; exit 1; }
+            case "$ID" in *"($APPLE_TEAM_ID)"*) ;; *) echo "::error::the certificate's team does not match APPLE_TEAM_ID"; exit 1;; esac
             echo "SIGN_ID=$ID" >> $GITHUB_ENV
             echo "SIGN_MODE=devid" >> $GITHUB_ENV
             echo "Developer ID certificate imported: $ID"
@@ -82,32 +91,35 @@ jobs:
           else
             echo "SIGN_ID=-" >> $GITHUB_ENV
             echo "SIGN_MODE=adhoc" >> $GITHUB_ENV
-            echo "no MAC_CERT_P12 secret, using ad-hoc signing"
+            echo "::warning::no CSC_LINK secret (a fork?): ad-hoc signing, not notarized"
           fi
 
-      - name: Package, sign and zip (Apple Silicon and Intel)
+      - name: Package, sign, notarize and zip (Apple Silicon and Intel)
+        timeout-minutes: 100
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD || secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          set -e
           npx electron-builder --mac dir --arm64 --x64 --publish never
-          notarize() {   # $1 = file to submit; fails the build unless Apple accepts it
-            xcrun notarytool submit "$1" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --output-format json > notary.json || { cat notary.json; exit 1; }
-            cat notary.json; echo
-            grep -q '"status" *: *"Accepted"' notary.json || { ID=$(sed -E 's/.*"id" *: *"([^"]+)".*/\1/' notary.json); xcrun notarytool log "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" || true; echo "Apple did not accept $1"; exit 1; }
-          }
           for ARCH in arm64 x64; do
             if [ "$ARCH" = "arm64" ]; then APP=dist/mac-arm64/Lumen.app; else APP=dist/mac/Lumen.app; fi
             test -d "$APP" || { echo "missing $APP"; ls dist; exit 1; }
             if [ "$SIGN_MODE" = "devid" ]; then
               xattr -cr "$APP"
+              # every Mach-O inside (Electron Framework, the helpers, dylibs, chrome_crashpad_handler, any .node) and then the
+              # app: Developer ID, hardened runtime, secure timestamp, build/entitlements.mac.plist
               node -e "require('@electron/osx-sign').signAsync({ app: process.argv[1], identity: process.env.SIGN_ID, keychain: 'build.keychain', optionsForFile: () => ({ hardenedRuntime: true, entitlements: 'build/entitlements.mac.plist' }) }).then(() => console.log('signed with Developer ID'), e => { console.error(e); process.exit(1) })" "$APP"
               codesign --verify --deep --strict "$APP"
+              codesign -dv "$APP" 2>&1 | grep -q "TeamIdentifier=$APPLE_TEAM_ID" || { echo "::error::$APP is not signed by team $APPLE_TEAM_ID"; exit 1; }
+              codesign -dv "$APP" 2>&1 | grep -q "(runtime)" || { echo "::error::$APP has no hardened runtime"; exit 1; }
               ditto -c -k --sequesterRsrc --keepParent "$APP" "notarize-$ARCH.zip"
-              notarize "notarize-$ARCH.zip"; rm -f "notarize-$ARCH.zip"
+              bash .github/ci/notarize.sh "notarize-$ARCH.zip"; rm -f "notarize-$ARCH.zip"
+              # staple the app itself, so the zip the updater installs carries the ticket (a zip cannot be stapled)
               xcrun stapler staple "$APP"
+              xcrun stapler validate "$APP"
             elif [ "$SIGN_ID" = "-" ]; then
               codesign --force --deep --sign - "$APP"
             else
@@ -122,6 +134,8 @@ jobs:
           ls -la dist/*.zip
 
       - name: Release gate for the zips (signatures, and the app updates itself and stays up)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -e
           # test the build that matches this runner's chip
@@ -130,6 +144,21 @@ jobs:
           codesign --verify --deep --strict dist/mac-arm64/Lumen.app && echo "arm64 zip app signature valid"
           codesign --verify --deep --strict "$APP" && echo "zip app signature valid"
           if [ "$SIGN_MODE" = "selfsigned" ]; then codesign -d -r- "$APP" 2>&1 | grep -qi "certificate leaf = H\"$LEAF\"" && echo "zip app has the pinned identity" || { echo "zip app is not cert-signed"; exit 1; }; fi
+          if [ "$SIGN_MODE" = "devid" ]; then
+            # what the updater installs: unzip each published zip and check the app inside is the notarized Developer ID one
+            if [ "$(uname -m)" = "arm64" ]; then HOSTARCH=arm64; else HOSTARCH=x64; fi
+            for ARCH in arm64 x64; do
+              Z=$(mktemp -d); ditto -x -k "dist/Lumen-mac-$ARCH.zip" "$Z"
+              codesign --verify --deep --strict "$Z/Lumen.app"
+              codesign -dv "$Z/Lumen.app" 2>&1 | grep -q "TeamIdentifier=$APPLE_TEAM_ID" || { echo "$ARCH zip app is not signed by team $APPLE_TEAM_ID"; exit 1; }
+              xcrun stapler validate "$Z/Lumen.app" || { echo "$ARCH zip app has no notarization ticket"; exit 1; }
+              # Gatekeeper's verdict, for the build that matches this runner's chip
+              if [ "$ARCH" = "$HOSTARCH" ]; then
+                spctl -a -t exec -vv "$Z/Lumen.app" 2>&1 | tee spctl.txt; grep -q "accepted" spctl.txt && grep -qi "Notarized Developer ID" spctl.txt || { echo "Gatekeeper does not accept the $ARCH zip app"; exit 1; }
+              fi
+              echo "$ARCH zip: Developer ID $APPLE_TEAM_ID, notarized, stapled"; rm -rf "$Z"
+            done
+          fi
           # real update test: install, launch, make it update itself (swap + relaunch), make sure it stays up
           V=$(node -p "require('./package.json').version"); L=~/Library/Logs/Lumen
           rm -rf /Applications/Lumen.app "$L"; ditto "$APP" /Applications/Lumen.app
@@ -143,6 +172,9 @@ jobs:
           sleep 15
           kill -0 $P2 2>/dev/null && echo "still running 15s after the update" || { echo "app QUIT after updating"; cat $L/update.log $L/lumen.log; exit 1; }
           [ "$(grep -c "boot $V" $L/lumen.log)" -ge 2 ] && echo "booted twice, version $V" || { echo "expected two boots"; cat $L/lumen.log; exit 1; }
+          # 4.7.1: the updater's signature rules (src/signcheck.js) took the signed copy
+          if [ "$SIGN_MODE" = "devid" ]; then grep -q "SELFTEST signature ok: Developer ID $APPLE_TEAM_ID" $L/lumen.log && echo "updater accepts the Developer ID copy" || { echo "updater did not accept the Developer ID copy"; grep -i signature $L/lumen.log || true; exit 1; }
+          else grep -q "SELFTEST signature ok:" $L/lumen.log && echo "updater accepts the copy" || { echo "updater did not accept the copy"; grep -i signature $L/lumen.log || true; exit 1; }; fi
           grep -i "UNCAUGHT\|UNHANDLED" $L/lumen.log && { echo "errors in log"; echo "----- lumen.log"; cat $L/lumen.log; echo "----- update.log"; cat $L/update.log; exit 1; } || echo "no errors in log"
           echo "----- lumen.log"; cat $L/lumen.log; echo "----- update.log"; cat $L/update.log
           kill -TERM $P2; sleep 4
@@ -172,7 +204,8 @@ jobs:
             echo
             echo "| | |"
             echo "|---|---|"
-            echo "| **Mac** | Download [Lumen-mac-arm64.dmg]($DL/Lumen-mac-arm64.dmg) (Apple Silicon) or [Lumen-mac-x64.dmg]($DL/Lumen-mac-x64.dmg) (Intel), drag Lumen to Applications, right-click and Open the first time. |"
+            if [ "$SIGN_MODE" = "devid" ]; then OPEN="and open it. Lumen is signed by its developer and notarized by Apple, so macOS opens it without warnings."; else OPEN="right-click and Open the first time."; fi
+            echo "| **Mac** | Download [Lumen-mac-arm64.dmg]($DL/Lumen-mac-arm64.dmg) (Apple Silicon) or [Lumen-mac-x64.dmg]($DL/Lumen-mac-x64.dmg) (Intel), drag Lumen to Applications, $OPEN |"
             echo "| **Windows** | Run [Lumen-win-x64.exe]($DL/Lumen-win-x64.exe) (SmartScreen: More info, Run anyway). |"
             echo "| **Already installed?** | Lumen updates itself. |"
           } > notes.md
@@ -189,19 +222,15 @@ jobs:
             dist/Lumen-identity.txt
           make_latest: true
           body_path: notes.md
-      - name: DMGs, after the zips are out (time limits on hdiutil, retries)
+      - name: DMGs, after the zips are out (time limits on hdiutil, retries, notarized)
+        timeout-minutes: 120
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD || secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           LIMIT="$GITHUB_WORKSPACE/.github/ci/limit.sh"
-          notarize() {   # $1 = file to submit; fails the build unless Apple accepts it
-            xcrun notarytool submit "$1" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait --output-format json > notary.json || { cat notary.json; exit 1; }
-            cat notary.json; echo
-            grep -q '"status" *: *"Accepted"' notary.json || { ID=$(sed -E 's/.*"id" *: *"([^"]+)".*/\1/' notary.json); xcrun notarytool log "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" || true; echo "Apple did not accept $1"; exit 1; }
-          }
           for ARCH in arm64 x64; do
             if [ "$ARCH" = "arm64" ]; then APP=dist/mac-arm64/Lumen.app; else APP=dist/mac/Lumen.app; fi
             test -d "$APP" || { echo "missing $APP"; ls dist; exit 1; }
@@ -260,13 +289,16 @@ jobs:
             done; fi
             [ "$ok" = 1 ] || { echo "could not create the $ARCH DMG"; exit 1; }
             if [ "$SIGN_MODE" = "devid" ]; then
-              codesign --force --timestamp --sign "$SIGN_ID" "dist/Lumen-mac-$ARCH.dmg"
-              notarize "dist/Lumen-mac-$ARCH.dmg"
-              xcrun stapler staple "dist/Lumen-mac-$ARCH.dmg"
+              codesign --force --timestamp --keychain build.keychain --sign "$SIGN_ID" "dist/Lumen-mac-$ARCH.dmg"
+              bash .github/ci/notarize.sh "dist/Lumen-mac-$ARCH.dmg" || exit 1
+              xcrun stapler staple "dist/Lumen-mac-$ARCH.dmg" || exit 1
+              xcrun stapler validate "dist/Lumen-mac-$ARCH.dmg" || exit 1
             fi
           done
           ls -la dist/*.dmg
       - name: Release gate for the DMGs (refuse to publish broken files)
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -e
           if [ "$(uname -m)" = "arm64" ]; then DMG=dist/Lumen-mac-arm64.dmg; else DMG=dist/Lumen-mac-x64.dmg; fi
@@ -274,6 +306,7 @@ jobs:
           if [ "$SIGN_MODE" = "devid" ]; then
             spctl -a -t exec -vv "$MNT/Lumen.app" 2>&1 | tee spctl.txt; grep -q "accepted" spctl.txt && grep -qi "Notarized Developer ID" spctl.txt && echo "Gatekeeper accepts the app: notarized Developer ID" || { echo "Gatekeeper does not accept the app"; hdiutil detach -quiet "$MNT"; exit 1; }
             xcrun stapler validate "$DMG" && echo "dmg has its notarization ticket"
+            codesign -dv "$MNT/Lumen.app" 2>&1 | grep -q "TeamIdentifier=$APPLE_TEAM_ID" && echo "dmg app is signed by team $APPLE_TEAM_ID" || { echo "dmg app is not signed by team $APPLE_TEAM_ID"; hdiutil detach -quiet "$MNT"; exit 1; }
           else
             codesign -dv "$MNT/Lumen.app" 2>&1 | grep -q 'Signature=adhoc' && echo "dmg app is ad-hoc (right-click, Open works)" || { echo "dmg app is not ad-hoc"; hdiutil detach -quiet "$MNT"; exit 1; }
           fi

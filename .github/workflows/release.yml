@@ -13,11 +13,22 @@ permissions:
 jobs:
   mac:
     # Intel runner: GitHub's Apple Silicon Mac runners are often out of capacity. Intel builds both architectures.
-    runs-on: macos-15-intel
+    # With the repository variable USE_SELF_HOSTED=true the job runs on the owner's own Mac instead (labels self-hosted,
+    # macOS, ARM64, lumen-builder); the release gate then tests the arm64 build, the one that matches that chip.
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && fromJSON('["self-hosted","macOS","ARM64","lumen-builder"]') || 'macos-15-intel' }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci --no-audit --no-fund
 
       - name: Import signing certificate (stable identity so Keychain and permissions survive updates)
@@ -33,6 +44,7 @@ jobs:
           # Apple Developer ID: the real thing. Signed with the hardened runtime and notarized by Apple, so Lumen opens with no warnings.
           if [ -n "$DEVID_P12" ] && [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
             echo "$DEVID_P12" | base64 --decode > devid.p12
+            security delete-keychain build.keychain 2>/dev/null || true
             security create-keychain -p temp build.keychain
             security default-keychain -s build.keychain
             security list-keychains -d user -s build.keychain
@@ -49,6 +61,7 @@ jobs:
             rm -f devid.p12
           elif [ -n "$P12_BASE64" ]; then
             echo "$P12_BASE64" | base64 --decode > cert.p12
+            security delete-keychain build.keychain 2>/dev/null || true
             security create-keychain -p temp build.keychain
             security default-keychain -s build.keychain
             security unlock-keychain -p temp build.keychain
@@ -184,10 +197,10 @@ jobs:
           mkdir -p "$HOME/Library/Application Support/Lumen"
           echo '{"introSeen":true,"autoUpdate":false}' > "$HOME/Library/Application Support/Lumen/settings.json"
           (LUMEN_SELFTEST=swap /Applications/Lumen.app/Contents/MacOS/Lumen >/dev/null 2>&1 &); sleep 4
-          P1=$(pgrep -f "/Applications/Lumen.app/Contents/MacOS/Lumen" | head -1); [ -n "$P1" ] && echo "app launched (pid $P1)" || { echo "app did not launch"; cat $L/lumen.log || true; exit 1; }
+          P1=$(pgrep -u "$(id -u)" -f "/Applications/Lumen.app/Contents/MacOS/Lumen" | head -1); [ -n "$P1" ] && echo "app launched (pid $P1)" || { echo "app did not launch"; cat $L/lumen.log || true; exit 1; }
           sleep 30
           grep -q "launched OK" $L/update.log && echo "update swap relaunched the app" || { echo "swap did not relaunch"; cat $L/update.log $L/lumen.log || true; exit 1; }
-          P2=$(pgrep -f "/Applications/Lumen.app/Contents/MacOS/Lumen" | head -1); [ -n "$P2" ] && [ "$P2" != "$P1" ] && echo "new process after update (pid $P2)" || { echo "no new process after update"; cat $L/update.log $L/lumen.log; exit 1; }
+          P2=$(pgrep -u "$(id -u)" -f "/Applications/Lumen.app/Contents/MacOS/Lumen" | head -1); [ -n "$P2" ] && [ "$P2" != "$P1" ] && echo "new process after update (pid $P2)" || { echo "no new process after update"; cat $L/update.log $L/lumen.log; exit 1; }
           sleep 15
           kill -0 $P2 2>/dev/null && echo "still running 15s after the update" || { echo "app QUIT after updating"; cat $L/update.log $L/lumen.log; exit 1; }
           [ "$(grep -c "boot $V" $L/lumen.log)" -ge 2 ] && echo "booted twice, version $V" || { echo "expected two boots"; cat $L/lumen.log; exit 1; }
@@ -204,12 +217,29 @@ jobs:
             dist/Lumen-mac-*.zip
             dist/Lumen-identity.txt
 
+      - name: Put the Mac's own keychain back (self-hosted runner only)
+        if: always() && runner.environment == 'self-hosted'
+        run: |
+          security delete-keychain build.keychain 2>/dev/null || true
+          security list-keychains -d user -s login.keychain
+          security default-keychain -s login.keychain
+          rm -f devid.p12 cert.p12
+
   windows:
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci --no-audit --no-fund
       - run: npx electron-builder --win --publish never
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }

@@ -6,6 +6,8 @@ const {
 const fs = require('fs')
 const path = require('path')
 const D = require('./data')
+const Perms = require('./perms').create(D.permissions, { blockNotifications: () => D.settings.get('blockNotifications') })
+try { Perms.migrate() } catch {}
 const Sync = require('./sync')
 const Importer = require('./importer')
 const Updater = require('./updater')
@@ -265,13 +267,15 @@ function setupSession(ses, { incognito = false } = {}) {
     cb({ requestHeaders: h })
   })
   ses.setPermissionRequestHandler(onPermissionRequest)
-  ses.setPermissionCheckHandler((wc, permission, origin) => {
-    if (['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'background-sync'].includes(permission)) return true
-    try { return (D.permissions.get()[new URL(origin).origin] || {})[permission] === 'allow' } catch { return false }
-  })
-  ses.setDisplayMediaRequestHandler((req, cb) => {
-    desktopCapturer.getSources({ types: ['screen', 'window'] }).then(src => cb(src[0] ? { video: src[0], audio: isMac ? undefined : 'loopback' } : {})).catch(() => cb({}))
-  }, { useSystemPicker: true })
+  // 4.6.11: the check reads exactly what the request writes (src/perms.js)
+  ses.setPermissionCheckHandler((wc, permission, origin, details) => Perms.check(permission, origin || (details && details.requestingUrl) || '', details || {}))
+  // screen sharing: macOS 15 and later show the system picker (the handler is not called); everywhere else Lumen's
+  // own picker of screens and windows, never a silent share of the first screen
+  ses.setDisplayMediaRequestHandler((req, cb) => { onDisplayMedia(req, cb) }, { useSystemPicker: true })
+  // HID, serial, USB and Bluetooth: a chooser card instead of failing silently (or, for Bluetooth, taking the first device)
+  ses.on('select-hid-device', (e, d, cb) => { e.preventDefault(); chooseDevice(d.frame ? webContents.fromFrame(d.frame) : null, 'hid', (d.deviceList || []).map(x => ({ id: x.deviceId, name: x.name || x.productName || 'HID device' })), cb) })
+  ses.on('select-usb-device', (e, d, cb) => { e.preventDefault(); chooseDevice(d.frame ? webContents.fromFrame(d.frame) : null, 'usb', (d.deviceList || []).map(x => ({ id: x.deviceId, name: x.productName || x.manufacturerName || 'USB device' })), cb) })
+  ses.on('select-serial-port', (e, list, wc, cb) => { e.preventDefault(); chooseDevice(wc, 'serial', (list || []).map(x => ({ id: x.portId, name: x.displayName || x.portName || 'Serial port' })), id => cb(id || '')) })
   ses.on('will-download', onDownload)
   ses.setSpellCheckerEnabled(true)
   if (blocker && D.settings.get('adblock')) { try { blocker.enableBlockingInSession(ses) } catch {} }
@@ -507,9 +511,46 @@ const PERM_LABEL = {
   'display-capture': 'see your screen', 'idle-detection': 'know when you are away', 'window-management': 'manage windows on your screens',
   hid: 'use HID devices', serial: 'use serial ports', usb: 'use USB devices', 'storage-access': 'use cookies across sites', 'top-level-storage-access': 'use cookies across sites',
 }
-const AUTO_ALLOW = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'openExternal', 'fileSystem', 'speaker-selection']
+const AUTO_ALLOW = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'openExternal', 'fileSystem', 'speaker-selection', 'background-sync']
 let promptSeq = 0
 const pendingPrompts = new Map()
+
+// 4.6.11: macOS can block Lumen itself (System Settings, Privacy and Security). Then the site gets nothing even after
+// you allowed it, so Lumen says so plainly, with a button that opens the right pane. Stubbed in test/perms4611.js.
+let macMedia = {
+  isMac,
+  status: dev => systemPreferences.getMediaAccessStatus(dev),
+  ask: dev => systemPreferences.askForMediaAccess(dev),
+  open: url => shell.openExternal(url),
+}
+const MAC_PANE = { camera: 'Privacy_Camera', microphone: 'Privacy_Microphone', screen: 'Privacy_ScreenCapture' }
+const MAC_WHAT = { camera: 'camera', microphone: 'microphone', screen: 'screen recording' }
+const macBlockedShown = new Map()
+function macBlockedCard(w, dev) {
+  const url = 'x-apple.systempreferences:com.apple.preference.security?' + MAC_PANE[dev]
+  // one card at a time per device: a site that retries in a loop does not stack them up
+  if (macBlockedShown.get(dev) > Date.now() - 8000) return Promise.resolve(false)
+  macBlockedShown.set(dev, Date.now())
+  log('permissions: macOS blocks ' + dev)
+  return novaDialog(w, {
+    type: 'warning', kind: 'macblocked', icon: dev === 'screen' ? 'screen' : dev === 'camera' ? 'camera' : 'mic', buttons: ['Open System Settings', 'Not now'], defaultId: 0, cancelId: 1,
+    message: `macOS is blocking Lumen's ${MAC_WHAT[dev]}`,
+    detail: `The site is allowed, but macOS has turned ${MAC_WHAT[dev]} off for Lumen. Turn Lumen on in System Settings, Privacy and Security, ${dev === 'screen' ? 'Screen and System Audio Recording' : dev === 'camera' ? 'Camera' : 'Microphone'}, then reload the page.`,
+  }).then(r => { if (r.response === 0) { try { macMedia.open(url) } catch {} return true } return false }, () => false)
+}
+// after the site is allowed: make sure macOS lets Lumen use the devices too
+async function macMediaOK(w, devs) {
+  if (!macMedia.isMac) return true
+  let ok = true
+  for (const dev of devs) {
+    let st = 'granted'; try { st = macMedia.status(dev) } catch {}
+    if (st === 'granted') continue
+    if (st === 'not-determined' && dev !== 'screen') { let yes = false; try { yes = await macMedia.ask(dev) } catch {} if (yes) continue }
+    else if (st === 'not-determined') continue   // macOS asks by itself the first time Lumen captures the screen
+    ok = false; macBlockedCard(w, dev)
+  }
+  return ok
+}
 
 function onPermissionRequest(wc, permission, callback, details) {
   if (AUTO_ALLOW.includes(permission)) {
@@ -520,40 +561,105 @@ function onPermissionRequest(wc, permission, callback, details) {
     }
     return callback(true)
   }
+  // getDisplayMedia: Lumen's screen picker (or the macOS one) is where you choose, so no second question here
+  if (permission === 'display-capture') return callback(true)
   let origin
   try { origin = new URL(details.requestingUrl || wc.getURL()).origin } catch { return callback(false) }
-  const key = permission === 'media' ? 'media-' + ((details.mediaTypes || []).sort().join('+') || 'av') : permission
   if (permission === 'notifications' && D.settings.get('blockNotifications')) return callback(false)
-  const saved = (D.permissions.get()[origin] || {})[key]
-  const finish = async ok => {
-    if (ok && permission === 'media' && isMac) {
-      try {
-        for (const t of details.mediaTypes || []) {
-          const dev = t === 'video' ? 'camera' : 'microphone'
-          if (systemPreferences.getMediaAccessStatus(dev) !== 'granted') ok = ok && await systemPreferences.askForMediaAccess(dev)
-        }
-      } catch {}
-    }
-    callback(!!ok)
-  }
-  if (saved) return finish(saved === 'allow')
+  const keys = Perms.keysFor(permission, details)
+  const types = permission === 'media' ? Perms.typesOf(details) : []
   const w = winForWc(wc.id)
+  const finish = async ok => {
+    if (ok && permission === 'media') ok = await macMediaOK(w, types.map(t => t === 'video' ? 'camera' : 'microphone'))
+    try { callback(!!ok) } catch {}
+  }
+  const st = Perms.stateOfKeys(origin, keys)
+  if (st !== 'ask') return finish(st === 'allow')
   if (!w) return callback(false)
   let label = PERM_LABEL[permission] || ('use ' + permission)
-  if (permission === 'media') {
-    const t = details.mediaTypes || []
-    label = t.includes('video') && t.includes('audio') ? 'use your camera and microphone' : t.includes('video') ? 'use your camera' : 'use your microphone'
-  }
+  if (permission === 'media') label = types.includes('video') && types.includes('audio') ? 'use your camera and microphone' : types.includes('video') ? 'use your camera' : 'use your microphone'
   const id = ++promptSeq
-  pendingPrompts.set(id, ans => {
-    if (ans.remember) {
-      const all = D.permissions.get(); all[origin] = { ...(all[origin] || {}), [key]: ans.allow ? 'allow' : 'deny' }; D.permissions.set(all)
-    }
-    finish(ans.allow)
-  })
+  pendingPrompts.set(id, ans => { Perms.remember(origin, keys, !!ans.allow, !!ans.remember); finish(ans.allow) })
   const tab = w.tabByWc(wc.id)
-  w.send('prompt', { id, kind: 'permission', tabId: tab && tab.id, host: new URL(origin).host, text: label })
+  w.send('prompt', { id, kind: 'permission', tabId: tab && tab.id, host: new URL(origin).host, text: label, keys })
 }
+
+// ---------------------------------------------------------------- screen sharing and device choosers (4.6.11)
+async function onDisplayMedia(req, cb) {
+  const done = v => { try { cb(v) } catch {} }
+  const wc = (() => { try { return req.frame ? webContents.fromFrame(req.frame) : null } catch { return null } })()
+  const w = (wc && winForWc(wc.id)) || lastFocused()
+  if (!w) return done({})
+  if (!(await macMediaOK(w, ['screen']))) return done({})
+  let src = []
+  // screens and windows; if listing the windows fails (some window managers), the screens alone
+  for (const types of [['screen', 'window'], ['screen']]) {
+    try { src = await desktopCapturer.getSources({ types, thumbnailSize: { width: 320, height: 200 } }) } catch (e) { log('screen sources failed', types.join('+'), e.message) }
+    if (src.length) break
+  }
+  src = src.filter(s => !s.id.startsWith('window:') || !windows.some(x => { try { return s.id === x.win.getMediaSourceId() } catch { return false } }))   // not Lumen's own windows
+  if (!src.length) return done({})
+  let host = ''; try { host = new URL(req.securityOrigin || (req.frame && req.frame.url) || '').host } catch {}
+  const items = src.map(s => ({ id: s.id, name: s.name || (s.id.startsWith('screen') ? 'Entire screen' : 'Window'), screen: s.id.startsWith('screen'), thumb: (() => { try { return s.thumbnail && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : '' } catch { return '' } })() }))
+  const ans = await askChooser(w, wc, { kind: 'screen', host, text: 'Choose what to share', items, audio: !isMac && !!req.audioRequested })
+  const pick = ans && src.find(s => s.id === ans.id)
+  if (!pick) return done({})
+  done({ video: pick, audio: ans.audio && !isMac && pick.id.startsWith('screen') ? 'loopback' : undefined })
+}
+// one chooser card in the chrome (ui/ui.js, kind 'chooser'); answers { id } or null when cancelled
+function askChooser(w, wc, o) {
+  return new Promise(resolve => {
+    const id = ++promptSeq
+    pendingPrompts.set(id, ans => resolve(ans && ans.allow ? ans : null))
+    const tab = wc ? w.tabByWc(wc.id) : null
+    const { kind, ...rest } = o
+    w.send('prompt', { ...rest, id, kind: 'chooser', kind2: kind, tabId: tab && tab.id })
+  })
+}
+const DEVICE_TEXT = { hid: 'Connect a HID device', usb: 'Connect a USB device', serial: 'Connect a serial port', bluetooth: 'Pair a Bluetooth device' }
+function chooseDevice(wc, kind, items, cb) {
+  const w = (wc && winForWc(wc.id)) || lastFocused()
+  if (!w) return cb()
+  let host = ''; try { host = new URL(wc.getURL()).host } catch {}
+  askChooser(w, wc, { kind, host, text: DEVICE_TEXT[kind], items }).then(a => { try { a ? cb(a.id) : cb() } catch {} })
+}
+// Bluetooth: devices keep turning up while the chooser is open, so the card's list is refreshed in place
+const btPick = new Map()   // wc id -> { id, w, cb }
+function onBluetoothSelect(e, list, cb, wc) {
+  e.preventDefault()   // without this Electron takes the first device it finds, without asking
+  const items = (list || []).map(d => ({ id: d.deviceId, name: d.deviceName || 'Unknown device' }))
+  const cur = btPick.get(wc.id)
+  if (cur) { cur.cb = cb; cur.w.send('prompt-items', { id: cur.id, items }); return }
+  const w = winForWc(wc.id); if (!w) return cb('')
+  const id = ++promptSeq, entry = { id, w, cb }
+  btPick.set(wc.id, entry)
+  pendingPrompts.set(id, ans => { btPick.delete(wc.id); try { entry.cb(ans && ans.allow ? ans.id : '') } catch {} })
+  let host = ''; try { host = new URL(wc.getURL()).host } catch {}
+  const tab = w.tabByWc(wc.id)
+  w.send('prompt', { id, kind: 'chooser', tabId: tab && tab.id, host, text: DEVICE_TEXT.bluetooth, items, kind2: 'bluetooth', waiting: true })
+}
+
+// ---------------------------------------------------------------- the camera, microphone and screen in use (4.6.11)
+// every page reports its live capture tracks (src/preload-tab.js); the toolbar shows a dot while any are running
+const captureByWc = new Map()   // wc id -> Map(frame key -> { video, audio, screen })
+function captureOf(wcId) {
+  const m = captureByWc.get(wcId); const r = { video: 0, audio: 0, screen: 0 }
+  if (m) for (const v of m.values()) { r.video += v.video || 0; r.audio += v.audio || 0; r.screen += v.screen || 0 }
+  return r.video || r.audio || r.screen ? r : null
+}
+ipcMain.on('lumen:capture', (e, st) => {
+  const wc = e.sender, key = (e.senderFrame && (e.senderFrame.processId + ':' + e.senderFrame.routingId)) || 'top'
+  let m = captureByWc.get(wc.id)
+  if (!m) { m = new Map(); captureByWc.set(wc.id, m); wc.once('destroyed', () => captureByWc.delete(wc.id)); wc.on('did-start-navigation', ev => { if (ev.isMainFrame && !ev.isSameDocument) { m.clear(); const ww = winForWc(wc.id); if (ww) ww.pushState() } }) }
+  const v = { video: +st.video || 0, audio: +st.audio || 0, screen: +st.screen || 0 }
+  if (v.video || v.audio || v.screen) m.set(key, v); else m.delete(key)
+  const w = winForWc(wc.id); if (w) w.pushState()
+})
+// what the page's Permissions API and Notification.permission say when Electron has no "ask" state (see perms.js)
+ipcMain.on('lumen:perm-query', (e, name) => {
+  let o = ''; try { o = e.senderFrame ? e.senderFrame.origin || new URL(e.senderFrame.url).origin : '' } catch {}
+  try { e.returnValue = o ? Perms.query(o, String(name)) : null } catch { e.returnValue = null }
+})
 
 // ---------------------------------------------------------------- downloads
 const downloads = []
@@ -1030,6 +1136,7 @@ class BrowserWin {
       if (e.url.startsWith('lumen://') && !(wc.getURL() || '').startsWith('lumen://')) e.preventDefault()
     })
     wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) blockedByWc.set(wc.id, 0) })
+    wc.on('select-bluetooth-device', (e, list, cb) => onBluetoothSelect(e, list, cb, wc))
     // clean tracking parameters out of links, and upgrade to HTTPS when asked: on clicks and on redirects
     const fixNav = e => {
       if (e.isMainFrame === false) return
@@ -1365,6 +1472,7 @@ class BrowserWin {
       winFull: this.win.isFullScreen(), url: a ? a.url : '', zoom: a ? Math.round(Math.pow(1.2, a.zoom || 0) * 100) : 100,
       bookmarked: a ? D.isBookmarked(a.url) : false,
       blocked: awc ? (blockedByWc.get(awc.id) || 0) : 0,
+      capture: awc ? captureOf(awc.id) : null,
       translated: !!(a && a.translated),
       readMin: (a && a.readMin) || 0,
       reloadEvery: (a && a.reloadEvery) || 0,
@@ -2255,7 +2363,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'bmRemove': D.removeBookmark(String(a[0])); w.pushState(); return
       case 'siteDark': return toggleSiteDark(w, !!a[0])
       case 'siteAdblock': return toggleSiteAdblock(w, !!a[0])
-      case 'resetSite': { if (!t) return; try { const o = new URL(t.url).origin; const all = D.permissions.get(); delete all[o]; D.permissions.set(all) } catch {} return }
+      case 'resetSite': { if (!t) return; try { Perms.reset(new URL(t.view ? t.view.webContents.getURL() : t.url).origin) } catch {} return }
       case 'update':
         if (a[0] === 'check') return Updater.check(true)
         if (a[0] === 'install') return Updater.install(true)
@@ -2825,7 +2933,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         await (mainSession.extensions || mainSession).loadExtension(r.filePaths[0], { allowFileAccess: true }); return true
       }
       case 'permissions': return D.permissions.get()
-      case 'setPermission': { const all = D.permissions.get(); all[a[0]] = { ...(all[a[0]] || {}) }; if (a[2] == null) delete all[a[0]][a[1]]; else all[a[0]][a[1]] = a[2]; if (!Object.keys(all[a[0]]).length) delete all[a[0]]; D.permissions.set(all); return }
+      case 'setPermission': { if (typeof a[0] !== 'string' || typeof a[1] !== 'string' || ![null, undefined, 'allow', 'deny', 'ask'].includes(a[2])) return; Perms.set(a[0], a[1], a[2]); return }
       case 'sync': {
         if (a[0] === 'status') return Sync.status()
         if (a[0] === 'enable') return Sync.enable(a[1], a[2])
@@ -3393,4 +3501,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

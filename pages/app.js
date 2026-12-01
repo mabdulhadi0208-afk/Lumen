@@ -487,8 +487,8 @@ function appearance(m) {
   paintPreview()
 }
 
-const PERM_NAMES = { 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
-const PERM_ICON = { 'media-audio': ['speaker', 300], 'media-video': ['camera', 0], 'media-audio+video': ['camera', 0], geolocation: ['location', 140], notifications: ['info', 40], 'clipboard-read': ['file', 200], 'display-capture': ['layers', 250], midi: ['keyboard', 80], midiSysex: ['keyboard', 80], 'idle-detection': ['clock', 170], 'window-management': ['tabs', 220] }
+const PERM_NAMES = { 'storage-access': 'Cookies in embedded sign-ins', 'top-level-storage-access': 'Cookies across sites', 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
+const PERM_ICON = { 'storage-access': ['key', 60], 'top-level-storage-access': ['key', 60], 'media-audio': ['speaker', 300], 'media-video': ['camera', 0], 'media-audio+video': ['camera', 0], geolocation: ['location', 140], notifications: ['info', 40], 'clipboard-read': ['file', 200], 'display-capture': ['layers', 250], midi: ['keyboard', 80], midiSysex: ['keyboard', 80], 'idle-detection': ['clock', 170], 'window-management': ['tabs', 220] }
 // the ad blocker's filter lists: how fresh they are, and a button to fetch them now (they refresh every 8 hours anyway)
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute' : ' minutes') + ' ago' : m < 1440 ? Math.round(m / 60) + (Math.round(m / 60) === 1 ? ' hour' : ' hours') + ' ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day' : ' days') + ' ago' }
 async function adblockFreshness(m) {
@@ -534,7 +534,7 @@ async function privacy(m) {
     <div class="row clrfoot"><div class="grow"><div class="t">Time range</div><div class="d">How far back to clear.</div></div><select id="range" aria-label="Time range"><option value="3600000">Last hour</option><option value="86400000">Last 24 hours</option><option value="604800000">Last 7 days</option><option value="0" selected>All time</option></select><button class="btn primary" id="clear">${ICONS.trash}Clear data</button></div>
   </div>
   <div class="card"><h3>SITE PERMISSIONS</h3>
-    ${sites.length ? sites.map(([origin, p]) => `<div class="permsite">${fav(origin)}<div class="grow"><div class="t">${esc(hostOf(origin))}</div>${Object.entries(p).map(([k, v]) => { const [ic, hh] = PERM_ICON[k] || ['info', 0]; return `<div class="permline"><span class="pn" style="--ic:${tint(hh)}">${ICONS[ic] || ''}${esc(PERM_NAMES[k] || k)}</span>${seg('', [['allow', 'Allow'], ['deny', 'Block']], v).replace('data-seg=""', `data-origin="${esc(origin)}" data-perm="${esc(k)}"`)}<button class="ib" data-del-origin="${esc(origin)}" data-del-perm="${esc(k)}" title="Remove">${ICONS.close}</button></div>` }).join('')}</div></div>`).join('') : '<div class="row"><div class="d">Sites you allow or block camera, location, notifications and more will show up here.</div></div>'}
+    ${sites.length ? sites.map(([origin, p]) => `<div class="permsite">${fav(origin)}<div class="grow"><div class="t">${esc(hostOf(origin))}</div>${Object.entries(p).map(([k, v]) => { const [ic, hh] = PERM_ICON[k] || ['info', 0]; return `<div class="permline"><span class="pn" style="--ic:${tint(hh)}">${ICONS[ic] || ''}${esc(PERM_NAMES[k] || k)}</span>${seg('', [['allow', 'Allow'], ['ask', 'Ask'], ['deny', 'Block']], v).replace('data-seg=""', `data-origin="${esc(origin)}" data-perm="${esc(k)}"`)}<button class="ib" data-del-origin="${esc(origin)}" data-del-perm="${esc(k)}" title="Remove">${ICONS.close}</button></div>` }).join('')}</div></div>`).join('') : '<div class="row"><div class="d">Sites you allow or block camera, microphone, location, notifications and more will show up here. Choose Ask to have a site ask again.</div></div>'}
   </div>`
   bindSettings(m); adblockFreshness(m)
   const ab = m.querySelector('[data-set=adblock]'); if (ab) ab.addEventListener('change', () => $('#shbig').classList.toggle('off', !ab.checked))
@@ -548,7 +548,8 @@ async function privacy(m) {
   m.querySelectorAll('[data-origin]').forEach(g => g.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return
     g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))
-    L.invoke('setPermission', g.dataset.origin, g.dataset.perm, b.dataset.v)
+    // 4.6.11: Ask puts the choice back: the site asks again next time, and the row goes away
+    L.invoke('setPermission', g.dataset.origin, g.dataset.perm, b.dataset.v).then(() => { if (b.dataset.v === 'ask') setTimeout(() => privacy(m), 420) })
   }))
   m.querySelectorAll('[data-del-origin]').forEach(b => b.onclick = async () => { await L.invoke('setPermission', b.dataset.delOrigin, b.dataset.delPerm, null); privacy(m) })
 }

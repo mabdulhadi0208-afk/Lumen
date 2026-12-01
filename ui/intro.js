@@ -23,15 +23,16 @@
 ;(function () {
   // ---- edit this list every release: it is the "New in Lumen" act of the film (only this version's changes)
   const WHATS_NEW = {
-    version: '4.6.10',
+    version: '4.6.11',
     // the headline of the What's new sheet and the line under the title card: both from this release
-    title: 'Nothing goes missing.',
-    tagline: 'Your Downloads list is still there after an update, a restart or a crash.',
+    title: 'You are on camera.',
+    tagline: 'Google Meet, Zoom and every other site can ask for your camera and microphone again.',
     items: [
-      { icon: 'download', text: 'Fixed: updating or restarting Lumen emptied the Downloads list. It is now kept, up to your last 200 files' },
-      { icon: 'check', text: 'A download that was still running when Lumen closed comes back as interrupted, and Retry picks it up where it stopped when it can' },
-      { icon: 'layers', text: 'Clear and Remove are remembered too, and the list is saved safely even when Lumen quits to install an update' },
-      { icon: 'sparkle', text: 'A What\'s new opening whose headline arrives with a soft focus pull, and an update card that settles as it opens' },
+      { icon: 'camera', text: 'Fixed: Google Meet said "Permission needed" for your camera and microphone and never asked. Sites now ask, and Lumen asks you' },
+      { icon: 'layers', text: 'Present now shows a picker of your screens and windows, and if macOS is blocking Lumen\'s camera, microphone or screen, a card takes you to the right setting' },
+      { icon: 'shield', text: 'Settings, Site permissions: Allow, Ask or Block for each site\'s camera, microphone, location and more, and an emerald dot in the address bar while a tab uses them' },
+      { icon: 'check', text: 'Notifications, location, MIDI, clipboard, HID, USB, serial and Bluetooth devices all ask properly now' },
+      { icon: 'sparkle', text: 'A What\'s new opening where the lines rise in after the headline, like a shutter opening, and an update card whose notes come up in step' },
     ],
   }
 
@@ -713,6 +714,14 @@
   @keyframes nw4610{from{opacity:.35;transform:scale(1.06)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:no-preference){
     #intro .nw-dusk .ink .in{animation:nw4610 1.6s cubic-bezier(.16,1,.3,1) .25s both}
+  }
+  /* 4.6.11: the shutter. After the focus pull, the eyebrow, the big version and the lede rise into place one after
+     another, like blades opening, and the list of new things follows in step. Transform and opacity only, once. */
+  @keyframes nw4611{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    #intro .nw4 .lh .eyebrow{animation:nw4611 .9s cubic-bezier(.16,1,.3,1) .15s both}
+    #intro .nw4 .lh .bigv{animation:nw4611 1.1s cubic-bezier(.16,1,.3,1) .3s both}
+    #intro .nw4 .lh .lede{animation:nw4611 1s cubic-bezier(.16,1,.3,1) .55s both}
   }
   #intro .nw-frame i{position:absolute;background:rgba(244,239,229,.34)}
   #intro .nw-frame .t,#intro .nw-frame .b{left:0;right:0;height:1px}#intro .nw-frame .t{top:0}#intro .nw-frame .b{bottom:0}

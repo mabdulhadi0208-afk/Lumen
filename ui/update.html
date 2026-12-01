@@ -805,6 +805,10 @@
      Update button's menu feels like it was placed there. Transform and opacity only, once. */
   @keyframes u4610{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:none}}
   @media (prefers-reduced-motion:no-preference){body>.card{animation:mland .6s var(--m-ease) both,u4610 .6s cubic-bezier(.16,1,.3,1) both}}
+  /* 4.6.11: the notes come up in step with the card: each line rises a little after the one before, and the version
+     chip lands last with a small settle, so the card reads top to bottom as it opens. Transform and opacity only, once. */
+  @keyframes u4611{0%{opacity:0;transform:translateY(4px) scale(.94)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){.notes li:nth-child(n+7){animation:u468 .6s cubic-bezier(.16,1,.3,1) .36s backwards}.chip.v{animation:u4611 .7s cubic-bezier(.16,1,.3,1) .32s backwards}}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">

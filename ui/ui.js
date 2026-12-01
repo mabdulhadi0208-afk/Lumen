@@ -238,6 +238,14 @@ const activeTab = () => S.tabs.find(t => t.id === S.activeId)
 // swap a button's icon only when it changes: rewriting the same SVG on every state update re-parsed it and dirtied
 // the toolbar's style and layout for nothing
 const iconHTML = new WeakMap()
+const PI = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+const PERM_ICONS = {
+  mic: PI('<rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.25 7.75a4.75 4.75 0 0 0 9.5 0M8 12.5v2"/>'),
+  bell: PI('<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.25 1.25H2.75z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>'),
+  screen: PI('<rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.75"/><path d="M5.5 14h5M8 11v3"/>'),
+  plug: PI('<path d="M5.5 1.75v3M10.5 1.75v3M3.75 4.75h8.5V7a4.25 4.25 0 0 1-8.5 0zM8 11.25v3"/>'),
+  cookie: PI('<path d="M13.9 8.6A6 6 0 1 1 7.4 2.1a2.2 2.2 0 0 0 2.7 2.7 2.2 2.2 0 0 0 3.8 3.8z"/><path d="M5.5 6.5v.1M6.5 10.5v.1M10 9.5v.1"/>'),
+}
 function setHTML(el, html) { if (iconHTML.get(el) === html) return; iconHTML.set(el, html); el.innerHTML = html }
 function renderChrome() {
   const a = activeTab()
@@ -269,6 +277,17 @@ function renderChrome() {
   site.classList.toggle('insecure', !S.secure && !!url && !url.startsWith('lumen://'))
   const rp = $('#readpill'), rm = S.readMin || 0
   if (rp.dataset.m !== String(rm)) { rp.dataset.m = rm; rp.textContent = rm ? rm + ' min read' : ''; rp.classList.toggle('show', !!rm); if (rm) requestAnimationFrame(() => Jelly.kick && Jelly.kick(rp, 0.6, 0.5)) }
+  // 4.6.11: the camera, microphone or screen in use: an emerald dot in the address bar; click for the site's permissions
+  const cap = $('#capdot'), c = S.capture
+  if (cap) {
+    if (!cap.dataset.bound) { cap.dataset.bound = 1; cap.addEventListener('click', e => { e.stopPropagation(); openSiteInfo() }) }
+    const what = c ? [c.screen ? 'your screen' : '', c.video ? 'your camera' : '', c.audio ? 'your microphone' : ''].filter(Boolean) : []
+    const kind = c ? (c.screen ? 'screen' : c.video ? 'camera' : 'mic') : ''
+    if (cap.dataset.k !== kind) { cap.dataset.k = kind; setHTML(cap, kind ? `<i class="cd"></i>${kind === 'screen' ? PERM_ICONS.screen : kind === 'camera' ? ICONS.camera : PERM_ICONS.mic}` : ''); if (kind) requestAnimationFrame(() => Jelly.kick && Jelly.kick(cap, 0.7, 0.6)) }
+    cap.classList.toggle('show', !!kind)
+    const label = kind ? 'This tab is using ' + what.join(' and ').replace(/ and (?=.* and )/, ', ') + '. Click for permissions.' : ''
+    if (cap.getAttribute('aria-label') !== label) { cap.title = label; cap.setAttribute('aria-label', label) }
+  }
   const sh = $('#shield')
   if (!sh.dataset.bound) { sh.dataset.bound = 1; sh.addEventListener('click', e => { e.stopPropagation(); openSiteInfo() }) }
   sh.textContent = S.blocked > 999 ? '999+' : S.blocked
@@ -1206,7 +1225,7 @@ function closePopover(instant) {
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (overlayOpen === 'pop') closePopover(); else if (overlayOpen === 'peek') api.do('peekClose'); else if (findOpen) closeFind() } })
 
-const PERM_NAMES = { 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
+const PERM_NAMES = { 'storage-access': 'Cookies in embedded sign-ins', 'top-level-storage-access': 'Cookies across sites', hid: 'HID devices', serial: 'Serial ports', usb: 'USB devices', 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
 // what the site info and main menu popovers show is fetched ahead of time (after the state settles, and when the
 // pointer reaches their button), so a click draws them in the same frame; a fresher answer replaces the contents quietly
 const pre = { menu: null, site: null, siteUrl: '' }
@@ -1548,14 +1567,6 @@ const prompts = []
 const promptsEl = $('#prompts')
 // 4.1: each kind of request gets its own colour banner and glyph (ui/sweep41.css): location cyan, camera pink,
 // microphone violet, notifications amber, screen and devices deep blue
-const PI = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
-const PERM_ICONS = {
-  mic: PI('<rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.25 7.75a4.75 4.75 0 0 0 9.5 0M8 12.5v2"/>'),
-  bell: PI('<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.25 1.25H2.75z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>'),
-  screen: PI('<rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.75"/><path d="M5.5 14h5M8 11v3"/>'),
-  plug: PI('<path d="M5.5 1.75v3M10.5 1.75v3M3.75 4.75h8.5V7a4.25 4.25 0 0 1-8.5 0zM8 11.25v3"/>'),
-  cookie: PI('<path d="M13.9 8.6A6 6 0 1 1 7.4 2.1a2.2 2.2 0 0 0 2.7 2.7 2.2 2.2 0 0 0 3.8 3.8z"/><path d="M5.5 6.5v.1M6.5 10.5v.1M10 9.5v.1"/>'),
-}
 function permKind(text) {
   return /locat/i.test(text) ? 'location' : /camera|video/i.test(text) ? 'camera' : /micro|audio/i.test(text) ? 'mic' : /notif/i.test(text) ? 'notifications'
     : /screen|window/i.test(text) ? 'screen' : /usb|hid|serial|midi|device/i.test(text) ? 'device' : /cookie|clipboard|copy/i.test(text) ? 'data' : 'other'
@@ -1574,6 +1585,15 @@ function addPrompt(p) {
     el.innerHTML = `${promptBanner(svg)}<div class="ptx"><div class="ph"><b>${esc(p.host)}</b> wants to</div><div class="pt">${esc(what.charAt(0).toUpperCase() + what.slice(1))}</div></div>
       <label class="pcheck"><input type="checkbox" checked><span class="box">${ICONS.check}</span>Remember for this site</label>
       <div class="row"><button class="btn primary" data-a="allow">Allow</button><button class="btn" data-a="block">Block</button></div>`
+  } else if (p.kind === 'chooser') {
+    // 4.6.11: screen sharing and HID, USB, serial and Bluetooth devices: pick one, or cancel
+    const icon = p.kind2 === 'bluetooth' || /hid|usb|serial/.test(p.kind2 || '') ? PERM_ICONS.plug : PERM_ICONS.screen
+    el.dataset.perm = p.kind === 'chooser' && !/screen/.test(p.kind2 || 'screen') ? 'device' : 'screen'
+    el.innerHTML = `${promptBanner(icon)}<div class="ptx"><div class="ph"><b>${esc(p.host || 'This site')}</b> wants to</div><div class="pt">${esc(p.text)}</div></div>
+      <div class="pchoose" role="listbox" aria-label="${esc(p.text)}"></div>
+      ${p.audio ? `<label class="pcheck"><input type="checkbox" class="paudio"><span class="box">${ICONS.check}</span>Share system audio too</label>` : ''}
+      <div class="row"><button class="btn primary" data-a="allow" disabled>${p.kind2 === 'screen' || !p.kind2 ? 'Share' : 'Connect'}</button><button class="btn" data-a="block">Cancel</button></div>`
+    chooserItems(el, p.items || [], p.kind2 === 'bluetooth' && p.waiting)
   } else if (p.kind === 'translate') {
     el.innerHTML = `${promptBanner(svg)}<div class="ptx"><div class="ph">Lumen Translate</div><div class="pt">${esc(p.text)}</div></div>
       <label class="pcheck"><input type="checkbox"><span class="box">${ICONS.check}</span>Always translate ${esc(p.lang || 'this language')}</label>
@@ -1591,21 +1611,34 @@ function addPrompt(p) {
   const entry = { p, el, g }
   prompts.push(entry)
   el.addEventListener('click', e => {
+    const pick = e.target.closest('.pch')
+    if (pick) { el.querySelectorAll('.pch').forEach(x => { x.classList.toggle('on', x === pick); x.setAttribute('aria-selected', x === pick) }); el.querySelector('[data-a="allow"]').disabled = false; if (e.detail === 2) el.querySelector('[data-a="allow"]').click(); return }
     const b = e.target.closest('[data-a]'); if (!b) return
     const a = b.dataset.a
     const remember = el.querySelector('input') ? el.querySelector('input').checked : false
-    if (p.kind === 'permission') api.do('prompt', p.id, { allow: a === 'allow', remember })
+    if (p.kind === 'chooser') { const sel = el.querySelector('.pch.on'); if (a === 'allow' && !sel) return; api.do('prompt', p.id, { allow: a === 'allow' && !!sel, id: sel ? sel.dataset.id : '', audio: !!(el.querySelector('.paudio') || {}).checked }) }
+    else if (p.kind === 'permission') api.do('prompt', p.id, { allow: a === 'allow', remember })
     else if (p.kind === 'translate') api.do('prompt', p.id, { allow: a === 'translate', always: remember, never: a === 'never' })
     else api.do('prompt', p.id, { allow: a === 'save', never: a === 'never' })
     prompts.splice(prompts.indexOf(entry), 1)
+    el.dataset.gone = '1'
     el.setAttribute('data-nojelly', '')
     g.to({ y: 12, o: 0, s: 0.9 })
     g.onRest(() => { el.remove(); if (peeking && !prompts.length) closePeek() })
   })
   if (collapsed) openPeek()
   // permission prompts time out like Chrome's after a while (treated as dismissed)
-  setTimeout(() => { if (prompts.includes(entry)) { const btn = el.querySelector(p.kind === 'permission' ? '[data-a="block"]' : '[data-a="later"]'); if (p.kind === 'permission') el.querySelector('input').checked = false; btn.click() } }, 120000)
+  setTimeout(() => { if (prompts.includes(entry)) { const btn = el.querySelector(p.kind === 'permission' || p.kind === 'chooser' ? '[data-a="block"]' : '[data-a="later"]'); if (p.kind === 'permission') el.querySelector('input').checked = false; btn.click() } }, 120000)
 }
+// the chooser's list: thumbnails for screens and windows, names for devices; Bluetooth keeps filling in while it looks
+function chooserItems(el, items, waiting) {
+  const box = el.querySelector('.pchoose'); if (!box) return
+  const was = (box.querySelector('.pch.on') || {}).dataset?.id
+  box.classList.toggle('thumbs', items.some(i => i.thumb))
+  box.innerHTML = items.map(i => `<button class="btn pch${i.id === was ? ' on' : ''}" role="option" aria-selected="${i.id === was}" data-id="${esc(i.id)}">${i.thumb ? `<span class="pth"><img src="${esc(i.thumb)}" alt=""></span>` : `<span class="pdi">${i.screen === undefined ? PERM_ICONS.plug : PERM_ICONS.screen}</span>`}<span class="pnm">${esc(i.name)}</span></button>`).join('')
+    || `<div class="pempty">${waiting ? 'Looking for devices nearby' : 'No devices found. Plug one in and try again.'}</div>`
+}
+api.on('prompt-items', m => { const e = prompts.find(x => x.p.id === m.id); if (e) chooserItems(e.el, m.items || [], true) })
 
 // ---------------------------------------------------------------- toast
 const toastEl = $('#toast')
@@ -2348,7 +2381,7 @@ var Tips = window.Tips = (() => {
 // went out (ui/maison45.css draws it with transform only); this just tells it where. One passive listener, no layout
 // reads while the pointer moves inside an element.
 ;(() => {
-  const FLOW = '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #intro .go, #intro .btns button, #intro .skip, #aipanel .ai-chip, #aipanel .a4-sug'
+  const FLOW = '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #intro .go, #intro .btns button, #intro .skip, #aipanel .ai-chip, #aipanel .a4-sug, .capdot'
   const at = e => {
     const t = e.target && e.target.closest ? e.target.closest(FLOW) : null
     if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return

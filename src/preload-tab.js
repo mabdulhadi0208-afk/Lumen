@@ -1,6 +1,66 @@
 // Runs in every page. Internal lumen:// pages get the Lumen API; websites get the password manager.
 const { ipcRenderer, contextBridge } = require('electron')
 
+// 4.6.11: permissions as the page sees them. Electron has no "ask" state, so a permission nobody has answered yet
+// reads as denied; Chrome says "prompt" (and Notification.permission "default"), and sites only offer to ask when
+// they see that. Lumen's own answer comes from the main process (Perms.query). The page's live camera, microphone
+// and screen tracks are reported, so the toolbar can show that they are in use.
+function installPermShim() {
+  let cache = new Map()
+  const ask = name => {
+    const c = cache.get(name); if (c && Date.now() - c.t < 250) return c.v
+    let v = null; try { v = ipcRenderer.sendSync('lumen:perm-query', String(name)) } catch {}
+    cache.set(name, { v, t: Date.now() }); return v
+  }
+  const report = st => { cache = new Map(); try { ipcRenderer.send('lumen:capture', st) } catch {} }
+  contextBridge.executeInMainWorld({
+    func: (ask, report) => {
+      try {
+        const PS = window.PermissionStatus && PermissionStatus.prototype, P = window.Permissions && Permissions.prototype
+        const names = new WeakMap()
+        const sd = PS && Object.getOwnPropertyDescriptor(PS, 'state')
+        if (sd && sd.get && P && P.query) {
+          const q = P.query
+          Object.defineProperty(P, 'query', { configurable: true, writable: true, value: function query(desc) {
+            return q.apply(this, arguments).then(st => { try { names.set(st, desc && desc.name) } catch {} return st })
+          } })
+          Object.defineProperty(PS, 'state', { configurable: true, enumerable: true, get: function state() {
+            const v = sd.get.call(this)
+            if (v !== 'denied') return v
+            const n = names.get(this) || this.name
+            return n && ask(n) === 'prompt' ? 'prompt' : v
+          } })
+        }
+        const N = window.Notification, nd = N && Object.getOwnPropertyDescriptor(N, 'permission')
+        if (nd && nd.get) Object.defineProperty(N, 'permission', { configurable: true, enumerable: true, get: function permission() {
+          const v = nd.get.call(this); return v === 'denied' && ask('notifications') === 'prompt' ? 'default' : v
+        } })
+      } catch {}
+      try {
+        const MD = window.MediaDevices && MediaDevices.prototype; if (!MD) return
+        const live = new Set()
+        const send = () => {
+          const r = { video: 0, audio: 0, screen: 0 }
+          for (const t of live) { if (t.readyState !== 'live') { live.delete(t); continue } if (t.__lumenScreen) r.screen++; else if (t.kind === 'video') r.video++; else r.audio++ }
+          report(r)
+        }
+        const watch = (s, screen) => {
+          try { for (const t of s.getTracks()) { if (screen) Object.defineProperty(t, '__lumenScreen', { value: true }); live.add(t); t.addEventListener('ended', send) } } catch {}
+          send(); return s
+        }
+        const T = window.MediaStreamTrack && MediaStreamTrack.prototype
+        if (T && T.stop) { const stop = T.stop; Object.defineProperty(T, 'stop', { configurable: true, writable: true, value: function stop_() { const r = stop.apply(this, arguments); if (live.has(this)) { live.delete(this); send() } return r } }) }
+        for (const [k, screen] of [['getUserMedia', false], ['getDisplayMedia', true]]) {
+          const f = MD[k]; if (!f) continue
+          Object.defineProperty(MD, k, { configurable: true, writable: true, value: { [k](...a) { return f.apply(this, a).then(s => watch(s, screen)) } }[k] })
+        }
+        addEventListener('pagehide', () => { live.clear(); report({ video: 0, audio: 0, screen: 0 }) })
+      } catch {}
+    },
+    args: [ask, report],
+  })
+}
+
 if (location.protocol === 'lumen:') {
   const settingsListeners = new Set()
   ipcRenderer.on('lumen:settings', (e, s) => settingsListeners.forEach(fn => fn(s)))
@@ -11,7 +71,9 @@ if (location.protocol === 'lumen:') {
 } else if ((/^https?:$/.test(location.protocol) || (location.protocol === 'about:' && /^https?:/.test(self.origin))) && window !== window.top) {
   // 4.4.23: an iframe (Lumen runs in every frame now) only gets passkeys; everything else stays in the top page
   try { installPasskeys() } catch {}
+  try { installPermShim() } catch {}
 } else if (/^https?:$/.test(location.protocol)) {
+  try { installPermShim() } catch {}
   // ------------------------------------------------------------ dark mode helpers (see darkPage in main.js)
   try {
     globalThis.__lumenFetch = async url => {

@@ -1,0 +1,41 @@
+/* 4.6.11: the chooser card (screens, windows, devices) and the in-use dot in the address bar. Maison: paper, ink,
+   one emerald accent, hairlines, no gradients or blur. Choices get the flow hover from maison45.css (.prompt .btn). */
+.prompt .pchoose { display: grid; grid-template-columns: 1fr; gap: 6px; max-height: 260px; overflow-y: auto; margin: 2px 0 4px; padding: 2px; overscroll-behavior: contain; }
+.prompt .pchoose.thumbs { grid-template-columns: 1fr 1fr; }
+/* tabs on top: the card is a row, so the choices take a full-width line under the question */
+body.toplayout .prompt[data-kind="chooser"] { flex-wrap: wrap; row-gap: 8px; }
+body.toplayout .prompt[data-kind="chooser"] .ptx { flex: 1; }
+body.toplayout .prompt[data-kind="chooser"] .pchoose { order: 5; flex: 1 0 100%; display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; max-height: none; margin: 0 0 2px; }
+body.toplayout .prompt[data-kind="chooser"] .pch.btn { flex: none; width: auto; min-width: 150px; max-width: 220px; }
+body.toplayout .prompt[data-kind="chooser"] .pchoose.thumbs .pch.btn { width: 176px; }
+body.toplayout .prompt[data-kind="chooser"] .pempty { flex: 1; }
+body.toplayout .prompt[data-kind="chooser"] .pic { top: 14px; margin-top: 0; }
+.prompt .pch.btn { display: flex; align-items: center; gap: 9px; width: 100%; height: auto; min-height: 36px; padding: 6px 10px; text-align: left; justify-content: flex-start;
+  border-radius: 10px !important; font: 500 12.5px/1.25 var(--font); }
+.prompt .pchoose.thumbs .pch.btn { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px; }
+.prompt .pch .pth { display: block; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; background: var(--m-bg2); box-shadow: inset 0 0 0 1px var(--m-line); }
+.prompt .pch .pth img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.prompt .pch .pdi { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.prompt .pch .pdi svg { width: 16px; height: 16px; }
+.prompt .pch .pnm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prompt .pch.on { box-shadow: inset 0 0 0 2px #1f6b52 !important; color: var(--m-fg) !important; }
+.prompt .pch.on .pth { box-shadow: inset 0 0 0 1px #1f6b52; }
+.prompt .pempty { padding: 12px 10px; color: var(--m-fg2); font-size: 12.5px; text-align: center; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--m-line); }
+.prompt .btn[disabled] { opacity: .45; pointer-events: none; }
+
+.capdot { display: none; position: relative; isolation: isolate; overflow: hidden; align-items: center; gap: 5px; height: 22px; padding: 0 8px 0 7px; margin-right: 4px;
+  border: 0; border-radius: 999px; background: rgba(31, 107, 82, .1); color: #1f6b52; box-shadow: inset 0 0 0 1px rgba(31, 107, 82, .28); cursor: pointer;
+  --flow: #1f6b52; --flow-fg: #fff; transition: color var(--flow-t, .32s) var(--m-ease); }
+.capdot.show { display: inline-flex; }
+.capdot svg { width: 13px; height: 13px; }
+.capdot .cd { width: 7px; height: 7px; border-radius: 50%; background: #1f6b52; flex: none; animation: capbeat 1.6s var(--m-ease) infinite; }
+.capdot::before { content: ""; position: absolute; z-index: -1; left: var(--fx, 50%); top: var(--fy, 100%); width: 260%; aspect-ratio: 1; min-width: 60px; border-radius: 50%;
+  background: var(--flow); transform: translate(-50%, -50%) scale(0); transition: transform var(--flow-t, .32s) var(--m-ease); pointer-events: none; }
+.capdot:hover::before { transform: translate(-50%, -50%) scale(1); }
+.capdot:hover { color: var(--flow-fg); }
+.capdot:hover .cd { background: #fff; }
+@keyframes capbeat { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.7); opacity: .55; } }
+@media (prefers-color-scheme: dark) { .capdot { color: #7cc8a8; background: rgba(31, 107, 82, .22); box-shadow: inset 0 0 0 1px rgba(124, 200, 168, .35); } .capdot .cd { background: #7cc8a8; } }
+@media (prefers-reduced-motion: reduce) { .capdot .cd { animation: none; } }
+#prompts .prompt .pch.btn { height: auto !important; line-height: 1.25; }
+body.toplayout #prompts .prompt[data-kind="chooser"] .pchoose { padding: 2px 2px 2px 0; }

@@ -1,4 +1,4 @@
-/* What's new in Lumen, the list (4.7.1).
+/* What's new in Lumen, the list (4.7.2).
    The owner removed the intro on 2026-12-01 ("also remove the intro"): Lumen plays no film of its own any more. No
    first-run intro, no What's new film after an update, no full-screen arrival after the update restart. Launch goes
    straight to the browser. After an update the Update pill says "Updated to X.Y.Z" for a few seconds (ui.js
@@ -7,15 +7,14 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const WHATS_NEW = {
-    version: '4.7.1',
+    version: '4.7.2',
     // the sheet's headline and the line under it: both from this release
-    title: 'Signed, sealed, yours.',
-    tagline: 'Lumen now carries its developer\'s signature and Apple\'s notarization.',
+    title: 'Your iCloud Keychain, right here.',
+    tagline: 'iCloud Passwords is built into Lumen and on from the start.',
     items: [
-      { icon: 'shield', text: 'Lumen is now signed and notarized by its developer, so macOS opens it without warnings' },
-      { icon: 'camera', text: 'Permissions like camera, microphone and screen sharing stay granted across updates. macOS may ask one last time after this one' },
-      { icon: 'check', text: 'Before an update is installed, Lumen checks it is signed by its developer, and throws away any copy that is not' },
-      { icon: 'lock', text: 'Saved passwords stay unlocked across updates too: macOS knows every new version is the same Lumen' },
+      { icon: 'key', text: 'iCloud Passwords is built in and on: passwords and verification codes from iCloud Keychain fill in as you sign in' },
+      { icon: 'check', text: 'Connect it once with the 6-digit code your Mac shows. Settings, Passwords says if it is connected, and turns it off if you like' },
+      { icon: 'shield', text: 'No more "No passkey saved in Lumen" sheet: when Lumen has no passkey for a site, it hands the request to your security key, or the site offers its other ways to sign in' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

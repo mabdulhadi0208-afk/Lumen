@@ -1,9 +1,11 @@
-// Passkeys on real sites: client capabilities, passkey autofill (conditional mediation) and the Windows fallback.
+// Passkeys on real sites: client capabilities, passkey autofill (conditional mediation) and (4.7.2) the hand-off to the
+// browser's own WebAuthn when Lumen has no passkey for the site, with no Lumen sheet.
 process.env.LUMEN_NATIVE_MENUS = '1'   // answer the passkey questions with the stubbed system dialog
 const { app, dialog } = require('electron')
 const http = require('http'), fs = require('fs')
 app.setPath('userData', '/tmp/lumen-pk2-profile')
-dialog.showMessageBox = async () => ({ response: 0 })
+let dialogs = 0
+dialog.showMessageBox = async () => { dialogs++; return { response: 0 } }
 const L = require('../src/main.js')
 const LOG = '/tmp/lumen-passkeys2.log'; fs.writeFileSync(LOG, '')
 let pass = 0, fail = 0
@@ -57,10 +59,15 @@ app.whenReady().then(async () => {
   await wait(300)
   ok(modal === id1, 'a sign-in button still works while autofill waits')
   ok((await js(`__r`)) === 'AbortError', 'and it cancels the waiting autofill request')
-  // no passkey here: a clear error, not a hang
+  // 4.7.2: no Lumen passkey here: no Lumen sheet; the request goes on to the browser's own WebAuthn (security keys,
+  // Windows Hello) and ends the way the site set it up (here its 1.5 s timeout), so the site can offer another way
   await focus('plain')
-  const none = await js(`navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), rpId: 'localhost', allowCredentials: [{ type: 'public-key', id: new Uint8Array([1,2,3]) }] } }).then(() => 'ok', e => e.name)`)
-  ok(none === 'NotAllowedError', 'a site with no Lumen passkey gets a clear answer: ' + none)
+  const asked0 = dialogs
+  const t0 = Date.now()
+  const none = await js(`navigator.credentials.get({ publicKey: { timeout: 1500, challenge: new Uint8Array(32), rpId: 'localhost', allowCredentials: [{ type: 'public-key', id: new Uint8Array([1,2,3]) }] } }).then(() => 'ok', e => e.name)`)
+  ok(none === 'NotAllowedError', 'a site with no Lumen passkey gets the browser\'s own answer: ' + none)
+  ok(Date.now() - t0 >= 1000, 'it was handed to the browser and waited for the site\'s timeout, not stopped by Lumen')
+  ok(dialogs === asked0 && L.__pkAsking.size === 0, 'and Lumen showed no passkey sheet')
   const log = fs.existsSync(app.getPath('userData') + '/lumen.log') ? fs.readFileSync(app.getPath('userData') + '/lumen.log', 'utf8') : ''
   ok(!/passkey (create|sign-in|autofill) failed/.test(log), 'no passkey errors logged')
   const line = fail ? `${pass} pass, ${fail} fail` : 'ALL PASS'; console.log(line); fs.appendFileSync(LOG, line + '\n')

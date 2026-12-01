@@ -64,9 +64,12 @@ function installPermShim() {
 if (location.protocol === 'lumen:') {
   const settingsListeners = new Set()
   ipcRenderer.on('lumen:settings', (e, s) => settingsListeners.forEach(fn => fn(s)))
+  const icloudListeners = new Set()
+  ipcRenderer.on('lumen:icloud', (e, s) => icloudListeners.forEach(fn => fn(s)))
   contextBridge.exposeInMainWorld('lumen', {
     invoke: (action, ...args) => ipcRenderer.invoke('lumen', action, ...args),
     onSettings: fn => { settingsListeners.add(fn) },
+    onIcloud: fn => { icloudListeners.add(fn) },
   })
 } else if ((/^https?:$/.test(location.protocol) || (location.protocol === 'about:' && /^https?:/.test(self.origin))) && window !== window.top) {
   // 4.4.23: an iframe (Lumen runs in every frame now) only gets passkeys; everything else stays in the top page
@@ -1030,6 +1033,19 @@ function installPasskeys() {
         if (opts.mediation === 'conditional') return W.Promise.reject(err('NotAllowedError'))
         return wrap(withSignal(opts.signal, PK.create(req).then(r => { if (r.error) throw err(r.error, r.message); return cred(r, 'create') })))
       }, 'create') })
+      // 4.7.2: no Lumen passkey for the site: the browser's own WebAuthn takes it (security keys; Windows Hello). With a
+      // cap, Lumen ends the wait after the site's timeout (at most cap ms) the way Chrome does, with NotAllowedError, and
+      // cancels the browser's request so the next one is not stuck behind it
+      const nativeGet = (self, args, opts, cap) => {
+        if (!cap || !W.AbortController) return origGet.apply(self, args)
+        const ac = new W.AbortController()
+        const want = +(opts.publicKey && opts.publicKey.timeout) || cap
+        const ms = Math.min(Math.max(want, 1000), cap)
+        const signal = opts.signal && W.AbortSignal.any ? W.AbortSignal.any([opts.signal, ac.signal]) : ac.signal
+        const t = setTimeout(() => ac.abort(err('NotAllowedError')), ms)
+        let o; try { o = W.Object.assign(new W.Object(), opts, { signal }) } catch { clearTimeout(t); return origGet.apply(self, args) }
+        return origGet.call(self, o).finally(() => clearTimeout(t))
+      }
       const reqOf = p => ({ rpId: p.rpId, challenge: b2u(p.challenge, 'challenge'), allow: bufs(p.allowCredentials, 'allowCredentials'), uv: p.userVerification || '', ext: extIn(p.extensions), hints: Array.isArray(p.hints) ? p.hints.map(String) : [] })
       Object.defineProperty(CC, 'get', { configurable: true, writable: true, enumerable: true, value: native(function get(opts) {
         if (!opts || !opts.publicKey) return origGet.apply(this, arguments)
@@ -1047,7 +1063,7 @@ function installPasskeys() {
           })
         }
         return wrap(withSignal(opts.signal, PK.get(req).then(r => {
-          if (r.fallback) return origGet.apply(self, args)
+          if (r.fallback) return nativeGet(self, args, opts, r.cap)
           if (r.error) throw err(r.error, r.message)
           return cred(r, 'get')
         })))

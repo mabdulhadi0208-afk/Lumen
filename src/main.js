@@ -13,6 +13,8 @@ const Importer = require('./importer')
 const Updater = require('./updater')
 const IS_MAS = require('./mas')   // Mac App Store build: no self-updater, no links to apps from outside the store
 const Passkeys = require('./passkeys')
+const ICloudPw = require('./icloudpw')   // 4.7.2: iCloud Passwords, built in and on (src/nativemsg.js talks to macOS)
+const NativeMsg = require('./nativemsg')
 const Translate = require('./translate')
 const Groups = require('./groups')
 const Nova = require('./nova')
@@ -460,10 +462,16 @@ async function setupExtensions() {
     ElectronChromeExtensions.handleCRXProtocol(session.defaultSession)
     // 4.6.12: where the extension layer differs from Chrome (src/extcompat.js)
     try { require('./extcompat').install(extensions, { log }) } catch (e) { log('extension compat failed', e.message) }
+    // 4.7.2: native messaging (allowlisted hosts only) and iCloud Passwords
+    try { NativeMsg.install(extensions, { log, isOn: id => !extOff()[id] }) } catch (e) { log('native messaging failed', e.message) }
+    try { watchExtensionIcons() } catch {}
+    ICloudPw.install({ session: mainSession, extensionsPath: EXT_DIR(), settings: D.settings, log, onChange: s => sendLumenPages('lumen:icloud', s),
+      onBlocked: () => { if (!D.settings.get('icloudBlockedShown')) { D.settings.set({ icloudBlockedShown: true }); const w = lastFocused(); if (w) w.send('toast', 'iCloud Passwords could not connect. Settings, Passwords says why.') } } })
     extensions.on('url-overrides-updated', () => {})
     extensions.on('browser-action-popup-created', popup => fitExtensionPopup(popup))
     await installChromeWebStore({
       session: mainSession,
+      loadExtensions: false,   // 4.7.2: loaded below, skipping the ones turned off
       async beforeInstall(d) {
         const r = await novaDialog(lastFocused(), {
           type: 'question', buttons: ['Add extension', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'extension', title: 'Extension',
@@ -474,7 +482,53 @@ async function setupExtensions() {
         return { action: r.response === 0 ? 'allow' : 'deny' }
       },
     })
+    await loadExtensionsOn()
+    ICloudPw.ensure().catch(() => {})   // first run, or missing: from the Web Store, in the background
   } catch (e) { console.error('extensions unavailable:', e.message) }
+}
+// 4.7.2: extensions can be turned off (and stay off). extOff: { id: { path, name, version, description, icon } }
+const EXT_DIR = () => path.join(app.getPath('userData'), 'Extensions')
+function extOff() {
+  const o = { ...(D.settings.get('extOff') || {}) }
+  if (D.settings.get('icloudPasswords') === false) o[ICloudPw.ID] = o[ICloudPw.ID] || { icloud: true }
+  return o
+}
+async function loadExtensionsOn() {
+  const { loadAllExtensions } = require('electron-chrome-web-store')
+  const real = mainSession.extensions || mainSession, off = extOff()
+  const ses = { extensions: { getExtension: id => real.getExtension(id), loadExtension: (p, o) => off[path.basename(path.dirname(p))] ? null : real.loadExtension(p, o) }, serviceWorkers: mainSession.serviceWorkers }
+  await loadAllExtensions(ses, EXT_DIR(), { allowUnpacked: false })
+}
+async function setExtensionOn(id, on) {
+  if (typeof id !== 'string' || !/^[a-p]{32}$/.test(id)) return false
+  if (id === ICloudPw.ID) { await ICloudPw.setEnabled(!!on); return true }
+  const real = mainSession.extensions || mainSession
+  const off = { ...(D.settings.get('extOff') || {}) }
+  if (!on) {
+    const x = real.getExtension(id); if (!x) return false
+    off[id] = { path: x.path, name: x.name, version: x.version, description: (x.manifest && x.manifest.description) || '', icon: iconFor(x) }
+    D.settings.set({ extOff: off })
+    NativeMsg.stopExtension(id)
+    real.removeExtension(id)
+  } else {
+    const o = off[id]; if (!o) return false
+    delete off[id]; D.settings.set({ extOff: off })
+    if (!real.getExtension(id) && o.path && fs.existsSync(path.join(o.path, 'manifest.json'))) {
+      const x = await real.loadExtension(o.path, { allowFileAccess: true })
+      if (x && x.manifest && x.manifest.background && x.manifest.background.service_worker) mainSession.serviceWorkers.startWorkerForScope('chrome-extension://' + x.id).catch(() => {})
+    }
+  }
+  return true
+}
+// iCloud Passwords' toolbar icon says whether it is paired with the Mac
+function watchExtensionIcons() {
+  const router = extensions && extensions.ctx && extensions.ctx.router; if (!router || !router.handlers) return
+  const h = router.handlers.get('browserAction.setIcon'); if (!h) return
+  const cb = h.callback
+  h.callback = (event, details, ...rest) => { try { ICloudPw.noteIcon(event.extension && event.extension.id, details) } catch {} return cb(event, details, ...rest) }
+}
+function sendLumenPages(ch, v) {
+  for (const w of windows) for (const t of w.tabs.values()) { try { if (t.view && (t.url || '').startsWith('lumen://')) t.view.webContents.send(ch, v) } catch {} }
 }
 
 // ---------------------------------------------------------------- internal pages (lumen://)
@@ -2892,18 +2946,6 @@ function passkeyAsk(e) {
       }
       return (await verifyUser(`sign in to ${rp} as ${accounts[i]}`)) ? i : -1
     },
-    // say plainly why there is no passkey and offer a way through: your password, or (on a Mac) the site in Safari,
-    // where passkeys saved in iCloud Keychain and on your iPhone live
-    async none(rp) {
-      if (!isMac) { if (w && w.send) w.send('toast', `No Lumen passkey for ${rp}`); focusSignIn(); return null }
-      const url = (() => { try { return e.sender.getURL() } catch { return '' } })()
-      const r = await pkDialog(e, { type: 'question', buttons: ['Use my password', 'Open in Safari', 'Cancel'], defaultId: 0, cancelId: 2, kind: 'passkey', icon: 'key', title: 'Passkey',
-        message: `No passkey for ${rp} is saved in Lumen`,
-        detail: 'Passkeys saved in Safari, iCloud Keychain or on your iPhone stay with Apple: macOS only shares them with Safari and apps Apple has approved. Sign in with your password here, or open this page in Safari to use that passkey. Once you are signed in, add a passkey in this site\'s security settings while in Lumen, and it will work here every time.' })
-      if (r.response === 0) focusSignIn()
-      if (r.response === 1 && /^https:/.test(url)) require('child_process').execFile('open', ['-a', 'Safari', url], () => {})
-      return null
-    },
     // the vault could not open this passkey's key: never deleted, and Lumen can try again
     async locked(rp, user) {
       const r = await pkDialog(e, { type: 'warning', buttons: ['Try again', 'Use my password', 'Cancel'], defaultId: 0, cancelId: 2, kind: 'passkey', icon: 'key', title: 'Passkey',
@@ -2912,8 +2954,12 @@ function passkeyAsk(e) {
       if (r.response === 1) focusSignIn()
       return r.response === 0 ? 'retry' : null
     },
-    // on Windows, a site with no Lumen passkey goes to Windows Hello (phones, security keys, Windows passkeys)
-    fallback: () => process.platform === 'win32',
+    // 4.7.2: a site with no Lumen passkey goes straight on to whatever else can answer it, with no Lumen sheet in the
+    // way: Windows Hello on Windows (phones, security keys, Windows passkeys), a security key on a Mac, or the site's
+    // own other ways to sign in (Google's "Try another way"). iCloud Passwords fills the password and the code.
+    // Electron draws no WebAuthn window on a Mac, so there the wait ends after the site's timeout, at most 30 seconds
+    // (Chrome's answer to a timeout, NotAllowedError), and the site moves on.
+    fallback: () => process.platform === 'win32' ? true : 30000,
   }
 }
 // passkey autofill: a site waits (mediation: 'conditional') until the user picks an account in its sign-in field
@@ -3079,9 +3125,18 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'download': return downloadAction(a[0], a[1])
       case 'extensions': {
         const ses = mainSession.extensions || mainSession
-        return ses.getAllExtensions().filter(x => x.manifest && !x.manifest.theme).map(x => ({ id: x.id, name: x.name, version: x.version, description: x.manifest.description || '', icon: iconFor(x) }))
+        const on = ses.getAllExtensions().filter(x => x.manifest && !x.manifest.theme).map(x => ({ id: x.id, name: x.name, version: x.version, description: x.manifest.description || '', icon: iconFor(x), on: true, builtin: x.id === ICloudPw.ID }))
+        const offList = Object.entries(D.settings.get('extOff') || {}).filter(([id]) => !on.some(x => x.id === id)).map(([id, o]) => ({ id, name: o.name || id, version: o.version || '', description: o.description || '', icon: o.icon || '', on: false }))
+        // iCloud Passwords stays listed when it is off, so it can be turned back on here
+        if (ICloudPw.supported() && !on.some(x => x.id === ICloudPw.ID) && !offList.some(x => x.id === ICloudPw.ID)) offList.push({ id: ICloudPw.ID, name: 'iCloud Passwords', version: '', description: 'Use your iCloud Keychain passwords and verification codes in Lumen. From Apple, built in.', icon: '', on: false, builtin: true })
+        return [...on, ...offList]
       }
+      case 'setExtensionOn': return setExtensionOn(a[0], !!a[1])
+      case 'icloudPw': return ICloudPw.status()
+      case 'setIcloudPw': return ICloudPw.setEnabled(!!a[0])
       case 'removeExtension': {
+        if (a[0] === ICloudPw.ID) { await ICloudPw.setEnabled(false) }   // removing it turns it off for good, until turned back on
+        { const off = { ...(D.settings.get('extOff') || {}) }; if (off[a[0]]) { delete off[a[0]]; D.settings.set({ extOff: off }) } }
         const { uninstallExtension } = require('electron-chrome-web-store')
         try { await uninstallExtension(a[0], { session: mainSession }) } catch { (mainSession.extensions || mainSession).removeExtension(a[0]) }
         return true

@@ -91,9 +91,11 @@ app.whenReady().then(() => {
   ok(/SIGN_MODE=adhoc/.test(W), 'no certificate (forks): ad-hoc as before')
   ok(!/CSC_LINK:/.test(W.split('Package, sign and zip')[1] || ''), 'electron-builder never sees CSC_LINK (signing is done once, by osx-sign)')
 
-  // What's new
+  // What's new: every release rewrites it with only its own changes (CLAUDE.md rule 11), so 4.7.1's line about signing
+  // lives on in the rules instead (4.7.2 re-pointed this check), and What's new must be for the version being released
   const I = R('ui/intro.js')
-  ok(/signed and notarized/i.test(I), "What's new says Lumen is signed and notarized")
+  ok(/notariz/i.test(R('CLAUDE.md')), 'the rules say Lumen is signed and notarized')
+  ok(I.includes(`version: '${JSON.parse(R('package.json')).version}'`), "What's new is written for this version")
   console.log(fails ? `${fails} FAILED` : 'ALL PASS'); fs.appendFileSync(LOG, (fails ? `${fails} FAILED` : 'ALL PASS') + '\n')
   app.exit(fails ? 1 : 0)
 })

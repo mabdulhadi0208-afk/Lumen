@@ -46,6 +46,7 @@ const settings = new Store('settings', {
   archiveTabsAfterH: 0,       // 0 = never
   parcelsAuto: null,          // null = not asked yet
   googleSignInMode: 'chrome', // chrome | firefox (compatibility)
+  icloudPasswords: true,      // 4.7.2: iCloud Passwords, built in and on (Mac)
   whatsNewSeen: '',           // last version whose What's new was noted (the "Updated to" pill) or opened
 })
 

@@ -598,6 +598,7 @@ async function passwords(m) {
   m.innerHTML = `<h2>Passwords</h2><p class="lead">Passwords and passkeys, saved and filled in for you, sealed in Lumen's key vault, whose key is kept in your ${PLATFORM === 'darwin' ? 'macOS Keychain' : 'system keychain'} so they survive every update. Syncs end-to-end encrypted if you turn on Sync.</p>
   ${glance([[String(list.length), list.length === 1 ? 'Saved password' : 'Saved passwords', 'key', 0], [String(pks.length), pks.length === 1 ? 'Passkey' : 'Passkeys', 'shield', 300], [String(reusedN), 'Reused', 'reload', 40, reusedN ? 'warn' : 'good'], [String(weakN), 'Weak', 'info', 40, weakN ? 'warn' : 'good']])}
   ${list.length ? `<div class="card health"><div class="pwhealth"><span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:${risky ? '#ffb15c' : 'var(--accent)'}"/><stop offset="1" style="stop-color:${risky ? '#f0763b' : 'var(--accent3)'}"/></linearGradient></defs><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="${(264 - 264 * pct / 100).toFixed(1)}"/></svg><b>${pct}</b></span><div class="grow"><div class="t">${risky ? 'Some passwords could be stronger' : 'Your passwords look good'}</div><div class="d">${list.length} saved  ·  ${reusedN} reused  ·  ${weakN} weak. ${pct} out of 100 are safe. Checked on this device only.</div></div>${risky ? '<button class="btn sm" id="onlyrisk">Show them</button>' : ''}</div></div>` : ''}
+  <div class="card icpw" id="icpw" hidden></div>
   <div class="toolbar"><input type="search" id="q" placeholder="Search passwords"><button class="btn primary" id="add">${ICONS.plus}Add</button><button class="btn" id="imp">Import CSV</button><button class="btn" id="exp">Export</button></div>
   <div class="card hidden" id="addcard"><h3>ADD PASSWORD</h3><div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="a-site" placeholder="Website" style="flex:1" aria-label="Website"><input type="text" id="a-user" placeholder="Username" style="flex:1" aria-label="Username"><input type="text" id="a-pass" placeholder="Password" style="flex:1" aria-label="Password"><button class="btn" id="a-gen">${ICONS.sparkle}Generate</button><button class="btn primary" id="a-save">Save</button></div><div class="pwm" id="pwm" data-s="0"><span></span><b>Type or generate a password</b></div></div>
   <div class="card list" id="list"></div>
@@ -633,7 +634,20 @@ async function passwords(m) {
   $('#a-save').onclick = async () => { if (await L.invoke('addPassword', $('#a-site').value, $('#a-user').value, $('#a-pass').value)) passwords(m) }
   $('#imp').onclick = async () => { const r = await L.invoke('importPasswords'); if (r && r.ok) { passwords(m) } else if (r && r.error) alertBox(r.error) }
   $('#exp').onclick = async () => { await L.invoke('exportPasswords') }
+  icloudRow()
 }
+// 4.7.2: iCloud Passwords, built in and on: its state and a switch
+async function icloudRow(st) {
+  const el = $('#icpw'); if (!el) return
+  st = st || await L.invoke('icloudPw'); if (!st) return
+  el.hidden = !st.supported; if (!st.supported) return   // a Mac thing
+  const dot = { connected: 'good', 'needs-code': 'wait', installing: 'wait', off: 'off', unavailable: 'off', blocked: 'bad', failed: 'bad' }[st.state] || 'off'
+  el.dataset.state = st.state
+  el.innerHTML = `<div class="icpw-h"><span class="icpw-ic">${ICONS.key}</span><div class="grow"><div class="t">iCloud Passwords</div><div class="d">Passwords and verification codes from iCloud Keychain, filled in as you sign in. From Apple, built into Lumen.</div></div><label class="switch"><input type="checkbox" id="icpw-on" ${st.on ? 'checked' : ''} ${st.supported ? '' : 'disabled'} aria-label="iCloud Passwords"><span></span></label></div>
+    <div class="icpw-st"><span class="icpw-dot ${dot}"></span><b id="icpw-label">${esc(st.label)}</b><span class="icpw-detail">${esc(st.detail || '')}</span></div>`
+  $('#icpw-on').onchange = async e => { e.target.disabled = true; icloudRow(await L.invoke('setIcloudPw', e.target.checked)) }
+}
+if (L.onIcloud) L.onIcloud(s => icloudRow(s))
 function alertBox(msg) { const n = document.createElement('p'); n.className = 'note errnote'; n.setAttribute('role', 'alert'); n.textContent = msg; const m = $('#main'), h = m.querySelector(':scope > .hero'); if (h) h.after(n); else m.prepend(n); setTimeout(() => { n.style.transition = 'opacity .3s, transform .4s'; n.style.opacity = '0'; n.style.transform = 'translateY(-6px) scale(.98)'; setTimeout(() => n.remove(), 400) }, 4000) }
 
 async function sync(m) {
@@ -691,11 +705,12 @@ async function extensionsPage(m) {
   m.innerHTML = `<h2>Extensions</h2><p class="lead">Lumen runs Chrome extensions. Get them from the Chrome Web Store, same as in Chrome.</p>
   ${glance([[String(list.length), list.length === 1 ? 'Extension installed' : 'Extensions installed', 'puzzle', 0], ['Web Store', 'Where they come from', 'globe', 80], ['Same as Chrome', 'They install and update', 'check', 160, 'good']])}
   <div class="toolbar"><a class="btn primary" href="https://chromewebstore.google.com/" id="store">${ICONS.puzzle}Open Chrome Web Store</a><button class="btn" id="unpacked">${ICONS.folder}Load unpacked</button></div>
-  ${list.length ? `<div class="extgrid">${list.map(x => `<div class="card extcard"><div class="eh">${x.icon ? `<img class="extico" src="${x.icon}" alt="">` : `<span class="extico">${ICONS.puzzle}</span>`}<div class="grow" style="min-width:0"><div class="t">${esc(x.name)}</div><span class="extver">${esc(x.version)}</span></div></div><div class="d">${esc(x.description).slice(0, 200)}</div><div class="ef"><span class="pill">Turned on</span><button class="btn sm danger" data-rm="${x.id}">Remove</button></div></div>`).join('')}</div>` : '<div class="card"><div class="empty">No extensions yet. Add one from the Chrome Web Store.</div></div>'}
+  ${list.length ? `<div class="extgrid">${list.map(x => `<div class="card extcard"><div class="eh">${x.icon ? `<img class="extico" src="${x.icon}" alt="">` : `<span class="extico">${ICONS.puzzle}</span>`}<div class="grow" style="min-width:0"><div class="t">${esc(x.name)}</div><span class="extver">${esc(x.version)}</span></div></div><div class="d">${esc(x.description).slice(0, 200)}</div><div class="ef"><label class="extsw"><span class="switch"><input type="checkbox" data-exton="${x.id}" ${x.on ? 'checked' : ''} aria-label="${esc(x.name)} on"><span></span></span><b>${x.on ? 'On' : 'Off'}</b></label>${x.builtin ? '<span class="pill">Built in</span>' : ''}<button class="btn sm danger" data-rm="${x.id}">Remove</button></div></div>`).join('')}</div>` : '<div class="card"><div class="empty">No extensions yet. Add one from the Chrome Web Store.</div></div>'}
   <p class="note">Some extensions that depend on features only Google Chrome has may not work fully.</p>`
   $('#store').onclick = e => { e.preventDefault(); L.invoke('open', 'https://chromewebstore.google.com/') }
   $('#unpacked').onclick = async () => { if (await L.invoke('loadUnpacked')) extensionsPage(m) }
   m.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { b.disabled = true; await L.invoke('removeExtension', b.dataset.rm); extensionsPage(m) })
+  m.querySelectorAll('[data-exton]').forEach(c => c.onchange = async () => { c.disabled = true; await L.invoke('setExtensionOn', c.dataset.exton, c.checked); extensionsPage(m) })
 }
 
 function dayLabel(t) {

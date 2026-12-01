@@ -33,3 +33,27 @@
 .bgs-add input[type=text] { width: 190px; height: 32px; padding: 0 12px; border-radius: 999px; font: 400 13px var(--font); }
 .bgs-add .btn { height: 32px; }
 #sound .allowchips { margin-top: 2px; }
+
+/* ---------------------------------------------------------------- 4.7.2: iCloud Passwords (Passwords) and the
+   On / Off switch on every extension (Extensions). Maison: paper, hairlines, one accent, no glow. */
+.icpw { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
+.icpw[hidden] { display: none !important; }
+.icpw-h { display: flex; align-items: center; gap: 14px; }
+.icpw-h .t { font: 400 24px/1.1 var(--serif, 'Instrument Serif', Georgia, serif); letter-spacing: -.01em; }
+.icpw-h .d { color: var(--m-fg2, var(--fg3)); font-size: 13px; line-height: 1.5; margin-top: 4px; max-width: 62ch; }
+.icpw-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+.icpw-ic svg { width: 20px; height: 20px; }
+.icpw-st { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--m-line, rgba(127,127,127,.18)); font-size: 13px; }
+.icpw-st b { font-weight: 600; }
+.icpw-detail { color: var(--m-fg2, var(--fg3)); flex: 1 1 260px; }
+.icpw-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; background: var(--m-fg2, #8a857c); transform: scale(1); transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+.icpw-dot.good { background: var(--accent); }
+.icpw-dot.wait { background: #b8860b; animation: icpw-wait 1.6s ease-in-out infinite; }
+.icpw-dot.bad { background: #c2410c; }
+@keyframes icpw-wait { 50% { transform: scale(.6); } }
+body[data-motion="off"] .icpw-dot { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .icpw-dot { animation: none !important; } }
+.extcard .extsw { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-size: 12.5px; }
+.extcard .extsw b { font-weight: 600; min-width: 2.2em; }
+.extcard .ef { justify-content: flex-start; }
+.extcard .ef .btn.danger { margin-left: auto; }

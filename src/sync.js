@@ -5,7 +5,6 @@ const os = require('os')
 const path = require('path')
 const crypto = require('crypto')
 const D = require('./data')
-const Passkeys = require('./passkeys')
 
 const ICLOUD = path.join(os.homedir(), 'Library', 'Mobile Documents', 'com~apple~CloudDocs', 'Lumen')
 const SYNC_SETTINGS = ['searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'doNotTrack', 'showSuggestions', 'homeTiles']
@@ -45,7 +44,7 @@ function mergeLists(local, remote) {
 
 // 4.4.23: a secret this copy of Lumen cannot open right now (say macOS kept the key from it after an update) is sent
 // as "locked", never as empty, and a locked or empty copy never replaces a real one. Before, one sync round could
-// wipe a passkey or password for good.
+// wipe a password for good.
 function openAll(list, field) {
   return list.map(p => {
     if (p.deleted) return { ...p, [field]: '' }
@@ -79,7 +78,6 @@ function localSnapshot() {
   return {
     bookmarks: D.bookmarks.get(),
     passwords: openAll(D.passwords.get(), 'password'),
-    passkeys: openAll(Passkeys.store.get(), 'privateKey'),
     settings: Object.fromEntries(SYNC_SETTINGS.map(k => [k, s[k]])),
     settingsAt: s.settingsAt || 0,
     savedAt: Date.now(),
@@ -102,10 +100,12 @@ async function syncNow() {
   if (remote) {
     D.bookmarks.replace(mergeLists(local.bookmarks, remote.bookmarks))
     storeSecrets(D.passwords, mergeSecrets(local.passwords, remote.passwords, 'password'), 'password')
-    storeSecrets(Passkeys.store, mergeSecrets(local.passkeys, remote.passkeys || [], 'privateKey'), 'privateKey')
     if ((remote.settingsAt || 0) > (local.settingsAt || 0)) D.settings.set({ ...remote.settings, settingsAt: remote.settingsAt })
   }
   const out = localSnapshot()
+  // 4.7.4: Lumen keeps no passkeys. Passkeys an older Lumen put in the sync file are carried over as they are, so
+  // a Mac still on 4.7.3 or older loses nothing; this copy never reads, merges or deletes them.
+  if (remote && remote.passkeys) out.passkeys = remote.passkeys
   fs.writeFileSync(f + '.tmp', encrypt(out, passphrase))
   fs.renameSync(f + '.tmp', f)
   D.settings.set('sync', { ...D.settings.get('sync'), lastSync: Date.now() })

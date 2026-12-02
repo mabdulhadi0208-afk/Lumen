@@ -215,13 +215,13 @@ app.whenReady().then(async () => {
   ok(!exts().getExtension(ID) && !fs.existsSync(path.join(ROOT, 'profile', 'Extensions', ID)), 'Remove takes it out')
   ok(require('../src/data').settings.get('icloudPasswords') === false && (await ICloud.ensure()) === false && !exts().getExtension(ID), 'and it stays out until turned back on')
 
-  // ---- 10. the passkey sheet is gone: a WebAuthn request with no Lumen passkey opens nothing of Lumen's
+  // ---- 10. the passkey sheet is gone: a WebAuthn request opens nothing of Lumen's (4.7.4: Lumen keeps no passkeys)
   const site = w.createTab(`http://localhost:${port}/page`); await wait(2000)
   const sj = s => site.view.webContents.executeJavaScript(s)
   const d0 = dialogs, novaBefore = !!(L.__nova && L.__nova.dialogOpen && L.__nova.dialogOpen(w))
   const pend = sj(`navigator.credentials.get({ publicKey: { timeout: 2500, challenge: new Uint8Array(32), rpId: 'localhost', allowCredentials: [{ type: 'public-key', id: new Uint8Array([9, 9, 9]) }] } }).then(() => 'ok', e => e.name)`)
   await wait(900)
-  ok(dialogs === d0 && L.__pkAsking.size === 0 && !novaBefore, 'a passkey request with no Lumen passkey opens no Lumen sheet')
+  ok(dialogs === d0 && !(w._nova && w._nova.dialogState) && !novaBefore, 'a passkey request opens no Lumen sheet')
   const res = await pend
   ok(res === 'NotAllowedError', 'it ends with NotAllowedError, so the site shows its other way to sign in (at once with no security key, 4.7.3): ' + res)
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8')

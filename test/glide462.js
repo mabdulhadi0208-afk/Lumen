@@ -64,7 +64,7 @@ app.whenReady().then(async () => {
   }
   await ex(`try { closePopover(true) } catch (e) {} ; 1`); await ex(`lumenUI.do('setSetting', 'motion', 'jelly')`); await wait(700)
   // ---- the dialog's account list
-  const p = L.__novaDialog(w, { buttons: ['alice@example.com', 'bob@example.com', 'carol@example.com', 'Cancel'], defaultId: 0, cancelId: 3, list: true, icon: 'key', title: 'Passkey', message: 'Sign in with a passkey', detail: 'Choose an account.' }); await wait(1600)
+  const p = L.__novaDialog(w, { buttons: ['alice@example.com', 'bob@example.com', 'carol@example.com', 'Cancel'], defaultId: 0, cancelId: 3, list: true, icon: 'key', title: 'Account', message: 'Sign in to example.com', detail: 'Choose an account.' }); await wait(1600)
   const dv = w._nova && w._nova.dialog && w._nova.dialog.view
   if (dv) await check(dv.webContents, 'account list', '.list', '.choice', 0, 2); else ok(false, 'account list: the dialog opened in Lumen\'s own view')
   if (dv) {

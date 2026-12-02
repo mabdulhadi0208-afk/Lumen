@@ -1,6 +1,6 @@
 // 4.6.1: the surfaces Maison never reached, now in paper and ink: the AI panel header and its Ask / Do it for me
 // switch, the Translate card (drawn inside the page), the Reader cover, the agent's in-page overlay and the in-page
-// kit (Lumen Passwords and Passkeys cards). Every colour is read back (closed shadow roots through the DevTools
+// kit (Lumen Passwords cards). Every colour is read back (closed shadow roots through the DevTools
 // protocol); anything saturated that is not the one accent, or any gradient left on a surface, fails.
 // Run: xvfb-run -a npx electron test/mono461.js --no-sandbox   (log: /tmp/lumen-mono461.log)
 const fs = require('fs'), http = require('http'); const { app } = require('electron')
@@ -72,7 +72,7 @@ app.whenReady().then(async () => {
   ok(!/ff4fb8|a855f7|6d5dfc|7c5cff|255,79,184|192,60,240|124,92,255/i.test(agent), 'the agent overlay in the page has no pink or violet left')
   ok(!/infinite/.test(agent.slice(agent.indexOf('FX_JS'), agent.indexOf('FX_JS') + 4000)), 'the agent overlay loops nothing')
   const pre = fs.readFileSync(require.resolve('../src/preload-tab.js'), 'utf8'), M = require('../src/maison-inpage.js').CSS
-  ok(/function surface[\s\S]{0,400}maisonInto\(sh\)/.test(pre), 'every in-page surface (Passwords, Passkeys, the strong password offer) adopts the Maison sheet')
+  ok(/function surface[\s\S]{0,400}maisonInto\(sh\)/.test(pre), 'every in-page surface (Passwords, the strong password offer) adopts the Maison sheet')
   const hex = (M.match(/#[0-9a-f]{6}\b/gi) || []).filter(h => { const v = parseInt(h.slice(1), 16), c = `rgb(${v >> 16}, ${(v >> 8) & 255}, ${v & 255})`; return loud(c) })
   ok(!hex.length && !/gradient\(/.test(M.replace(/background-image:none/g, '')), `the in-page Maison sheet is paper, ink and the accent only (${hex.join(', ') || 'no loud colours'})`)
   const l = fails ? 'FAILED ' + fails : 'ALL PASS'; console.log(l); fs.appendFileSync(LOG, l + '\n'); app.exit(fails ? 1 : 0)

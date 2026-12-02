@@ -63,7 +63,7 @@ html, body { font-family: var(--font); color: var(--m-fg); }
 .hero-ic svg { color: currentColor !important; filter: none !important; }
 
 /* cards: paper with a hairline; headings in the serif */
-.card, .shell .main .card, .pcard, .rc, .drow, .pdialog, .nv-dlg, .ptips, .pauto, .abouthero, .vcard, .fcard, .appcard, .extcard, .brcard, .hlcard, .pkcard {
+.card, .shell .main .card, .pcard, .rc, .drow, .pdialog, .nv-dlg, .ptips, .pauto, .abouthero, .vcard, .fcard, .appcard, .extcard, .brcard, .hlcard {
   background: var(--m-card) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--m-line) !important; border-radius: 8px !important; filter: none !important; }
 .card::before, .card::after, .shell .main .card::after, .pcard::before, .pcard::after { display: none !important; }
 .card h3, .shell .main > h3, .main h2:not(.hero h2) { font: 400 28px/1.1 var(--display) !important; letter-spacing: 0 !important; color: var(--m-fg) !important; background: none !important; -webkit-text-fill-color: currentColor !important; }

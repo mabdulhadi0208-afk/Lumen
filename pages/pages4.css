@@ -301,7 +301,6 @@
 .pwhealth .grow { flex: 1; min-width: 0; }
 .pwhealth .t { font: 800 19px/1.2 var(--display) !important; letter-spacing: -.02em; }
 .pwhealth .d { margin-top: 4px; }
-.pkcard h3 { padding-bottom: 4px; }
 
 /* ---------------------------------------------------------------- Sync */
 .syncviz { position: relative; display: flex; align-items: center; justify-content: center; gap: 0; padding: 30px 26px 18px; }

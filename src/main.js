@@ -12,7 +12,6 @@ const Sync = require('./sync')
 const Importer = require('./importer')
 const Updater = require('./updater')
 const IS_MAS = require('./mas')   // Mac App Store build: no self-updater, no links to apps from outside the store
-const Passkeys = require('./passkeys')
 const Fido = require('./fido')
 const ICloudPw = require('./icloudpw')   // 4.7.2: iCloud Passwords, built in and on (src/nativemsg.js talks to macOS)
 const NativeMsg = require('./nativemsg')
@@ -2545,7 +2544,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'archiveNow': return archiveIdleTabs()
       case 'readLaterOpen': { const url = String(a[0] || ''); if (!D.isReadLater(url)) return; D.removeReadLater(url); w.createTab(url, { active: true }); return }
       case 'readLaterRemove': return D.removeReadLater(String(a[0] || ''))
-      case 'menuInfo': return { parcels: Parcels.active().length, readLater: readLaterList(6), readLaterCount: D.readLater.get().length, saved: !!t && D.isReadLater(t.view ? t.view.webContents.getURL() : t.url), sessions: (D.settings.get('savedSessions') || []).map(s => ({ id: s.id, name: s.name, count: s.tabs.length })), closed: closedList(5), version: app.getVersion(), update: Updater.getState(), zoom: t ? Math.round(Math.pow(1.2, t.zoom || 0) * 100) : 100, incognito: w.incognito, tabLayout: D.settings.get('tabLayout'), fullscreen: w.win.isFullScreen(), passkeys: Passkeys.list().length, passwords: D.listPasswords().length }
+      case 'menuInfo': return { parcels: Parcels.active().length, readLater: readLaterList(6), readLaterCount: D.readLater.get().length, saved: !!t && D.isReadLater(t.view ? t.view.webContents.getURL() : t.url), sessions: (D.settings.get('savedSessions') || []).map(s => ({ id: s.id, name: s.name, count: s.tabs.length })), closed: closedList(5), version: app.getVersion(), update: Updater.getState(), zoom: t ? Math.round(Math.pow(1.2, t.zoom || 0) * 100) : 100, incognito: w.incognito, tabLayout: D.settings.get('tabLayout'), fullscreen: w.win.isFullScreen(), passwords: D.listPasswords().length }
       case 'zoom': { if (!t) return; w.zoom(t.id, a[0]); const z = t.view ? t.view.webContents.getZoomLevel() : 0; return Math.round(Math.pow(1.2, z) * 100) }
       // a Settings section goes to the open Settings tab (switched in place) when there is one
       case 'openPage': { const pg = String(a[0] || ''); if (/^settings(\/|$)/.test(pg)) { openSettings(w, pg.replace(/^settings\/?/, '')); return } return w.createTab('lumen://' + pg) }
@@ -2822,17 +2821,19 @@ function undoImportSettings() {
 
 // ---------------------------------------------------------------- IPC: web pages (password manager)
 function frameOrigin(e) { try { return new URL(e.senderFrame.url).origin } catch { return null } }
+// 4.7.4: while iCloud Passwords fills the sign-in fields (ICloudPw.fillsLogins()), Lumen's own vault stands by: it
+// hands the page nothing to fill and offers nothing to save, so there is never a second popup on the same field
+ipcMain.handle('pw:owner', () => ICloudPw.fillsLogins() ? 'apple' : 'lumen')
 ipcMain.handle('pw:get', e => {
   const origin = frameOrigin(e)
-  if (!origin || !/^https?:/.test(origin)) return []
-  const w = winForWc(e.sender.id)
-  if (w && w.incognito) return D.credentialsFor(origin) // read is fine in private mode
-  return D.credentialsFor(origin)
+  if (!origin || !/^https?:/.test(origin) || ICloudPw.fillsLogins()) return []
+  return D.credentialsFor(origin)   // private windows read too
 })
 const neverSave = new Set()
 ipcMain.on('pw:submit', (e, { username, password }) => {
   const origin = frameOrigin(e)
   if (!origin || !/^https?:/.test(origin) || !password || neverSave.has(origin)) return
+  if (ICloudPw.fillsLogins()) return
   if (D.hasPassword(origin, username || '', password)) return
   const w = winForWc(e.sender.id)
   if (!w || w.incognito) return
@@ -2869,146 +2870,28 @@ ipcMain.on('peek:open', (e, url) => { const w = winForWc(e.sender.id); if (w && 
 ipcMain.handle('lumen:qol', e => {
   const a = String(D.settings.get('accent') || '#5b8cff')
   let pw = false
-  try { const o = frameOrigin(e); pw = !!o && /^https?:/.test(o) && D.passwords.get().some(p => !p.deleted && p.origin === o) } catch {}
+  try { const o = frameOrigin(e); pw = !!o && /^https?:/.test(o) && D.passwords.get().some(p => !p.deleted && p.origin === o) && !ICloudPw.fillsLogins() } catch {}
   return { maison: require('./maison-inpage.js').CSS, swipe: !!D.settings.get('swipeNav'), speed: !!D.settings.get('videoSpeedKeys'), accent: /^#[0-9a-f]{3,8}$/i.test(a) ? a : '#5b8cff', motion: D.settings.get('motion') || 'jelly', pw, ai: AI.ready() && D.settings.get('aiSelBubble') !== false }
 })
 ipcMain.on('lumen:auth-ua', e => { e.returnValue = googleCompat() && isGoogleSignIn(e.senderFrame && e.senderFrame.url) ? firefoxUA() : '' })
 
-// ---------------------------------------------------------------- passkeys
-// 4.4.23: the frame's origin comes from the frame itself (about:blank frames inherit their parent's), and a
-// cross-origin iframe may use passkeys when the page allowed it (allow="publickey-credentials-get"), like Chrome.
-function pkFrameOrigin(f) {
-  try { if (f.origin && f.origin !== 'null') return f.origin } catch {}
-  try { const o = new URL(f.url).origin; return o === 'null' ? null : o } catch { return null }
-}
-function passkeyFrame(e, policy, kind) {
-  const f = e.senderFrame
-  if (!f) return null
-  const origin = pkFrameOrigin(f); if (!origin) return null
-  let top = origin
-  try { if (f.top && f.top !== f) top = pkFrameOrigin(f.top) } catch { return null }
-  if (!top) return null
-  if (top !== origin && !(policy && policy[kind === 'create' ? 'create' : 'get'] === true)) return null
-  return { origin, top }
-}
-const pkKey = e => { const f = e.senderFrame; return f ? `${e.sender.id}:${f.processId}:${f.routingId}` : String(e.sender.id) }
-async function verifyUser(reason) {
-  if (isMac && systemPreferences.canPromptTouchID && systemPreferences.canPromptTouchID()) {
-    try { await systemPreferences.promptTouchID(reason); return true } catch { return false }
-  }
-  return true
-}
-// where to ask: the Lumen window of the tab, or (4.4.23) the sign-in popup itself, so the question is never hidden
-// behind the popup the person is looking at
-const pkHosts = new WeakMap()
-function pkHost(e) {
-  const w = winForWc(e.sender.id)
-  if (w) return w
-  try {
-    const bw = BrowserWindow.fromWebContents(e.sender)
-    if (bw && !bw.isDestroyed()) { let h = pkHosts.get(bw); if (!h) { h = { win: bw, popup: true }; pkHosts.set(bw, h) } return h }
-  } catch {}
-  return lastFocused()
-}
-const pkAsking = new Map()   // frame key -> the open question's host, so the page can cancel it
-function pkDialog(e, opts) {
-  const h = pkHost(e)
-  const p = h && h.popup ? Nova.novaDialog(h, opts) : novaDialog(h, opts)
-  pkAsking.set(pkKey(e), h)
-  return p.finally(() => { if (pkAsking.get(pkKey(e)) === h) pkAsking.delete(pkKey(e)) })
-}
-const touchID = () => isMac && systemPreferences.canPromptTouchID && systemPreferences.canPromptTouchID()
-function passkeyAsk(e) {
-  const w = pkHost(e)
-  const focusSignIn = () => { try { (e.senderFrame || e.sender).executeJavaScript(`(() => { const f = document.querySelector('input[type=password]:not([disabled]), input[autocomplete~=username], input[type=email], input[name*=user i], input[name*=login i]'); if (f) { f.focus(); f.scrollIntoView({ block: 'center' }) } return !!f })()`).catch(() => {}) } catch {} }
-  return {
-    async create({ rp, user }) {
-      if (w && w.incognito) {
-        const r = await pkDialog(e, { type: 'question', buttons: ['Save passkey', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'passkey', icon: 'key', title: 'Passkey', message: `Save a passkey for ${rp}?`, detail: 'You are in a private window. The passkey is still saved in Lumen.' })
-        if (r.response !== 0) return false
-      } else if (!touchID()) {
-        const r = await pkDialog(e, { type: 'question', buttons: ['Save passkey', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'passkey', icon: 'key', title: 'Passkey', message: `Save a passkey for ${rp}?`, detail: `Account: ${user || 'this account'}. Lumen keeps it with your passwords and syncs it if Sync is on.` })
-        return r.response === 0
-      }
-      return verifyUser(`save a passkey for ${user || 'your account'} on ${rp}`)
-    },
-    async exists(rp, user) {
-      await pkDialog(e, { type: 'info', buttons: ['OK'], defaultId: 0, kind: 'passkey', icon: 'key', title: 'Passkey', message: `You already have a passkey for ${rp}`, detail: `Lumen already keeps a passkey for ${user || 'this account'} on this site, so there is nothing new to save. Use it to sign in.` })
-    },
-    async choose({ rp, accounts }) {
-      let i = 0
-      if (accounts.length > 1) {
-        const r = await pkDialog(e, { type: 'question', buttons: [...accounts.slice(0, 6), 'Cancel'], defaultId: 0, cancelId: Math.min(accounts.length, 6), list: true, kind: 'passkey-choose', icon: 'key', title: 'Passkey', message: `Sign in to ${rp} with a passkey`, detail: 'Choose an account.' })
-        if (r.response >= Math.min(accounts.length, 6)) return -1
-        i = r.response
-      } else if (!touchID()) {
-        const r = await pkDialog(e, { type: 'question', buttons: ['Sign in', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'passkey', icon: 'key', title: 'Passkey', message: `Sign in to ${rp} as ${accounts[0]}?`, detail: 'Using a passkey saved in Lumen.' })
-        return r.response === 0 ? 0 : -1
-      }
-      return (await verifyUser(`sign in to ${rp} as ${accounts[i]}`)) ? i : -1
-    },
-    // the vault could not open this passkey's key: never deleted, and Lumen can try again
-    async locked(rp, user) {
-      const r = await pkDialog(e, { type: 'warning', buttons: ['Try again', 'Use my password', 'Cancel'], defaultId: 0, cancelId: 2, kind: 'passkey', icon: 'key', title: 'Passkey',
-        message: `Lumen could not unlock your passkey for ${rp}`,
-        detail: `The passkey${user ? ' for ' + user : ''} is still saved, nothing was deleted. ${isMac ? 'macOS did not hand this version of Lumen the key it is locked with. If macOS asks about "Lumen Safe Storage", choose Always Allow, then Try again.' : 'The system did not hand Lumen the key it is locked with.'} Or sign in with your password for now.` })
-      if (r.response === 1) focusSignIn()
-      return r.response === 0 ? 'retry' : null
-    },
-    // 4.7.2: a site with no Lumen passkey goes straight on to whatever else can answer it, with no Lumen sheet in the
-    // way: Windows Hello on Windows (phones, security keys, Windows passkeys), a security key on a Mac, or the site's
-    // own other ways to sign in (Google's "Try another way"). iCloud Passwords fills the password and the code.
-    // Electron draws no WebAuthn window on a Mac and never answers there. 4.7.3: so with no security key plugged in,
-    // Lumen says no at once, the way Chrome does when the person cancels (NotAllowedError), and the site shows its
-    // other way to sign in straight away. With a FIDO key attached (src/fido.js), or the hidden setting
-    // passkeySecurityKeyWait on, the request goes to the key and waits up to the site's timeout, at most 30 seconds.
-    async fallback() {
-      if (process.platform === 'win32') return true
-      if (D.settings.get('passkeySecurityKeyWait') === true) return 30000
-      return (await Fido.attached()) ? 30000 : 'reject'
-    },
-  }
-}
-// passkey autofill: a site waits (mediation: 'conditional') until the user picks an account in its sign-in field
-const pkPending = new Map()
-function pkCancel(id, why) { const p = pkPending.get(id); if (p) { pkPending.delete(id); p.resolve({ error: 'AbortError', message: why || 'The request was aborted.' }) } }
-ipcMain.handle('pk:cond', (e, req, policy) => {
-  const fr = passkeyFrame(e, policy, 'get'); if (!fr) return { error: 'NotAllowedError', message: 'Not allowed in this frame.' }
-  const id = pkKey(e)
-  pkCancel(id, 'Replaced by a newer request.')
-  Fido.warm()
-  if (![...pkPending.values()].some(p => p.wc === e.sender)) e.sender.once('destroyed', () => { for (const [k, p] of pkPending) if (p.wc === e.sender) pkPending.delete(k) })
-  return new Promise(resolve => pkPending.set(id, { resolve, origin: fr.origin, top: fr.top, req: req || {}, wc: e.sender }))
+// ---------------------------------------------------------------- WebAuthn (4.7.4: no passkeys in Lumen)
+// The owner (2026-12-02): "LUMEN DOES NOT NEED ANY PASSKEYS IT WILL USE APPLE PASSWORDS". Lumen creates, stores and
+// offers no passkeys and draws no WebAuthn UI of its own. The page side (installWebAuthn in src/preload-tab.js) tells
+// sites there is no platform authenticator, leaves passkey autofill (mediation: 'conditional') quietly pending, and on
+// a Mac or Linux asks here what a get() or create() should do: 'reject' (Chrome's NotAllowedError at once, so the
+// site shows its password form, which iCloud Passwords fills), or how many ms to hand it to Electron's own WebAuthn
+// for a FIDO security key: when one is attached (src/fido.js) or the hidden setting passkeySecurityKeyWait is on.
+// Windows never asks: requests go on to Windows Hello as before.
+// Passkeys saved by Lumen 4.4 to 4.7.3 (userData/passkeys.json, and the copy in the sync file) are deliberately left
+// where they are, untouched: nothing reads, offers, migrates or deletes them any more.
+ipcMain.handle('webauthn:route', async () => {
+  if (process.platform === 'win32') return 0
+  if (D.settings.get('passkeySecurityKeyWait') === true) return 30000
+  return (await Fido.attached()) ? 30000 : 'reject'
 })
-ipcMain.handle('pk:cond-cancel', e => pkCancel(pkKey(e)))
-// the page gave up (AbortSignal): close the question it was waiting on
-ipcMain.handle('pk:abort', e => { const h = pkAsking.get(pkKey(e)); if (h) { try { Nova.closeDialog && Nova.closeDialog(h) } catch {} } })
-ipcMain.handle('pk:accounts', e => {
-  const p = pkPending.get(pkKey(e)), fr = passkeyFrame(e, { get: true }, 'get')
-  if (!p || !fr || p.origin !== fr.origin) return []
-  return Passkeys.accounts(fr.origin, p.req)
-})
-ipcMain.handle('pk:pick', async (e, credId) => {
-  const id = pkKey(e), p = pkPending.get(id), fr = passkeyFrame(e, { get: true }, 'get')
-  if (!p || !fr || p.origin !== fr.origin || typeof credId !== 'string') return false
-  const ask = passkeyAsk(e)
-  try {
-    const r = await Passkeys.get(p.origin, { ...p.req, pick: credId }, { ...ask, fallback: null, async none() { return null }, async choose({ rp, accounts }) { return (await verifyUser(`sign in to ${rp} as ${accounts[0]}`)) ? 0 : -1 } }, p.top)
-    if (r.error || pkPending.get(id) !== p) return false
-    pkPending.delete(id); p.resolve(r); return true
-  } catch (err) { log('passkey autofill failed', err.message); return false }
-})
-ipcMain.handle('pk:create', async (e, req, policy) => {
-  const fr = passkeyFrame(e, policy, 'create'); if (!fr) return { error: 'NotAllowedError', message: 'Not allowed in this frame.' }
-  try { const r = await Passkeys.create(fr.origin, req || {}, passkeyAsk(e), fr.top); if (!r.error) { const w = winForWc(e.sender.id); if (w) w.send('toast', 'Passkey saved in Lumen'); Sync.syncNow().catch(() => {}) } return r }
-  catch (err) { log('passkey create failed', err.message); return { error: 'UnknownError', message: 'Lumen could not create the passkey.' } }
-})
-ipcMain.handle('pk:get', async (e, req, policy) => {
-  const fr = passkeyFrame(e, policy, 'get'); if (!fr) return { error: 'NotAllowedError', message: 'Not allowed in this frame.' }
-  pkCancel(pkKey(e), 'A sign-in button started a new passkey request.')
-  try { return await Passkeys.get(fr.origin, req || {}, passkeyAsk(e), fr.top) }
-  catch (err) { log('passkey sign-in failed', err.message); return { error: 'UnknownError', message: 'Lumen could not use the passkey.' } }
-})
+// a site set up passkey autofill: start the security key scan now, so its sign-in button gets an instant answer
+ipcMain.on('webauthn:warm', () => Fido.warm())
 
 // ---------------------------------------------------------------- IPC: lumen:// pages
 function internal(e) { try { const f = e.senderFrame; return !!f && f.url.startsWith('lumen://') && (!f.top || f.top.url.startsWith('lumen://')) } catch { return false } }
@@ -3078,7 +2961,6 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'editBookmark': return D.editBookmark(a[0], a[1])
       case 'addBookmark': return D.addBookmark(a[0], a[1])
       case 'passwords': return D.listPasswords()
-      case 'passkeys': return Passkeys.list()
       case 'passwordHealth': {
         const all = D.listPasswords().map(p => ({ id: p.id, pw: D.revealPassword(p.id) }))
         const counts = {}; for (const p of all) counts[p.pw] = (counts[p.pw] || 0) + 1
@@ -3086,7 +2968,6 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         const out = {}; for (const p of all) out[p.id] = { weak: weak(p.pw), reused: counts[p.pw] > 1 }
         return out
       }
-      case 'deletePasskey': return Passkeys.remove(a[0])
       case 'revealPassword': {
         if (isMac && systemPreferences.canPromptTouchID && systemPreferences.canPromptTouchID()) {
           try { await systemPreferences.promptTouchID('show a saved password') } catch { return null }
@@ -3625,7 +3506,7 @@ function setupDockAndJumpList() {
 let quitting = false
 function flushAll() {
   saveSessionNow()
-  for (const s of [D.settings, D.bookmarks, D.passwords, D.permissions, D.session, D.readLater, D.archive, D.highlights, Parcels.store, Passkeys.store]) s.flush()
+  for (const s of [D.settings, D.bookmarks, D.passwords, D.permissions, D.session, D.readLater, D.archive, D.highlights, Parcels.store]) s.flush()
   try { if (closedStore) { saveClosed(); closedStore.flush() } } catch {}
   flushDownloads()
   D.historyStore.replace([...D.historyMap.values()].sort((a, b) => b.t - a.t)); D.historyStore.flush()
@@ -3716,14 +3597,14 @@ app.whenReady().then(async () => {
   })
   log('boot ' + app.getVersion())
   separateAppsCheck()
-  // 4.4.23: passkeys and passwords move into Lumen's key vault while their old key still opens (just after boot,
-  // so the first window is not held up). Anything that does not open is kept and tried again next time.
+  // 4.4.23: passwords move into Lumen's key vault while their old key still opens (just after boot, so the first
+  // window is not held up). Anything that does not open is kept and tried again next time.
   setTimeout(() => {
-    try { const pw = D.migrateSecrets(), pk = Passkeys.migrate(); if (pw || pk.moved || pk.locked) log(`vault: ${pw} passwords and ${pk.moved} passkeys moved, ${pk.locked} passkeys locked (kept)`) } catch (e) { log('vault migration failed', e.message) }
+    try { const pw = D.migrateSecrets(); if (pw) log(`vault: ${pw} passwords moved`) } catch (e) { log('vault migration failed', e.message) }
   }, 1500)
   Sync.start()
   nativeTheme.on('updated', () => { broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

@@ -1,4 +1,4 @@
-// 4.4.23: Lumen's key vault. One random 256-bit key (AES-256-GCM) encrypts passkey private keys and passwords.
+// 4.4.23: Lumen's key vault. One random 256-bit key (AES-256-GCM) encrypts passwords (and, before 4.7.4, passkey keys).
 //
 // Why: Electron's safeStorage keeps its key in the macOS Keychain, and the Keychain only hands that key to the same
 // code signature that saved it. Lumen's releases are ad-hoc signed, so every update has a new signature, and macOS
@@ -9,7 +9,7 @@
 // The vault key is wrapped with safeStorage ("ss"; on Windows this is DPAPI, tied to the user, not the build).
 // The owner chose (4.4.23) not to keep a second, signature-free Keychain copy, because any program running as the
 // user could read it. So after an update macOS may ask once to let Lumen use "Lumen Safe Storage" (Always Allow);
-// until then the passkeys and passwords are kept, marked locked, never deleted, and Try again opens them.
+// until then the passwords are kept, marked locked, never deleted, and Try again opens them.
 // The "escrow" slot below is only used by tests (LUMEN_VAULT_ESCROW, a folder); macEscrow is kept for the day Lumen
 // ships with a Developer ID and the trade-off is decided again.
 // When one copy opens and the other does not, the other is written again. A vault key that cannot be opened is

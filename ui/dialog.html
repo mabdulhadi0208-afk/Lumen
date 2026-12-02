@@ -316,7 +316,7 @@ h1 { font: 400 34px/1.08 var(--display); letter-spacing: -.005em; color: var(--m
 .btn.primary:hover, .btn.primary:focus-visible { color: #fff; box-shadow: none; filter: none; }
 .off .btn, .off .btn::before { transition: none; }
 @media (prefers-reduced-motion: reduce) { .btn, .btn::before { transition: none; } }
-/* 4.6: the account list (passkeys, choices) gets the flow too: ink grows from the pointer and the name, the initial
+/* 4.6: the account list (choices) gets the flow too: ink grows from the pointer and the name, the initial
    and the arrow flip to paper with it */
 .choice { position: relative; overflow: hidden; isolation: isolate; contain: paint; transition: color var(--flow-flip-out) var(--flow-ease), box-shadow var(--flow-out) var(--flow-ease); }
 .choice::before { content: ""; position: absolute; z-index: -1; left: var(--fx, 50%); top: var(--fy, 100%); width: 260%; aspect-ratio: 1; min-width: 120px; border-radius: 50%; pointer-events: none;

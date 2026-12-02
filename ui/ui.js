@@ -730,7 +730,7 @@ const COMMANDS = [
   { t: 'Zoom Out', s: () => `${K.cmd} -`, k: ['zoom', 'smaller', 'text size'], i: 'minus', run: async () => { const z = await api.do('zoom', -0.5); if (z) toast(`Zoom ${z}%`) } },
   { t: 'Actual Size', s: () => `${K.cmd} 0`, k: ['zoom', 'reset zoom', '100%'], i: 'search', run: async () => { const z = await api.do('zoom', 0); if (z) toast(`Zoom ${z}%`) } },
   ...[['General', 'general', ['startup', 'search engine', 'default browser']], ['Appearance', 'appearance', ['theme', 'dark', 'tabs', 'motion', 'sounds', 'accent']], ['Lumen AI', 'ai', ['ai', 'model']],
-    ['Privacy and security', 'privacy', ['ad block', 'trackers', 'cookies', 'permissions', 'https']], ['Passwords', 'passwords', ['passkeys', 'logins']], ['Sync', 'sync', ['phone', 'devices']],
+    ['Privacy and security', 'privacy', ['ad block', 'trackers', 'cookies', 'permissions', 'https']], ['Passwords', 'passwords', ['logins', 'apple passwords', 'icloud keychain']], ['Sync', 'sync', ['phone', 'devices']],
     ['Import', 'import', ['chrome', 'safari', 'bookmarks import']], ['Extensions', 'extensions', ['add-ons', 'plugins']], ['About Lumen', 'about', ['version', 'updates']]]
     .map(([n, p, k]) => ({ t: 'Settings: ' + n, k: ['settings', 'preferences', n.toLowerCase(), ...k], i: 'gear', run: () => api.do('openPage', 'settings/' + p) })),
   { t: 'Close Duplicate Tabs', k: ['duplicate', 'dupes', 'clean up tabs'], i: 'tabs', run: () => api.do('closeDuplicates') },
@@ -1445,7 +1445,7 @@ function mainMenuHTML(info) {
     ${item('downloads', 'download', 'Downloads', `${K.sh} ${K.cmd} J`)}
     ${item('bookmarks', 'star', 'Bookmarks', `${K.opt} ${K.cmd} B`)}
     ${item('readlater', 'book', info.saved ? 'Remove from Read later' : 'Save to Read later', `${K.sh} ${K.cmd} D`, info.readLaterCount ? `<span class="mm-count">${info.readLaterCount}</span>` : '')}
-    ${item('passwords', 'key', 'Passwords and passkeys', '', `<span class="mm-count">${(info.passwords || 0) + (info.passkeys || 0) || ''}</span>`)}
+    ${item('passwords', 'key', 'Passwords', '', `<span class="mm-count">${info.passwords || ''}</span>`)}
     ${item('extensions', 'puzzle', 'Extensions', '')}
     </div><div class="mm-card" data-c="1"><div class="mm-label">This page</div>
     ${item('find', 'search', 'Find in page', `${K.cmd} F`)}

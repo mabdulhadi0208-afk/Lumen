@@ -1,4 +1,4 @@
-// 4.6.1: Maison for the UI Lumen draws inside web pages (Lumen Passwords and Passkeys cards, the strong password
+// 4.6.1: Maison for the UI Lumen draws inside web pages (Lumen Passwords cards, the strong password
 // offer, the Translate card and bubble, and any other surface built on preload-tab.js's .nv kit). They live in closed
 // shadow roots, so the chrome's stylesheets never reach them; this sheet is adopted into each one, after its own CSS,
 // and turns the old Nova glass (pink, teal, nebula, glows) into paper and ink with one accent (the user's, deep emerald

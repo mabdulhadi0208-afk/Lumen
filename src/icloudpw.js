@@ -1,5 +1,5 @@
 // 4.7.2: iCloud Passwords, built in and on by default (Mac). It fills passwords and verification codes; Apple's
-// extension (3.4.0) does no passkeys, and Lumen never promises iCloud passkeys. Lumen does not ship Apple's extension: the first time it
+// extension (3.4.0) fills passwords only; Lumen keeps no passkeys (4.7.4). Lumen does not ship Apple's extension: the first time it
 // runs (and whenever it is missing) it downloads it from the Chrome Web Store, the same way Chrome does, checks the
 // CRX signature and that the ID is Apple's, and unpacks it next to the other Web Store extensions (userData/Extensions),
 // so it shows in Extensions like any other and Web Store updates keep it current. It talks to macOS through Apple's
@@ -59,6 +59,7 @@ function AdmZip() {
 
 let st = { phase: 'idle', error: '', host: null, exits: 0, blocked: false, paired: null, lastMsg: 0 }
 let deps = null   // { session, extensionsPath, settings, log, onChange }
+const APPLE_FILLS = new Set(['connected', 'needs-code', 'installing'])
 const setOn = () => deps && deps.settings.get('icloudPasswords') !== false
 const changed = () => { try { deps && deps.onChange && deps.onChange(status()) } catch {} }
 const exts = () => deps.session.extensions || deps.session
@@ -131,8 +132,10 @@ async function setEnabled(on) {
   return status()
 }
 
-// Connected / Needs the code from your Mac / Not available on this Mac, and the rest
-function status() {
+// Connected / Needs the code from your Mac / Not available on this Mac, and the rest; fills: Apple's menu owns the
+// sign-in fields (see fillsLogins)
+function status() { const s = state(); return { ...s, fills: APPLE_FILLS.has(s.state) } }
+function state() {
   const on = !!deps && setOn()
   const base = { on, id: ID, supported: supported() }
   if (!supported()) return { ...base, state: 'unavailable', label: 'Not available on this computer', detail: 'iCloud Passwords needs a Mac.' }
@@ -145,6 +148,11 @@ function status() {
   if (st.paired === true) return { ...base, state: 'connected', label: 'Connected', detail: 'Passwords and verification codes from iCloud Keychain fill in as you sign in.' }
   return { ...base, state: 'needs-code', label: 'Needs the code from your Mac', detail: 'Click iCloud Passwords in the toolbar and type the 6-digit code your Mac shows.' }
 }
+// 4.7.4: Apple Passwords is Lumen's password manager. While iCloud Passwords is on and set up on this Mac (connected,
+// waiting for the code from the Mac, or still arriving), Apple's menu owns the sign-in fields, so Lumen's own autofill
+// menu, strong password offer and save prompt stay away: never two popups on one field. Lumen's own vault is the
+// fallback when iCloud Passwords is off, not available on this computer, or cannot connect (blocked, failed).
+function fillsLogins() { try { return APPLE_FILLS.has(state().state) } catch { return false } }
 
 function install(o) {
   deps = o
@@ -167,4 +175,4 @@ function noteIcon(extId, details) {
   if (paired !== st.paired) { st.paired = paired; changed() }
 }
 
-module.exports = { ID, HOST, install, ensure, setEnabled, status, noteIcon, crxUrl, parseCrx, idOfKey, supported, _state: () => st }
+module.exports = { ID, HOST, install, ensure, setEnabled, status, fillsLogins, noteIcon, crxUrl, parseCrx, idOfKey, supported, _state: () => st }

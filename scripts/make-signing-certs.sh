@@ -1,6 +1,6 @@
 #!/bin/bash
 # One-time setup, run on your Mac, so macOS stops forgetting Lumen and Koi after every update (Keychain access for saved
-# passwords and passkeys in Lumen; Accessibility / Input Monitoring for Koi).
+# passwords in Lumen; Accessibility / Input Monitoring for Koi).
 #
 # Why: every release used to be signed ad hoc, so each update looked like a brand new app to macOS. With one fixed
 # certificate per app, every update is signed the same way and macOS keeps what you allowed.

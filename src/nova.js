@@ -271,7 +271,7 @@ function dialogIcon(icon) {
  * { response, checkboxChecked }, plus { values } for dialogs with text fields.
  * opts: title, message, detail, buttons, defaultId, cancelId, checkboxLabel, checkboxChecked, icon (a nativeImage,
  * a path, or a glyph name), fields ([{ name, label, type, value }]), list (true: the buttons before cancelId are shown
- * as a list of choices, as for picking a passkey account), kind (a short word for tests and styling).
+ * as a list of choices, as for picking an account), kind (a short word for tests and styling).
  */
 function novaDialog(host, opts = {}) {
   const buttons = opts.buttons && opts.buttons.length ? opts.buttons : ['OK']
@@ -397,7 +397,7 @@ function state(host) {
   }
 }
 
-// the page that asked gave up (a passkey request it aborted): close its open question as if Cancel was chosen
+// the page that asked gave up (a request it aborted): close its open question as if Cancel was chosen
 function closeDialog(host) { const n = host && host._nova; if (n && n.dialogState) n.dialogState.finish(null) }
 
 // 4.6.4: the theme changed while Lumen runs (Settings, the system going dark at sunset): every Nova surface that is

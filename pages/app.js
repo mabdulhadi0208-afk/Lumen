@@ -359,7 +359,7 @@ async function general(m) {
     ${row('Archive tabs you have not used', 'Tabs you have not opened in this long close themselves. Pinned tabs and tabs playing sound stay. Find them again in History, Archived tabs.', seg('archiveTabsAfterH', [[0, 'Never'], [12, '12 hours'], [24, '1 day'], [168, '1 week']], S.archiveTabsAfterH || 0))}
   </div></div>
   <div class="card" id="setfile"><h3>YOUR SETTINGS</h3>
-    ${row('Take your settings with you', 'Save your look, tab layout, New Tab and privacy switches to a file, then load it on another Mac or PC. Passwords, passkeys, keys and history never go in it.', `<div class="setfile-btns"><button class="btn" id="sexp">${ICONS.download}Export</button><button class="btn" id="simp">${ICONS.folder}Import</button></div>`)}
+    ${row('Take your settings with you', 'Save your look, tab layout, New Tab and privacy switches to a file, then load it on another Mac or PC. Passwords, keys and history never go in it.', `<div class="setfile-btns"><button class="btn" id="sexp">${ICONS.download}Export</button><button class="btn" id="simp">${ICONS.folder}Import</button></div>`)}
     <div class="setmsg" id="setmsg" role="status" aria-live="polite"></div>
   </div>`
   bindSettings(m); bindSound(m)
@@ -591,24 +591,25 @@ function pwScore(v) {
 async function passwords(m) {
   const list = await L.invoke('passwords')
   const health = await L.invoke('passwordHealth') || {}
-  const pks = await L.invoke('passkeys')
+  const ic = await L.invoke('icloudPw') || {}
   const weakN = Object.values(health).filter(h => h.weak).length, reusedN = Object.values(health).filter(h => h.reused).length
   const risky = list.filter(p => health[p.id] && (health[p.id].weak || health[p.id].reused)).length
   const pct = list.length ? Math.round((list.length - risky) / list.length * 100) : 100
-  m.innerHTML = `<h2>Passwords</h2><p class="lead">Passwords and passkeys, saved and filled in for you, sealed in Lumen's key vault, whose key is kept in your ${PLATFORM === 'darwin' ? 'macOS Keychain' : 'system keychain'} so they survive every update. Syncs end-to-end encrypted if you turn on Sync.</p>
-  ${glance([[String(list.length), list.length === 1 ? 'Saved password' : 'Saved passwords', 'key', 0], [String(pks.length), pks.length === 1 ? 'Passkey' : 'Passkeys', 'shield', 300], [String(reusedN), 'Reused', 'reload', 40, reusedN ? 'warn' : 'good'], [String(weakN), 'Weak', 'info', 40, weakN ? 'warn' : 'good']])}
-  ${list.length ? `<div class="card health"><div class="pwhealth"><span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:${risky ? '#ffb15c' : 'var(--accent)'}"/><stop offset="1" style="stop-color:${risky ? '#f0763b' : 'var(--accent3)'}"/></linearGradient></defs><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="${(264 - 264 * pct / 100).toFixed(1)}"/></svg><b>${pct}</b></span><div class="grow"><div class="t">${risky ? 'Some passwords could be stronger' : 'Your passwords look good'}</div><div class="d">${list.length} saved  ·  ${reusedN} reused  ·  ${weakN} weak. ${pct} out of 100 are safe. Checked on this device only.</div></div>${risky ? '<button class="btn sm" id="onlyrisk">Show them</button>' : ''}</div></div>` : ''}
+  // 4.7.4: on a Mac, Apple Passwords leads (iCloud Passwords) and Lumen's own list below is the fallback
+  const vaultLine = `sealed in Lumen's key vault, whose key is kept in your ${PLATFORM === 'darwin' ? 'macOS Keychain' : 'system keychain'} so they survive every update. Syncs end-to-end encrypted if you turn on Sync.`
+  m.innerHTML = `<h2>Passwords</h2><p class="lead">${ic.supported ? 'Apple Passwords is Lumen\'s password manager. Your passwords and verification codes from iCloud Keychain fill in as you sign in.' : 'Passwords, saved and filled in for you, ' + vaultLine}</p>
   <div class="card icpw" id="icpw" hidden></div>
+  ${ic.supported ? `<div class="pwsec" id="pwsec"><div class="pwsec-top"><h3 class="pwsec-h">Lumen's own passwords</h3><span class="pill" id="pwsec-pill"></span></div><p class="pwsec-d" id="pwsec-d"></p></div>` : ''}
+  ${glance([[String(list.length), list.length === 1 ? 'Saved password' : 'Saved passwords', 'key', 0], [String(reusedN), 'Reused', 'reload', 40, reusedN ? 'warn' : 'good'], [String(weakN), 'Weak', 'info', 40, weakN ? 'warn' : 'good']])}
+  ${list.length ? `<div class="card health"><div class="pwhealth"><span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:${risky ? '#ffb15c' : 'var(--accent)'}"/><stop offset="1" style="stop-color:${risky ? '#f0763b' : 'var(--accent3)'}"/></linearGradient></defs><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="${(264 - 264 * pct / 100).toFixed(1)}"/></svg><b>${pct}</b></span><div class="grow"><div class="t">${risky ? 'Some passwords could be stronger' : 'Your passwords look good'}</div><div class="d">${list.length} saved  ·  ${reusedN} reused  ·  ${weakN} weak. ${pct} out of 100 are safe. Checked on this device only.</div></div>${risky ? '<button class="btn sm" id="onlyrisk">Show them</button>' : ''}</div></div>` : ''}
   <div class="toolbar"><input type="search" id="q" placeholder="Search passwords"><button class="btn primary" id="add">${ICONS.plus}Add</button><button class="btn" id="imp">Import CSV</button><button class="btn" id="exp">Export</button></div>
   <div class="card hidden" id="addcard"><h3>ADD PASSWORD</h3><div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="a-site" placeholder="Website" style="flex:1" aria-label="Website"><input type="text" id="a-user" placeholder="Username" style="flex:1" aria-label="Username"><input type="text" id="a-pass" placeholder="Password" style="flex:1" aria-label="Password"><button class="btn" id="a-gen">${ICONS.sparkle}Generate</button><button class="btn primary" id="a-save">Save</button></div><div class="pwm" id="pwm" data-s="0"><span></span><b>Type or generate a password</b></div></div>
   <div class="card list" id="list"></div>
-  <div class="card pkcard"><h3>PASSKEYS</h3><div class="list" id="pklist"></div></div>
-  <p class="note">When a site offers to create a passkey, Lumen saves it here and signs you in with Touch ID next time. Passkeys sync with Sync on, end-to-end encrypted.</p>
   <p class="note">In Chrome: Settings, Passwords and autofill, Google Password Manager, Settings, Export passwords. Then import the CSV here.</p>`
   let onlyRisk = false
   const draw = q => {
     const f = list.filter(p => (!q || p.origin.includes(q) || p.username.toLowerCase().includes(q)) && (!onlyRisk || (health[p.id] && (health[p.id].weak || health[p.id].reused))))
-    $('#list').innerHTML = f.length ? f.map(p => `<div class="row" data-id="${p.id}">${fav(p.origin)}<div class="grow"><div class="t">${esc(hostOf(p.origin))} ${health[p.id] && health[p.id].reused ? '<span class="pill warn">Reused</span>' : ''} ${health[p.id] && health[p.id].weak ? '<span class="pill warn">Weak</span>' : ''}</div><div class="d">${esc(p.username || '(no username)')}</div></div><span class="mono pw" style="color:var(--fg3)">••••••••••</span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="copy">Copy</button><button class="ib" data-a="del" title="Delete">${ICONS.close}</button></div>`).join('') : `<div class="empty">${q ? 'No matches' : 'No saved passwords yet. Lumen will offer to save them when you sign in to sites.'}</div>`
+    $('#list').innerHTML = f.length ? f.map(p => `<div class="row" data-id="${p.id}">${fav(p.origin)}<div class="grow"><div class="t">${esc(hostOf(p.origin))} ${health[p.id] && health[p.id].reused ? '<span class="pill warn">Reused</span>' : ''} ${health[p.id] && health[p.id].weak ? '<span class="pill warn">Weak</span>' : ''}</div><div class="d">${esc(p.username || '(no username)')}</div></div><span class="mono pw" style="color:var(--fg3)">••••••••••</span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="copy">Copy</button><button class="ib" data-a="del" title="Delete">${ICONS.close}</button></div>`).join('') : `<div class="empty">${q ? 'No matches' : ic.fills ? 'Nothing saved in Lumen. Apple Passwords keeps your logins.' : 'No saved passwords yet. Lumen will offer to save them when you sign in to sites.'}</div>`
   }
   draw('')
   $('#q').oninput = e => draw(e.target.value.toLowerCase())
@@ -625,8 +626,6 @@ async function passwords(m) {
     if (b.dataset.a === 'copy') { await L.invoke('copyPassword', id); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400) }
     if (b.dataset.a === 'del') { await L.invoke('deletePassword', id); passwords(m) }
   }
-  $('#pklist').innerHTML = pks.length ? pks.map(p => `<div class="row" data-pk="${p.id}">${fav('https://' + p.rpId)}<div class="grow"><div class="t">${esc(p.rpId)}</div><div class="d">${esc(p.userName || 'Account')}  ·  saved ${new Date(p.createdAt).toLocaleDateString()}${p.lastUsed ? '  ·  last used ' + new Date(p.lastUsed).toLocaleDateString() : ''}</div></div>${p.locked ? '<span class="pill" title="Lumen could not open this passkey yet. It is kept, and Lumen tries again every time it starts.">Locked, kept</span>' : '<span class="pill">Passkey</span>'}<button class="ib" data-a="delpk" title="Delete">${ICONS.close}</button></div>`).join('') : '<div class="empty">No passkeys yet. Sites like Google, GitHub, Amazon and PayPal can save one for you.</div>'
-  $('#pklist').onclick = async e => { const b = e.target.closest('[data-a="delpk"]'); if (!b) return; if (!confirmDelete) { confirmDelete = true; b.title = 'Click again to delete'; b.style.color = '#e5484d'; setTimeout(() => { confirmDelete = false }, 3000); return } await L.invoke('deletePasskey', b.closest('[data-pk]').dataset.pk); passwords(m) }
   $('#add').onclick = () => { $('#addcard').classList.toggle('hidden'); if (!$('#addcard').classList.contains('hidden')) $('#a-site').focus() }
   const meter = () => { const v = $('#a-pass').value, sc = pwScore(v), mt = $('#pwm'); mt.style.setProperty('--s', v ? (sc + 1) / 5 : 0); mt.dataset.s = sc; mt.querySelector('b').textContent = v ? ['Very weak', 'Weak', 'Okay', 'Strong', 'Very strong'][sc] : 'Type or generate a password' }
   $('#a-pass').oninput = meter
@@ -634,17 +633,27 @@ async function passwords(m) {
   $('#a-save').onclick = async () => { if (await L.invoke('addPassword', $('#a-site').value, $('#a-user').value, $('#a-pass').value)) passwords(m) }
   $('#imp').onclick = async () => { const r = await L.invoke('importPasswords'); if (r && r.ok) { passwords(m) } else if (r && r.error) alertBox(r.error) }
   $('#exp').onclick = async () => { await L.invoke('exportPasswords') }
-  icloudRow()
+  icloudRow(ic)
 }
-// 4.7.2: iCloud Passwords, built in and on: its state and a switch
+// 4.7.2: iCloud Passwords, built in and on: its state and a switch. 4.7.4: it leads the page, and says what Lumen's
+// own list is doing (standing by while Apple fills, in use when iCloud Passwords is off or not there)
 async function icloudRow(st) {
   const el = $('#icpw'); if (!el) return
   st = st || await L.invoke('icloudPw'); if (!st) return
+  const sec = $('#pwsec-d')
+  if (sec) {
+    $('#pwsec').dataset.role = st.fills ? 'standby' : 'fallback'
+    $('#pwsec-pill').textContent = st.fills ? 'Standing by' : 'In use'
+    sec.textContent = st.fills
+      ? 'While iCloud Passwords is on, Lumen does not fill these or offer to save new ones, so a sign-in field only ever shows Apple\'s menu. They stay sealed in Lumen\'s key vault and take over if you turn iCloud Passwords off.'
+      : `iCloud Passwords is ${st.state === 'off' ? 'off' : st.state === 'unavailable' ? 'not available on this Mac' : 'not connected'}, so Lumen fills and saves these for you, sealed in its key vault, whose key is kept in your macOS Keychain.`
+  }
   el.hidden = !st.supported; if (!st.supported) return   // a Mac thing
   const dot = { connected: 'good', 'needs-code': 'wait', installing: 'wait', off: 'off', unavailable: 'off', blocked: 'bad', failed: 'bad' }[st.state] || 'off'
   el.dataset.state = st.state
   el.innerHTML = `<div class="icpw-h"><span class="icpw-ic">${ICONS.key}</span><div class="grow"><div class="t">iCloud Passwords</div><div class="d">Passwords and verification codes from iCloud Keychain, filled in as you sign in. From Apple, built into Lumen.</div></div><label class="switch"><input type="checkbox" id="icpw-on" ${st.on ? 'checked' : ''} ${st.supported ? '' : 'disabled'} aria-label="iCloud Passwords"><span></span></label></div>
-    <div class="icpw-st"><span class="icpw-dot ${dot}"></span><b id="icpw-label">${esc(st.label)}</b><span class="icpw-detail">${esc(st.detail || '')}</span></div>`
+    <div class="icpw-st"><span class="icpw-dot ${dot}"></span><b id="icpw-label">${esc(st.label)}</b><span class="icpw-detail">${esc(st.detail || '')}</span></div>
+    <p class="icpw-note" id="icpw-note">Passkeys are not used in Lumen; sites offer your password, filled by Apple Passwords.</p>`
   $('#icpw-on').onchange = async e => { e.target.disabled = true; icloudRow(await L.invoke('setIcloudPw', e.target.checked)) }
 }
 if (L.onIcloud) L.onIcloud(s => icloudRow(s))
@@ -653,7 +662,7 @@ function alertBox(msg) { const n = document.createElement('p'); n.className = 'n
 async function sync(m) {
   const st = await L.invoke('sync', 'status')
   const when = st.lastSync ? new Date(st.lastSync).toLocaleString() : 'Not yet'
-  const what = `<div class="whatsyncs">${[['star', 'Bookmarks'], ['key', 'Passwords'], ['shield', 'Passkeys'], ['gear', 'Settings']].map(([i, l], n) => `<span class="hero-chip" style="--ic:${tint(n * 60)}">${ICONS[i]}${l}</span>`).join('')}</div>`
+  const what = `<div class="whatsyncs">${[['star', 'Bookmarks'], ['key', 'Passwords'], ['gear', 'Settings']].map(([i, l], n) => `<span class="hero-chip" style="--ic:${tint(n * 60)}">${ICONS[i]}${l}</span>`).join('')}</div>`
   const viz = mid => `<div class="syncviz"><span class="dev">${ICONS.globe}</span><span class="link"></span><span class="dev cloud">${mid}</span><span class="link"></span><span class="dev">${ICONS.globe}</span></div>`
   m.innerHTML = `<h2>Sync</h2><p class="lead">Your bookmarks, passwords and settings on every Mac and PC you use. Encrypted on this device with your passphrase before anything leaves it. No account needed.</p>
   ${st.enabled ? `<div class="card syncon">${viz(ICONS.reload)}<div class="synccap"><b>Sync is on</b><span>Last synced ${esc(when)}</span></div>${what}

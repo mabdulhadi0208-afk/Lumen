@@ -9,7 +9,7 @@ The store build is the same Lumen, sandboxed, signed for the App Store, built by
   Automatic updates switch. About Lumen says the App Store keeps Lumen up to date.
 - No links to apps downloaded outside the store: the Get Koi and YourperDock section in Settings, its Cmd K items and the
   one-time "Koi is now its own app" card are gone.
-- Everything else (tabs, Cmd K, Settings, ad blocking lists as data, passkeys, Lumen AI with your own key) is unchanged.
+- Everything else (tabs, Cmd K, Settings, ad blocking lists as data, passwords, Lumen AI with your own key) is unchanged.
 - `LUMEN_FAKE_MAS=1` turns store mode on in an unpackaged run, for tests only.
 
 ## Owner checklist
@@ -40,9 +40,9 @@ The store build is the same Lumen, sandboxed, signed for the App Store, built by
   prompts and page text to Anthropic only when you use it, with your own API key; say so in the privacy policy.
 - Privacy policy and support URL: https://getlumen.info
 - Screenshots: 2880 x 1800 (16:10), from the current build, light and dark.
-- Description: a fast, private Chromium browser with built-in ad and tracker blocking, passwords and passkeys,
+- Description: a fast, private Chromium browser with built-in ad and tracker blocking, Apple Passwords built in,
   split view, reader mode, parcels tracking and Lumen AI.
-- Keywords: browser,web,private,ad blocker,tabs,chromium,fast,privacy,reader,passkeys
+- Keywords: browser,web,private,ad blocker,tabs,chromium,fast,privacy,reader,passwords
 - Category: Productivity.
 - Age rating: answer "Unrestricted Web Access" yes, which makes it 17+ (expected for every browser).
 
@@ -53,4 +53,3 @@ The store build is the same Lumen, sandboxed, signed for the App Store, built by
 - 2.5.2 No downloading or running code: the self-updater is off; ad-block lists are data. Chrome extensions from the
   Chrome Web Store are the open question: if review objects, turn extensions off in store mode.
 - 2.4.5 / 3.x outside downloads: the Koi and YourperDock links are hidden in the store build.
-- "Open in Safari" in the passkey dialog runs `/usr/bin/open`; if the sandbox blocks it, it fails quietly.

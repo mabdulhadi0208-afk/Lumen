@@ -1,4 +1,4 @@
-/* What's new in Lumen, the list (4.7.3).
+/* What's new in Lumen, the list (4.7.4).
    The owner removed the intro on 2026-12-01 ("also remove the intro"): Lumen plays no film of its own any more. No
    first-run intro, no What's new film after an update, no full-screen arrival after the update restart. Launch goes
    straight to the browser. After an update the Update pill says "Updated to X.Y.Z" for a few seconds (ui.js
@@ -7,14 +7,14 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const WHATS_NEW = {
-    version: '4.7.3',
+    version: '4.7.4',
     // the sheet's headline and the line under it: both from this release
-    title: 'No more spinning sign-ins.',
-    tagline: 'Passkey buttons answer at once, so the site moves on.',
+    title: 'Apple Passwords, and only Apple Passwords.',
+    tagline: 'One password manager, one menu, and sign-ins that never spin.',
     items: [
-      { icon: 'key', text: 'Passkey sign-ins no longer spin: when Lumen has no passkey for a site, the site\'s other way to sign in shows straight away' },
-      { icon: 'shield', text: 'Security keys still work: with one plugged in, Lumen hands the sign-in to it and waits for your touch' },
-      { icon: 'check', text: 'Passkeys saved in Lumen, and passkey suggestions in sign-in fields, work just as before' },
+      { icon: 'key', text: 'Apple Passwords is Lumen\'s password manager: while iCloud Passwords is connected, Lumen\'s own fill menu and save prompt stay away, so a sign-in field never shows two popups' },
+      { icon: 'shield', text: 'Lumen no longer uses passkeys: sites offer your password instead, filled by Apple Passwords, with no spinning' },
+      { icon: 'check', text: 'Lumen\'s own saved passwords stay safe and step in only when iCloud Passwords is off or not available on this Mac' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

@@ -190,7 +190,7 @@ app.whenReady().then(async () => {
     if (mv) await audit(mv.webContents, `${theme} right-click menu`, { cls: 'on', none: true }); else ok(false, `${theme}: the right-click menu opened in Lumen's own view`)
     try { mv && mv.webContents.executeJavaScript(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`) } catch {} await wait(700)
     for (const [nm, opts] of [['dialog', { buttons: ['Quit', 'Cancel'], defaultId: 0, cancelId: 1, icon: 'quit', message: 'Quit Lumen with 4 tabs open?', detail: 'Your tabs come back.' }],
-      ['account list', { buttons: ['alice@example.com', 'bob@example.com', 'Cancel'], defaultId: 0, cancelId: 2, list: true, icon: 'key', title: 'Passkey', message: 'Sign in with a passkey', detail: 'Choose an account.' }]]) {
+      ['account list', { buttons: ['alice@example.com', 'bob@example.com', 'Cancel'], defaultId: 0, cancelId: 2, list: true, icon: 'key', title: 'Account', message: 'Sign in to example.com', detail: 'Choose an account.' }]]) {
       const p = L.__novaDialog(w, opts); await wait(1200)
       const dv = w._nova && w._nova.dialog && w._nova.dialog.view
       if (dv) await audit(dv.webContents, `${theme} ${nm}`, { timing: nm === 'dialog' ? 1 : 0, shot: nm === 'dialog' && theme === 'light' ? 'dialog-light' : '' }); else ok(false, `${theme} ${nm}: the dialog opened in Lumen's own view`)

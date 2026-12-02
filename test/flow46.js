@@ -77,7 +77,7 @@ app.whenReady().then(async () => {
     t.view.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); try { mv && mv.webContents.executeJavaScript(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`) } catch {} await wait(700)
     // a dialog with buttons, and one with an account list
     for (const [nm, opts] of [['dialog', { buttons: ['Quit', 'Cancel'], defaultId: 0, cancelId: 1, icon: 'quit', message: 'Quit Lumen with 4 tabs open?', detail: 'Your tabs come back.' }],
-      ['account list', { buttons: ['alice@example.com', 'bob@example.com', 'Cancel'], defaultId: 0, cancelId: 2, list: true, icon: 'key', title: 'Passkey', message: 'Sign in with a passkey', detail: 'Choose an account.' }]]) {
+      ['account list', { buttons: ['alice@example.com', 'bob@example.com', 'Cancel'], defaultId: 0, cancelId: 2, list: true, icon: 'key', title: 'Account', message: 'Sign in to example.com', detail: 'Choose an account.' }]]) {
       const p = L.__novaDialog(w, opts); await wait(1200)
       const dv = w._nova && w._nova.dialog && w._nova.dialog.view
       if (dv) await audit(dv.webContents, '.btn, .choice', `${theme} ${nm}`)

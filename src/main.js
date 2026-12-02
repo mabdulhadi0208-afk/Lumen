@@ -13,6 +13,7 @@ const Importer = require('./importer')
 const Updater = require('./updater')
 const IS_MAS = require('./mas')   // Mac App Store build: no self-updater, no links to apps from outside the store
 const Passkeys = require('./passkeys')
+const Fido = require('./fido')
 const ICloudPw = require('./icloudpw')   // 4.7.2: iCloud Passwords, built in and on (src/nativemsg.js talks to macOS)
 const NativeMsg = require('./nativemsg')
 const Translate = require('./translate')
@@ -2957,9 +2958,15 @@ function passkeyAsk(e) {
     // 4.7.2: a site with no Lumen passkey goes straight on to whatever else can answer it, with no Lumen sheet in the
     // way: Windows Hello on Windows (phones, security keys, Windows passkeys), a security key on a Mac, or the site's
     // own other ways to sign in (Google's "Try another way"). iCloud Passwords fills the password and the code.
-    // Electron draws no WebAuthn window on a Mac, so there the wait ends after the site's timeout, at most 30 seconds
-    // (Chrome's answer to a timeout, NotAllowedError), and the site moves on.
-    fallback: () => process.platform === 'win32' ? true : 30000,
+    // Electron draws no WebAuthn window on a Mac and never answers there. 4.7.3: so with no security key plugged in,
+    // Lumen says no at once, the way Chrome does when the person cancels (NotAllowedError), and the site shows its
+    // other way to sign in straight away. With a FIDO key attached (src/fido.js), or the hidden setting
+    // passkeySecurityKeyWait on, the request goes to the key and waits up to the site's timeout, at most 30 seconds.
+    async fallback() {
+      if (process.platform === 'win32') return true
+      if (D.settings.get('passkeySecurityKeyWait') === true) return 30000
+      return (await Fido.attached()) ? 30000 : 'reject'
+    },
   }
 }
 // passkey autofill: a site waits (mediation: 'conditional') until the user picks an account in its sign-in field
@@ -2969,6 +2976,7 @@ ipcMain.handle('pk:cond', (e, req, policy) => {
   const fr = passkeyFrame(e, policy, 'get'); if (!fr) return { error: 'NotAllowedError', message: 'Not allowed in this frame.' }
   const id = pkKey(e)
   pkCancel(id, 'Replaced by a newer request.')
+  Fido.warm()
   if (![...pkPending.values()].some(p => p.wc === e.sender)) e.sender.once('destroyed', () => { for (const [k, p] of pkPending) if (p.wc === e.sender) pkPending.delete(k) })
   return new Promise(resolve => pkPending.set(id, { resolve, origin: fr.origin, top: fr.top, req: req || {}, wc: e.sender }))
 })
@@ -3718,4 +3726,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __pkAsking: pkAsking, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

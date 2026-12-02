@@ -133,8 +133,13 @@ async function get(origin, req, ask, top) {
   const allow = new Set(req.allow || [])
   const list = live().filter(p => p.rpId === rp && (!allow.size || allow.has(p.credId)) && (!req.pick || p.credId === req.pick))
   // no Lumen passkey here: the request goes on to the browser's own WebAuthn ("cap": how long to let it wait, in ms;
-  // 0 means as long as the site asked, for Windows Hello, which shows its own window)
-  if (!list.length && ask.fallback) { const fb = ask.fallback(); if (fb) return { fallback: true, cap: fb === true ? 0 : Math.max(0, +fb || 0) } }
+  // 0 means as long as the site asked, for Windows Hello, which shows its own window). 4.7.3: 'reject' means nothing
+  // else can answer, so the site hears Chrome's "cancelled" at once (no message: the page gets Chrome's own text)
+  if (!list.length && ask.fallback) {
+    const fb = await ask.fallback()
+    if (fb === 'reject') return { error: 'NotAllowedError' }
+    if (fb) return { fallback: true, cap: fb === true ? 0 : Math.max(0, +fb || 0) }
+  }
   if (!list.length) {
     const r = ask.none ? await ask.none(rp) : null
     if (r && r.retry) return get(origin, req, ask, top)

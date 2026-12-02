@@ -223,7 +223,7 @@ app.whenReady().then(async () => {
   await wait(900)
   ok(dialogs === d0 && L.__pkAsking.size === 0 && !novaBefore, 'a passkey request with no Lumen passkey opens no Lumen sheet')
   const res = await pend
-  ok(res === 'NotAllowedError', 'it went on to the browser\'s own WebAuthn and ended by the site\'s rules: ' + res)
+  ok(res === 'NotAllowedError', 'it ends with NotAllowedError, so the site shows its other way to sign in (at once with no security key, 4.7.3): ' + res)
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'main.js'), 'utf8')
   ok(!/No passkey for \$\{rp\} is saved in Lumen/.test(src) && !/'Open in Safari'/.test(src), 'the sheet and its Open in Safari button are gone from the code')
 

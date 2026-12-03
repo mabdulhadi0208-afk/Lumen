@@ -25,6 +25,13 @@ Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. S
 12. Surge, Koi and Grab each show a What's new intro once after they update (Lumen itself no longer plays one since 2026-12-01; the owner asked on 2026-11-27: "add intro updates to surge and koi and grab as well"). Every update of one of them rewrites its What's new with only that version's changes: Grab `WHATS_NEW` in `src/ui/app.js`, Koi `WHATS_NEW` in `renderer/app.html`, Surge's What's new constant. Grab also asks for macOS App Management when it opens without it.
 13. Whenever the work touches anything with an auto-update feature, make the update experience look way, way better. In Lumen that means the update card (`ui/update.html`) and the restart flow, and the update bits in Surge and Koi.
 
+## App Store (both platforms, one record "Lumen: Browser", app id 6840966854, bundle ID com.getlumen.info.lumen)
+
+- The owner said (2026-12-03): "every time you update the dmg app or the site update it urself". So every Lumen release also ships to the Mac App Store, by Claude, without asking: run `.github/workflows/mas.yml` (or, when GitHub's macOS runners do not start, build the same thing on the owner's Mac) to build and upload the store package, then `.github/workflows/asc.yml` with `action=versions mac_version=<version>` (it renames the editable version or creates the next one) and, once the build is processed, `action=submit platform=MAC_OS notes=<the release notes>`. Same for the iOS app (`ios/`, `.github/workflows/ios.yml` with upload, then `asc.yml` with `ios_version` and `platform=IOS`) whenever it changes. Keep the App Store screenshots current too.
+- `asc.yml` runs on Linux with the API key secrets (`APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER_ID`): `status` lists versions and builds, `versions` renames or creates, `submit` attaches the newest VALID build of that version, sets What's New and submits for review. Never ask the owner for their Apple ID login.
+- App Store version strings follow the app: the Mac version is Lumen's `package.json` version (first one: 4.7.5); iOS follows `ios/project.yml` `MARKETING_VERSION` (first one: 1.1).
+- China mainland is left out of availability (it needs extra filings).
+
 ## The hourly update
 
 - The owner said (2026-11-27): "EVERY HOUR LITERALLY EVERYTHING GETS A GLOW UP AND FIX ALL THE LAG AND UPDATE THE SITE". So every hourly update has three parts, not one:

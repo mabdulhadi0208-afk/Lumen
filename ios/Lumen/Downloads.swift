@@ -32,10 +32,11 @@ final class DownloadItem: ObservableObject, Identifiable, Codable {
         id = try c.decode(UUID.self, forKey: .id)
         filename = try c.decode(String.self, forKey: .filename)
         source = try c.decodeIfPresent(URL.self, forKey: .source)
-        state = try c.decode(State.self, forKey: .state)
+        let st = try c.decode(State.self, forKey: .state)
+        state = st
         bytes = try c.decodeIfPresent(Int64.self, forKey: .bytes) ?? 0
         started = try c.decode(Date.self, forKey: .started)
-        progress = state == .finished ? 1 : 0
+        progress = st == .finished ? 1 : 0
     }
 
     func encode(to encoder: Encoder) throws {

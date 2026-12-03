@@ -128,9 +128,11 @@ jobs:
                 console.log(`What's New (${l.attributes.locale}): ${r.ok ? 'set' : 'not set, ' + r.status + ' (first versions have no What\'s New)'}`)
               }
             }
-            const sub = await api('POST', '/v1/reviewSubmissions', { type: 'reviewSubmissions', attributes: { platform },
+            // reuse a draft submission left by an earlier try (Apple allows one open draft per platform)
+            const open = await api('GET', `/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=${platform}&filter[state]=READY_FOR_REVIEW&include=items`)
+            const sub = open.data[0] ? { data: open.data[0] } : await api('POST', '/v1/reviewSubmissions', { type: 'reviewSubmissions', attributes: { platform },
               relationships: { app: { data: { type: 'apps', id: app.id } } } })
-            await api('POST', '/v1/reviewSubmissionItems', { type: 'reviewSubmissionItems',
+            if (!(open.data[0]?.relationships?.items?.data || []).length) await api('POST', '/v1/reviewSubmissionItems', { type: 'reviewSubmissionItems',
               relationships: { reviewSubmission: { data: { type: 'reviewSubmissions', id: sub.data.id } },
                 appStoreVersion: { data: { type: 'appStoreVersions', id: v.id } } } })
             await api('PATCH', `/v1/reviewSubmissions/${sub.data.id}`, { type: 'reviewSubmissions', id: sub.data.id, attributes: { submitted: true } })

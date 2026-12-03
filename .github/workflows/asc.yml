@@ -1,0 +1,144 @@
+name: App Store Connect
+
+# Small App Store Connect jobs over the official API, with the API key already stored for the Mac App Store build
+# (APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER_ID). Runs on Linux, so it never waits for a macOS runner.
+#   status    list the app's versions (both platforms) and its latest builds
+#   versions  rename the editable macOS and/or iOS version (the one not yet submitted) to mac_version / ios_version,
+#             or create that version if every existing one is already submitted
+#   submit    attach the newest valid build whose version matches to the editable version of `platform`,
+#             set What's New from `notes` (updates only), and submit it for review
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: status, versions or submit
+        required: true
+        default: status
+      mac_version:
+        description: macOS version string (versions action)
+        required: false
+      ios_version:
+        description: iOS version string (versions action)
+        required: false
+      platform:
+        description: MAC_OS or IOS (submit action)
+        required: false
+      notes:
+        description: What's New text for an update (submit action)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  asc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+      ACTION: ${{ github.event.inputs.action }}
+      MAC_VERSION: ${{ github.event.inputs.mac_version }}
+      IOS_VERSION: ${{ github.event.inputs.ios_version }}
+      PLATFORM: ${{ github.event.inputs.platform }}
+      NOTES: ${{ github.event.inputs.notes }}
+      BUNDLE_ID: com.getlumen.info.lumen
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run
+        run: |
+          cat > asc.mjs <<'EOF'
+          import crypto from 'node:crypto'
+          const env = process.env
+          for (const k of ['KEY_P8', 'KEY_ID', 'ISSUER']) if (!env[k]) { console.log(`::error::secret for ${k} is missing`); process.exit(1) }
+          const key = crypto.createPrivateKey(Buffer.from(env.KEY_P8, 'base64').toString('utf8'))
+          const b64 = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url')
+          function token() {
+            const now = Math.floor(Date.now() / 1000)
+            const head = b64({ alg: 'ES256', kid: env.KEY_ID, typ: 'JWT' })
+            const body = b64({ iss: env.ISSUER, iat: now, exp: now + 1100, aud: 'appstoreconnect-v1' })
+            const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key, dsaEncoding: 'ieee-p1363' })
+            return `${head}.${body}.${sig.toString('base64url')}`
+          }
+          async function api(method, path, data) {
+            const r = await fetch('https://api.appstoreconnect.apple.com' + path, {
+              method, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+              body: data ? JSON.stringify({ data }) : undefined,
+            })
+            const text = await r.text()
+            if (!r.ok) { console.log(`::error::${method} ${path} -> ${r.status} ${text.slice(0, 1500)}`); process.exit(1) }
+            return text ? JSON.parse(text) : {}
+          }
+          const EDITABLE = new Set(['PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'])
+          const apps = await api('GET', `/v1/apps?filter[bundleId]=${env.BUNDLE_ID}`)
+          const app = apps.data[0]
+          if (!app) { console.log('::error::no app with bundle ID ' + env.BUNDLE_ID); process.exit(1) }
+          console.log(`App: ${app.attributes.name} (${app.id})`)
+          const versions = async () => (await api('GET', `/v1/apps/${app.id}/appStoreVersions?limit=50`)).data
+          const state = v => v.attributes.appVersionState || v.attributes.appStoreState
+          const editable = (list, platform) => list.find(v => v.attributes.platform === platform && EDITABLE.has(state(v)))
+          async function setVersion(platform, wanted) {
+            if (!wanted) return
+            const list = await versions()
+            const v = editable(list, platform)
+            if (v && v.attributes.versionString === wanted) { console.log(`${platform}: already ${wanted}`); return }
+            if (v) {
+              await api('PATCH', `/v1/appStoreVersions/${v.id}`, { type: 'appStoreVersions', id: v.id, attributes: { versionString: wanted } })
+              console.log(`${platform}: ${v.attributes.versionString} -> ${wanted}`)
+            } else {
+              await api('POST', '/v1/appStoreVersions', { type: 'appStoreVersions', attributes: { platform, versionString: wanted },
+                relationships: { app: { data: { type: 'apps', id: app.id } } } })
+              console.log(`${platform}: created version ${wanted}`)
+            }
+          }
+          async function status() {
+            for (const v of await versions()) console.log(`version ${v.attributes.platform} ${v.attributes.versionString} ${state(v)}`)
+            const builds = await api('GET', `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=10&include=preReleaseVersion`)
+            const pre = Object.fromEntries((builds.included || []).map(p => [p.id, p.attributes]))
+            for (const b of builds.data) {
+              const p = pre[b.relationships?.preReleaseVersion?.data?.id] || {}
+              console.log(`build ${p.platform || '?'} ${p.version || '?'} (${b.attributes.version}) ${b.attributes.processingState} uploaded ${b.attributes.uploadedDate}`)
+            }
+          }
+          async function submit() {
+            const platform = env.PLATFORM
+            if (!['MAC_OS', 'IOS'].includes(platform)) { console.log('::error::platform must be MAC_OS or IOS'); process.exit(1) }
+            const v = editable(await versions(), platform)
+            if (!v) { console.log(`::error::no editable ${platform} version`); process.exit(1) }
+            const vs = v.attributes.versionString
+            const builds = await api('GET', `/v1/builds?filter[app]=${app.id}&filter[preReleaseVersion.version]=${encodeURIComponent(vs)}&filter[preReleaseVersion.platform]=${platform}&filter[processingState]=VALID&sort=-uploadedDate&limit=1`)
+            const b = builds.data[0]
+            if (!b) { console.log(`::error::no processed (VALID) ${platform} build for version ${vs} yet`); process.exit(1) }
+            await fetch('https://api.appstoreconnect.apple.com' + `/v1/appStoreVersions/${v.id}/relationships/build`, {
+              method: 'PATCH', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+              body: JSON.stringify({ data: { type: 'builds', id: b.id } }),
+            }).then(async r => { if (!r.ok) { console.log(`::error::attach build -> ${r.status} ${(await r.text()).slice(0, 800)}`); process.exit(1) } })
+            console.log(`${platform} ${vs}: build ${b.attributes.version} attached`)
+            if (env.NOTES) {
+              const locs = await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)
+              for (const l of locs.data) {
+                const r = await fetch('https://api.appstoreconnect.apple.com' + `/v1/appStoreVersionLocalizations/${l.id}`, {
+                  method: 'PATCH', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ data: { type: 'appStoreVersionLocalizations', id: l.id, attributes: { whatsNew: env.NOTES } } }),
+                })
+                console.log(`What's New (${l.attributes.locale}): ${r.ok ? 'set' : 'not set, ' + r.status + ' (first versions have no What\'s New)'}`)
+              }
+            }
+            const sub = await api('POST', '/v1/reviewSubmissions', { type: 'reviewSubmissions', attributes: { platform },
+              relationships: { app: { data: { type: 'apps', id: app.id } } } })
+            await api('POST', '/v1/reviewSubmissionItems', { type: 'reviewSubmissionItems',
+              relationships: { reviewSubmission: { data: { type: 'reviewSubmissions', id: sub.data.id } },
+                appStoreVersion: { data: { type: 'appStoreVersions', id: v.id } } } })
+            await api('PATCH', `/v1/reviewSubmissions/${sub.data.id}`, { type: 'reviewSubmissions', id: sub.data.id, attributes: { submitted: true } })
+            console.log(`${platform} ${vs}: submitted for review`)
+          }
+          if (env.ACTION === 'versions') { await setVersion('MAC_OS', env.MAC_VERSION); await setVersion('IOS', env.IOS_VERSION) }
+          else if (env.ACTION === 'submit') await submit()
+          else if (env.ACTION !== 'status') { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
+          await status()
+          EOF
+          node asc.mjs

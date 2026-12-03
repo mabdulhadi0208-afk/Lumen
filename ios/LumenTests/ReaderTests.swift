@@ -68,7 +68,8 @@ final class ReaderTests: XCTestCase {
         web.loadHTMLString(html, baseURL: URL(string: "https://test.example.com/aurora"))
         await fulfillment(of: [loaded], timeout: 30)
 
-        let a = try XCTUnwrap(await ReaderScript.extract(from: web))
+        let extracted = await ReaderScript.extract(from: web)
+        let a = try XCTUnwrap(extracted)
         XCTAssertEqual(a.title, "Aurora")
         XCTAssertEqual(a.site, "Test Wiki")
         XCTAssertTrue(a.isReadable)

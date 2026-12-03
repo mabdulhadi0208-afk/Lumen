@@ -3,12 +3,17 @@ import WebKit
 
 struct SettingsView: View {
     @EnvironmentObject var settings: SettingsStore
+    @EnvironmentObject var library: LibraryStore
+    @EnvironmentObject var blocker: ContentBlocker
     @Environment(\.dismiss) private var dismiss
     @State private var confirmClear = false
-    @State private var cleared = false
+    @State private var confirmHistory = false
+    @State private var note: String?
+    @State private var apiKey = ""
+    @State private var hasKey = Keychain.read() != nil
 
     private var version: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "\(v) (\(b))"
     }
@@ -16,47 +21,124 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Search") {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Lumen").font(Maison.serif(40, relativeTo: .largeTitle)).foregroundStyle(Maison.text)
+                        Text("A calm, private browser. Version \(version)")
+                            .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.muted)
+                    }
+                    .padding(.vertical, 6)
+                    .listRowBackground(Color.clear)
+                }
+                Section {
                     Picker("Search engine", selection: $settings.engine) {
                         ForEach(SearchEngine.allCases) { Text($0.name).tag($0) }
                     }
+                    Toggle("Search suggestions", isOn: $settings.searchSuggestions)
+                } header: {
+                    Text("Search")
+                } footer: {
+                    Text("Suggestions from \(settings.engine.name) appear as you type in the address bar, so what you type is sent to \(settings.engine.name). Bookmarks and history are matched on this device.")
                 }
                 Section("Appearance") {
                     Picker("Theme", selection: $settings.appearance) {
                         ForEach(Appearance.allCases) { Text($0.name).tag($0) }
                     }
                     .pickerStyle(.segmented)
+                    HStack {
+                        Text("Reader text size")
+                        Spacer()
+                        Stepper(value: $settings.readerSize, in: 15...30, step: 1) {
+                            Text("\(Int(settings.readerSize)) pt").foregroundStyle(Maison.muted)
+                        }
+                        .fixedSize()
+                    }
                 }
                 Section {
+                    Toggle("Block ads and trackers", isOn: $settings.contentBlocking.animation(Maison.spring))
+                    if settings.contentBlocking {
+                        NavigationLink {
+                            AllowedSitesView()
+                        } label: {
+                            HStack {
+                                Text("Sites with blocking off")
+                                Spacer()
+                                Text("\(blocker.exceptions.count)").foregroundStyle(Maison.muted)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Content blocking")
+                } footer: {
+                    Text(settings.contentBlocking
+                         ? "Lumen blocks \(blocker.ruleCount > 0 ? "\(blocker.ruleCount) known" : "known") ad and tracker sources inside WebKit, on this device. Turn it off for one site from the More menu."
+                         : "Ads and trackers load as the site intends.")
+                }
+                Section {
+                    if hasKey {
+                        HStack {
+                            Label("API key saved in the Keychain", systemImage: "key")
+                            Spacer()
+                            Button("Remove", role: .destructive) {
+                                Keychain.delete()
+                                hasKey = false
+                            }
+                        }
+                    } else {
+                        SecureField("Anthropic API key", text: $apiKey)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button("Save Key") {
+                            let k = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                            guard !k.isEmpty else { return }
+                            hasKey = Keychain.save(k)
+                            apiKey = ""
+                        }
+                        .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    Toggle("Show Lumen AI in the menu", isOn: $settings.aiEnabled)
+                } header: {
+                    Text("Lumen AI")
+                } footer: {
+                    Text("Optional. Summarize or ask about the page you are reading, using Claude with your own Anthropic API key. The key stays in this device's Keychain. Page text is sent to Anthropic only when you ask.")
+                }
+                Section {
+                    Button("Clear history", role: .destructive) { confirmHistory = true }
                     Button("Clear cookies and website data", role: .destructive) { confirmClear = true }
-                    if cleared {
-                        Text("Website data cleared.").foregroundStyle(Maison.muted)
+                    if let note {
+                        Text(note).foregroundStyle(Maison.muted)
                     }
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Lumen collects nothing. Your tabs and settings stay on this device.")
+                    Text("Lumen collects nothing. Your tabs, bookmarks, history and settings stay on this device. Passwords fill from iCloud Keychain.")
                 }
                 Section("About") {
-                    HStack {
-                        Text("Lumen")
-                        Spacer()
-                        Text(version).foregroundStyle(Maison.muted)
-                    }
+                    LabeledContent("Version", value: version)
                     Link("getlumen.info", destination: URL(string: "https://getlumen.info")!)
+                    LabeledContent("Fonts", value: "Instrument Serif, Geist (OFL)")
                 }
             }
+            .font(Maison.ui(16))
             .scrollContentBackground(.hidden)
             .background(Maison.background)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button("Done") { dismiss() }.font(Maison.ui(16, .semibold))
                 }
             }
             .confirmationDialog("Clear all cookies and website data?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear", role: .destructive) { clearData() }
+            } message: {
+                Text("You will be signed out of websites.")
+            }
+            .confirmationDialog("Clear all history?", isPresented: $confirmHistory, titleVisibility: .visible) {
+                Button("Clear History", role: .destructive) {
+                    library.clearHistory()
+                    withAnimation(Maison.spring) { note = "History cleared." }
+                }
             }
         }
     }
@@ -64,7 +146,35 @@ struct SettingsView: View {
     private func clearData() {
         let store = WKWebsiteDataStore.default()
         store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {
-            cleared = true
+            withAnimation(Maison.spring) { note = "Website data cleared." }
         }
+    }
+}
+
+struct AllowedSitesView: View {
+    @EnvironmentObject var blocker: ContentBlocker
+
+    var body: some View {
+        List {
+            if blocker.exceptions.isEmpty {
+                Text("Blocking is on everywhere. To turn it off for a site, open the site and choose Turn Off Blocking on This Site in the More menu.")
+                    .font(Maison.ui(15))
+                    .foregroundStyle(Maison.muted)
+                    .listRowBackground(Color.clear)
+            } else {
+                Section {
+                    ForEach(blocker.exceptions, id: \.self) { host in
+                        Label(host, systemImage: "shield.slash").font(Maison.ui(16))
+                    }
+                    .onDelete { blocker.removeExceptions(at: $0) }
+                } footer: {
+                    Text("Swipe a site to turn blocking back on for it.")
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Maison.background)
+        .navigationTitle("Blocking off")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

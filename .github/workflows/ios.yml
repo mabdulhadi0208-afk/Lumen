@@ -2,6 +2,11 @@ name: iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: "Archive, export and upload to TestFlight (needs the signing secrets)"
+        type: boolean
+        default: false
   push:
     tags:
       - "ios/*"
@@ -45,11 +50,19 @@ jobs:
             -destination "id=$SIM_ID" \
             CODE_SIGNING_ALLOWED=NO \
             | tee test.log
+          echo "---- summary ----"
+          grep -E "Test Suite '(All tests|LumenTests.xctest)'|Executed [0-9]+ test" test.log | tail -6
 
       - name: Check signing secrets
         id: secrets
+        env:
+          # Only a tag push or a run started with upload=true archives and uploads to Apple.
+          UPLOAD: ${{ github.event_name == 'push' || inputs.upload == true }}
         run: |
-          if [ -n "$P12_B64" ] && [ -n "$PROFILE_B64" ] && [ -n "$API_KEY_P8" ] && [ -n "$API_KEY_ID" ] && [ -n "$API_ISSUER_ID" ]; then
+          if [ "$UPLOAD" != "true" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Build and tests only: upload is off for this run."
+          elif [ -n "$P12_B64" ] && [ -n "$PROFILE_B64" ] && [ -n "$API_KEY_P8" ] && [ -n "$API_KEY_ID" ] && [ -n "$API_ISSUER_ID" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"

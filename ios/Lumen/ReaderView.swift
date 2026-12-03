@@ -164,6 +164,7 @@ struct ReaderView: View {
                         case .success(let img):
                             img.resizable().scaledToFit()
                                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                .frame(maxWidth: .infinity, maxHeight: size * 15)
                         case .failure:
                             EmptyView()
                         default:

@@ -4,10 +4,13 @@ struct TabGridView: View {
     @EnvironmentObject var browser: BrowserStore
     @EnvironmentObject var chrome: ChromeState
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var privateMode = false
     @State private var confirmCloseAll = false
 
-    private let columns = [GridItem(.adaptive(minimum: 160), spacing: 14)]
+    private var columns: [GridItem] {
+        [GridItem(.adaptive(minimum: sizeClass == .regular ? 230 : 160), spacing: sizeClass == .regular ? 20 : 14)]
+    }
 
     var body: some View {
         NavigationStack {
@@ -39,7 +42,7 @@ struct TabGridView: View {
                 } else {
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(list) { tab in
-                            TabCard(tab: tab, selected: tab.id == browser.current?.id) {
+                            TabCard(tab: tab, selected: tab.id == browser.current?.id, height: sizeClass == .regular ? 260 : 190) {
                                 browser.select(tab)
                                 Haptics.select()
                                 dismiss()
@@ -114,6 +117,7 @@ struct TabGridView: View {
 struct TabCard: View {
     @ObservedObject var tab: BrowserTab
     let selected: Bool
+    var height: CGFloat = 190
     let onSelect: () -> Void
     let onClose: () -> Void
     @State private var drag: CGFloat = 0
@@ -140,7 +144,7 @@ struct TabCard: View {
                         .padding(10)
                     }
                 }
-                .frame(height: 190)
+                .frame(height: height)
                 .clipped()
                 (dark ? Color.white.opacity(0.1) : Maison.hairline).frame(height: 1)
                 HStack(spacing: 6) {

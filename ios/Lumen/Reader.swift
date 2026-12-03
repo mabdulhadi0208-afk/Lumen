@@ -131,6 +131,9 @@ enum ReaderScript {
         if (!strong) break;
         best = parent;
       }
+      // Well-known article bodies (schema.org, MediaWiki) hold the whole story.
+      var known = document.querySelector('[itemprop="articleBody"], #mw-content-text .mw-parser-output');
+      if (known && known.contains(best)) best = known;
       var art = best.closest && best.closest('article');
       if (art && text(art).length < text(best).length * 3) best = art;
 
@@ -171,7 +174,7 @@ enum ReaderScript {
       function pushImage(img) {
         var src = img.currentSrc || img.src || img.getAttribute('data-src') || '';
         var w = img.naturalWidth || parseInt(img.getAttribute('width') || '0', 10);
-        if (!src || (w && w < 120)) return;
+        if (!src || (w && w < 200)) return;
         push('image', img, { text: img.alt || '', src: src });
       }
       walk(best);

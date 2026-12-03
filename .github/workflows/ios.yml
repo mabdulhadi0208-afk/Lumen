@@ -67,6 +67,7 @@ jobs:
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "Signing secrets are not all set: skipping the archive and the TestFlight upload."
+            for v in P12_B64 P12_PASSWORD PROFILE_B64 API_KEY_P8 API_KEY_ID API_ISSUER_ID; do [ -n "${!v}" ] || echo "::warning::missing: $v"; done
           fi
 
       - name: Install the certificate and the provisioning profile

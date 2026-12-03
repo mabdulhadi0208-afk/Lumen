@@ -135,6 +135,55 @@ jobs:
                 console.log(`privacy policy URL (${l.attributes.locale}, ${info.attributes.state || info.attributes.appStoreState}): ${r.ok ? 'set' : 'not set, ' + r.status}`)
               }
             }
+            // fill any empty store listing field of this version (never overwrites what is already there)
+            const LISTING = {
+              MAC_OS: {
+                description: [
+                  'Lumen is a fast, private browser that feels alive.',
+                  '',
+                  'Every tab, menu and page moves on soft springs, in a calm paper-and-ink look with one emerald accent. Under that, it is a serious Chromium browser.',
+                  '',
+                  '- Ad and tracker blocking, built in and on by default',
+                  '- Apple Passwords built in: your saved passwords fill in like everywhere else on your Mac',
+                  '- Cmd K command bar for tabs, history, bookmarks and every action',
+                  '- Tabs on top or in a sidebar, split view and picture in picture',
+                  '- Reader mode, find in page, screenshots and a downloads manager',
+                  '- Parcel tracking for hundreds of carriers',
+                  '- Lumen AI: ask about any page, with your own Anthropic key',
+                  '- Chrome extensions from the Chrome Web Store',
+                  '- Light, dark or automatic',
+                  '- No account, no analytics, no servers: Lumen collects nothing',
+                ].join('\n'),
+                keywords: 'browser,web,private,ad blocker,tabs,chromium,fast,privacy,reader,passwords,tracker,split view',
+              },
+              IOS: {
+                description: [
+                  'Lumen is a fast, private browser that feels alive.',
+                  '',
+                  'Every tab, menu and page moves on soft springs, in a calm paper-and-ink look with one emerald accent. Under that, it is a serious browser.',
+                  '',
+                  '- Ad and tracker blocking, built in and on by default',
+                  '- Apple Passwords: your saved passwords fill in like everywhere else on your device',
+                  '- A New Tab with a clock, a greeting, search and your favourite sites',
+                  '- Tabs you can swipe between, and a tab grid to see them all',
+                  '- Reader mode for distraction-free articles',
+                  '- Light, dark or automatic',
+                  '- No account, no analytics, no servers: Lumen collects nothing',
+                ].join('\n'),
+                keywords: 'browser,web,private,ad blocker,tabs,fast,privacy,reader,passwords,tracker,safe,search',
+              },
+            }[platform]
+            const common = {
+              promotionalText: 'A calm, fast browser in warm paper and ink. Ad and tracker blocking built in, and nothing you do ever leaves your device.',
+              supportUrl: 'https://getlumen.info', marketingUrl: 'https://getlumen.info',
+            }
+            for (const l of (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data) {
+              const want = { ...common, ...LISTING }, attributes = {}
+              for (const [k, val] of Object.entries(want)) if (!l.attributes[k]) attributes[k] = val
+              if (!Object.keys(attributes).length) continue
+              await api('PATCH', `/v1/appStoreVersionLocalizations/${l.id}`, { type: 'appStoreVersionLocalizations', id: l.id, attributes })
+              console.log(`listing (${l.attributes.locale}): filled ${Object.keys(attributes).join(', ')}`)
+            }
             if (env.NOTES) {
               const locs = await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)
               for (const l of locs.data) {

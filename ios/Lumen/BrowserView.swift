@@ -76,21 +76,39 @@ struct BrowserView: View {
             }
         }
         .animation(Maison.spring, value: browser.selectedID)
-        .sheet(item: $chrome.sheet) { sheet in
-            sheetView(sheet)
-                .environmentObject(settings)
-                .environmentObject(browser)
-                .environmentObject(library)
-                .environmentObject(chrome)
-                .environmentObject(downloads)
-                .environmentObject(blocker)
-                .preferredColorScheme(settings.appearance.colorScheme)
-                .tint(Maison.accent)
+        .sheet(item: sheetBinding) { sheet in
+            styled(sheetView(sheet))
+                .modifier(LargeSheet(enabled: sheet != .command))
+        }
+        .fullScreenCover(item: coverBinding) { sheet in
+            styled(sheetView(sheet))
         }
         .onReceive(downloads.$lastStarted.compactMap { $0 }) { item in
             chrome.showToast("Downloading \(item.filename)")
         }
         .onAppear(perform: openScreenshotScene)
+    }
+
+    /// Reader opens full screen; everything else is a sheet.
+    private var sheetBinding: Binding<ChromeState.Sheet?> {
+        Binding(get: { chrome.sheet == .reader ? nil : chrome.sheet },
+                set: { if chrome.sheet != .reader { chrome.sheet = $0 } })
+    }
+
+    private var coverBinding: Binding<ChromeState.Sheet?> {
+        Binding(get: { chrome.sheet == .reader ? .reader : nil },
+                set: { if chrome.sheet == .reader { chrome.sheet = $0 } })
+    }
+
+    private func styled<V: View>(_ v: V) -> some View {
+        v.environmentObject(settings)
+            .environmentObject(browser)
+            .environmentObject(library)
+            .environmentObject(chrome)
+            .environmentObject(downloads)
+            .environmentObject(blocker)
+            .preferredColorScheme(settings.appearance.colorScheme)
+            .tint(Maison.accent)
     }
 
     @ViewBuilder
@@ -117,8 +135,19 @@ struct BrowserView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 7) {
             switch scene {
             case "tabs":
-                browser.tabs.forEach { $0.takeSnapshot() }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { chrome.present(.tabs) }
+                // Show each tab once so every card has a picture, then come back to the first.
+                let all = browser.tabs
+                for (n, t) in all.enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Double(n) * 1.6) { browser.select(t) }
+                }
+                let back = Double(all.count) * 1.6
+                DispatchQueue.main.asyncAfter(deadline: .now() + back) {
+                    if let first = all.first { browser.select(first) }
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + back + 1.2) {
+                    browser.current?.takeSnapshot()
+                    chrome.present(.tabs)
+                }
             case "settings": chrome.present(.settings)
             case "reader": chrome.present(.reader)
             case "library": chrome.showLibrary(.bookmarks)
@@ -130,6 +159,18 @@ struct BrowserView: View {
                 }
             default: break
             }
+        }
+    }
+}
+
+/// On iPad, sheets open page sized (iOS 18 and later) instead of the small form sheet.
+struct LargeSheet: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled, #available(iOS 18.0, *) {
+            content.presentationSizing(.page)
+        } else {
+            content
         }
     }
 }
@@ -575,7 +616,7 @@ struct TabPill: View {
     var body: some View {
         let fg = dark ? Maison.paper : Maison.text
         HStack(spacing: 8) {
-            Monogram(name: tab.isNewTab ? "L" : URLInput.display(tab.url), size: 18)
+            Monogram(name: tab.isNewTab ? "L" : (tab.title.isEmpty ? URLInput.display(tab.url) : tab.title), size: 18)
             Text(tab.displayTitle)
                 .font(Maison.ui(13, selected ? .semibold : .regular, relativeTo: .subheadline))
                 .foregroundStyle(fg.opacity(selected ? 1 : 0.7))

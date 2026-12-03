@@ -370,6 +370,8 @@ final class BrowserStore: ObservableObject {
     }
 
     func select(_ tab: BrowserTab) {
+        // Keep a fresh picture of the tab we leave, for the tab grid.
+        if let cur = current, cur.id != tab.id { cur.takeSnapshot() }
         selectedID = tab.id
         tab.activate()
         save()

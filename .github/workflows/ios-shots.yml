@@ -67,7 +67,7 @@ jobs:
             scene "$SIM" "$TAG-light-1-newtab" light newtab '()'
             scene "$SIM" "$TAG-light-2-page" light none '("https://getlumen.info/")' 18
             scene "$SIM" "$TAG-light-3-reader" light reader "$WIKI" 22
-            scene "$SIM" "$TAG-light-4-tabs" light tabs '("https://en.wikipedia.org/wiki/Aurora", "https://news.ycombinator.com/", "https://www.apple.com/", "https://getlumen.info/")' 20
+            scene "$SIM" "$TAG-light-4-tabs" light tabs '("https://en.wikipedia.org/wiki/Aurora", "https://news.ycombinator.com/", "https://www.apple.com/", "https://getlumen.info/")' 26
             scene "$SIM" "$TAG-light-5-library" light library '()'
             scene "$SIM" "$TAG-light-6-settings" light settings '()'
             scene "$SIM" "$TAG-dark-1-newtab" dark newtab '()'

@@ -37,6 +37,12 @@ final class ReaderTests: XCTestCase {
         XCTAssertEqual(short.readingMinutes, 1)
     }
 
+    func testReferenceMarkersAreStripped() {
+        XCTAssertEqual(ReaderArticle.stripMarkers("Light in the sky.[5] Seen by atoms [12] too[a].[citation needed]"),
+                       "Light in the sky. Seen by atoms too.")
+        XCTAssertEqual(ReaderArticle.stripMarkers("Keep [x2] and [ab]"), "Keep [x2] and [ab]")
+    }
+
     func testDecodeRejectsGarbage() {
         XCTAssertNil(ReaderArticle.decode("{}"))
         XCTAssertNil(ReaderArticle.decode("nope"))

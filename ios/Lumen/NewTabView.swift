@@ -135,7 +135,7 @@ struct NewTabView: View {
                     if i > 0 { Maison.hairline.frame(height: 1).padding(.leading, 58) }
                     Button { open(e.url.absoluteString) } label: {
                         HStack(spacing: 12) {
-                            Monogram(name: URLInput.display(e.url), size: 32)
+                            Monogram(name: e.title, size: 32)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(e.title).font(Maison.ui(15, .medium)).foregroundStyle(Maison.text).lineLimit(1)
                                 Text(URLInput.display(e.url)).font(Maison.ui(12, relativeTo: .caption)).foregroundStyle(Maison.muted)

@@ -131,7 +131,7 @@ struct TabCard: View {
                             .frame(maxHeight: .infinity, alignment: .top)
                     } else {
                         VStack(spacing: 8) {
-                            Monogram(name: tab.isNewTab ? "L" : URLInput.display(tab.url), size: 44)
+                            Monogram(name: tab.isNewTab ? "L" : (tab.title.isEmpty ? URLInput.display(tab.url) : tab.title), size: 44)
                             Text(tab.isNewTab ? (dark ? "Private" : "New Tab") : URLInput.display(tab.url))
                                 .font(Maison.serif(22))
                                 .foregroundStyle(dark ? Maison.paper.opacity(0.7) : Maison.muted)

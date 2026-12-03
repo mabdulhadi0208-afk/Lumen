@@ -43,7 +43,8 @@ struct ReaderArticle: Codable, Equatable {
         var out: [ReaderBlock] = []
         let normTitle = ReaderArticle.collapse(title).lowercased()
         for var b in blocks {
-            b.text = b.kind == .code ? b.text.trimmingCharacters(in: .newlines) : ReaderArticle.collapse(b.text)
+            b.text = b.kind == .code ? b.text.trimmingCharacters(in: .newlines)
+                : ReaderArticle.collapse(ReaderArticle.stripMarkers(b.text))
             switch b.kind {
             case .image:
                 guard let src = b.src, let u = URL(string: src), ["http", "https"].contains(u.scheme?.lowercased() ?? "")
@@ -62,6 +63,12 @@ struct ReaderArticle: Codable, Equatable {
         a.site = site.map(ReaderArticle.collapse).flatMap { $0.isEmpty ? nil : $0 }
         a.blocks = out
         return a
+    }
+
+    /// Drops reference markers such as "[12]", "[a]", "[citation needed]" and "[edit]".
+    static func stripMarkers(_ s: String) -> String {
+        s.replacingOccurrences(of: #"\s?\[(?:\d+|[a-z]|citation needed|note \d+|edit)\]"#, with: "",
+                               options: [.regularExpression, .caseInsensitive])
     }
 
     static func collapse(_ s: String) -> String {
@@ -103,16 +110,27 @@ enum ReaderScript {
         add(p.parentElement, s);
         if (p.parentElement) add(p.parentElement.parentElement, s / 2);
       });
-      var best = null, bestScore = 0;
-      scores.forEach(function (s, el) {
+      function adjusted(el, s) {
         var l = label(el);
         if (NOISE.test(l) && !KEEP.test(l)) s *= 0.3;
         if (/^(ARTICLE|MAIN)$/.test(el.tagName)) s *= 1.3;
-        s *= (1 - linkDensity(el));
-        if (s > bestScore) { bestScore = s; best = el; }
+        return s * (1 - linkDensity(el));
+      }
+      var best = null, bestScore = 0;
+      scores.forEach(function (s, el) {
+        var a = adjusted(el, s);
+        if (a > bestScore) { bestScore = a; best = el; }
       });
       if (!best) best = document.querySelector('article') || document.querySelector('main') || document.body;
-      // Climb when the article is split across siblings.
+      // Climb when the article is split across siblings (sections of one story).
+      for (var k = 0; k < 3 && best !== document.body && best.parentElement; k++) {
+        var parent = best.parentElement, strong = 0;
+        for (var sib = parent.firstElementChild; sib; sib = sib.nextElementSibling) {
+          if (sib !== best && scores.has(sib) && adjusted(sib, scores.get(sib)) >= Math.max(3, bestScore * 0.2)) strong++;
+        }
+        if (!strong) break;
+        best = parent;
+      }
       var art = best.closest && best.closest('article');
       if (art && text(art).length < text(best).length * 3) best = art;
 
@@ -165,7 +183,10 @@ enum ReaderScript {
         return m ? (m.getAttribute('content') || '') : '';
       }
       var h1 = document.querySelector('h1');
-      var title = meta('og:title') || (h1 && text(h1)) || document.title || '';
+      var h1t = h1 ? text(h1) : '';
+      var title = meta('og:title') || document.title || h1t;
+      // "Aurora - Wikipedia" becomes "Aurora" when the page's own heading says so.
+      if (h1t.length > 2 && title.indexOf(h1t) !== -1) title = h1t;
       var byline = meta('author') || meta('article:author') || '';
       if (/^https?:/.test(byline)) byline = '';
       var bl = document.querySelector('[rel="author"], .byline, .author');

@@ -188,7 +188,7 @@ struct SiteRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Monogram(name: URLInput.display(url), size: 34)
+            Monogram(name: title.isEmpty ? URLInput.display(url) : title, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Maison.ui(15, .medium)).foregroundStyle(Maison.text).lineLimit(1)
                 Text(SuggestionRanker.displayURL(url)).font(Maison.ui(12, relativeTo: .caption))

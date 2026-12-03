@@ -1,17 +1,42 @@
-// Passkeys on real sites: client capabilities, passkey autofill (conditional mediation) and the Windows fallback.
-process.env.LUMEN_NATIVE_MENUS = '1'   // answer the passkey questions with the stubbed system dialog
+// Passkeys on real sites, re-pointed in 4.7.4: Lumen keeps no passkeys, so a sign-in page built the way real sites
+// build them (feature checks first, passkey autofill if offered, a "Sign in with a passkey" button that falls back to
+// the password) ends up on its password form at once, with nothing of Lumen's on screen.
+// Run: xvfb-run -a npx electron test/passkeys2.js --no-sandbox   (log: /tmp/lumen-passkeys2.log)
+process.env.LUMEN_NATIVE_MENUS = '1'
 const { app, dialog } = require('electron')
 const http = require('http'), fs = require('fs')
-app.setPath('userData', '/tmp/lumen-pk2-profile')
-dialog.showMessageBox = async () => ({ response: 0 })
+fs.rmSync('/tmp/lumen-pk2-profile', { recursive: true, force: true }); app.setPath('userData', '/tmp/lumen-pk2-profile')
+let dialogs = 0
+dialog.showMessageBox = async () => { dialogs++; return { response: 0 } }
 const L = require('../src/main.js')
 const LOG = '/tmp/lumen-passkeys2.log'; fs.writeFileSync(LOG, '')
 let pass = 0, fail = 0
 const ok = (c, m) => { const l = (c ? 'PASS ' : 'FAIL ') + m; c ? pass++ : fail++; console.log(l); fs.appendFileSync(LOG, l + '\n') }
 const PORT = 48126, ORIGIN = 'http://localhost:' + PORT
-http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<title>PK2</title><input id="u" autocomplete="username webauthn" style="position:absolute;left:40px;top:40px;width:300px;height:30px"><input id="plain" style="position:absolute;left:40px;top:300px">') }).listen(PORT)
+// a sign-in page like the big sites': passkey first when the browser says it can, the password otherwise
+const PAGE = `<title>PK2</title>
+<form id="f"><input id="u" autocomplete="username webauthn" style="position:absolute;left:40px;top:40px;width:300px;height:30px">
+<input id="pw" type="password" autocomplete="current-password" hidden style="position:absolute;left:40px;top:90px;width:300px;height:30px"></form>
+<button id="pk" style="position:absolute;left:40px;top:140px">Sign in with a passkey</button>
+<script>
+  window.flow = { offered: null, autofill: 'not started', button: null, shown: 'username' }
+  const showPassword = why => { document.getElementById('pw').hidden = false; flow.shown = 'password'; flow.why = why }
+  ;(async () => {
+    const uvpa = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+    const cma = await PublicKeyCredential.isConditionalMediationAvailable()
+    flow.offered = { uvpa, cma }
+    if (cma) { flow.autofill = 'waiting'; navigator.credentials.get({ mediation: 'conditional', publicKey: { challenge: new Uint8Array(32) } }).then(() => flow.autofill = 'signed in', e => flow.autofill = e.name) }
+    if (!uvpa) showPassword('no platform authenticator')
+  })()
+  document.getElementById('pk').onclick = () => {
+    const t0 = performance.now()
+    navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), timeout: 60000, rpId: 'localhost', userVerification: 'required' } })
+      .then(() => flow.button = { r: 'ok' }, e => { flow.button = { r: e.name, ms: Math.round(performance.now() - t0) }; showPassword('passkey refused') })
+  }
+</script>`
+http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end(PAGE) }).listen(PORT)
 const wait = ms => new Promise(r => setTimeout(r, ms))
-const rand = `btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))))`
+const guard = setTimeout(() => { console.log('TIMEOUT'); fs.appendFileSync(LOG, 'FAIL timeout\n'); app.exit(1) }, 150000)
 app.whenReady().then(async () => {
   await wait(4000)
   const w = L.windows[0]
@@ -19,50 +44,40 @@ app.whenReady().then(async () => {
   const t = w.createTab(ORIGIN + '/'); await wait(2500)
   const wc = t.view.webContents
   const js = s => wc.executeJavaScript(s).catch(e => ({ error: e.message }))
-  const caps = await js(`PublicKeyCredential.getClientCapabilities()`)
-  ok(caps.passkeyPlatformAuthenticator === true, 'sites are told Lumen has a passkey authenticator')
-  ok(caps.userVerifyingPlatformAuthenticator === true && caps.conditionalGet === true, 'and that it supports Touch ID and passkey autofill')
-  ok(caps['extension:prf'] === false, 'and does not claim extensions it does not do')
-  ok(await js(`PublicKeyCredential.isConditionalMediationAvailable()`) === true, 'passkey autofill reported available')
-  // register two accounts
-  const reg = n => js(`navigator.credentials.create({ publicKey: { rp: { name: 'T' }, user: { id: new TextEncoder().encode('${n}'), name: '${n}@test.com', displayName: '${n}' }, challenge: new Uint8Array(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }] } }).then(c => c.id)`)
-  const id1 = await reg('ada'), id2 = await reg('lin')
-  ok(typeof id1 === 'string' && typeof id2 === 'string', 'created two passkeys')
-  // conditional get waits for a pick
-  await js(`window.__r = null; window.__ac = new AbortController(); navigator.credentials.get({ mediation: 'conditional', signal: __ac.signal, publicKey: { challenge: new Uint8Array(32) } }).then(c => __r = { id: c.id, user: new TextDecoder().decode(c.response.userHandle) }, e => __r = { err: e.name }); 1`)
-  await wait(500)
-  ok((await js(`__r`)) === null, 'autofill request waits quietly for the user')
+  const noLumenUI = async () => dialogs === 0 && !(w._nova && w._nova.dialogState) && (await js(`document.documentElement.lastElementChild.tagName`)) !== 'DIV'
+
+  // the page's own feature checks
+  const f = await js(`flow`)
+  ok(f.offered && f.offered.uvpa === false && f.offered.cma === false, 'the site learns there is no passkey authenticator and no passkey autofill: ' + JSON.stringify(f.offered))
+  ok(f.autofill === 'not started', 'so it never starts passkey autofill')
+  ok(f.shown === 'password', 'and goes straight to its password field: ' + f.why)
+  // its "Sign in with a passkey" button anyway: refused at once, so the site falls back to the password
+  await js(`document.getElementById('pk').click(); 1`); await wait(400)
+  const b = await js(`flow.button`)
+  ok(b && b.r === 'NotAllowedError' && b.ms < 300, 'the passkey button is refused at once with NotAllowedError (no spinning): ' + JSON.stringify(b))
+  ok(await noLumenUI(), 'nothing of Lumen\'s shows: no sheet, no dialog, no menu')
+
+  // a site that starts passkey autofill without checking: it waits quietly and the page carries on
+  await js(`window.__r = null; window.__ac = new AbortController(); navigator.credentials.get({ mediation: 'conditional', signal: __ac.signal, publicKey: { challenge: new Uint8Array(32) } }).then(() => __r = 'ok', e => __r = e.name); 1`)
+  await wait(600)
+  ok((await js(`__r`)) === null, 'autofill started anyway waits quietly')
   const focus = id => js(`(() => { const el = document.getElementById('${id}'); el.focus(); el.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); return 1 })()`)
-  const key = k => js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true })) ? 'passed' : 'taken'`)
-  await focus('plain'); await wait(400)
-  ok((await js(`document.documentElement.lastElementChild.tagName`)) !== 'DIV', 'no passkey menu on a normal field')
   await focus('u'); await wait(700)
-  ok((await js(`document.documentElement.lastElementChild.tagName === 'DIV' && !!document.documentElement.lastElementChild.style.zIndex`)) === true, 'passkey menu shows under the sign-in field')
-  // choose the second account with the keyboard
-  ok((await key('Enter')) === 'passed', 'Enter with nothing chosen still submits the form normally')
-  await key('ArrowDown'); await key('ArrowDown')
-  ok((await key('Enter')) === 'taken', 'arrows and Enter pick an account')
-  await wait(800)
-  const r = await js(`__r`)
-  ok(r && r.id === id2 && r.user === 'lin', 'picking an account signs in with that passkey: ' + JSON.stringify(r))
-  ok((await js(`document.documentElement.lastElementChild.tagName`)) !== 'DIV', 'menu closes after picking')
-  // abort
-  await js(`window.__r = null; window.__ac = new AbortController(); navigator.credentials.get({ mediation: 'conditional', signal: __ac.signal, publicKey: { challenge: new Uint8Array(32) } }).then(c => __r = 'ok', e => __r = e.name); __ac.abort(); 1`)
-  await wait(300)
-  { const v = await js(`__r`); ok(v === 'AbortError', 'aborting the autofill request rejects it: ' + JSON.stringify(v)) }
-  // a sign-in button replaces a waiting autofill request
-  await js(`window.__r = null; navigator.credentials.get({ mediation: 'conditional', publicKey: { challenge: new Uint8Array(32) } }).then(c => __r = 'ok', e => __r = e.name); 1`)
-  await wait(300)
-  const modal = await js(`navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), allowCredentials: [{ type: 'public-key', id: Uint8Array.from(atob('${id1}'.replace(/-/g,'+').replace(/_/g,'/') + '==='.slice(('${id1}'.length+3)%4)), c => c.charCodeAt(0)) }] } }).then(c => c.id)`)
-  await wait(300)
-  ok(modal === id1, 'a sign-in button still works while autofill waits')
-  ok((await js(`__r`)) === 'AbortError', 'and it cancels the waiting autofill request')
-  // no passkey here: a clear error, not a hang
-  await focus('plain')
-  const none = await js(`navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), rpId: 'localhost', allowCredentials: [{ type: 'public-key', id: new Uint8Array([1,2,3]) }] } }).then(() => 'ok', e => e.name)`)
-  ok(none === 'NotAllowedError', 'a site with no Lumen passkey gets a clear answer: ' + none)
+  ok(await noLumenUI(), 'focusing the passkey field shows no Lumen menu')
+  ok((await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })) ? 'passed' : 'taken'`)) === 'passed', 'and Lumen takes no keys from the field')
+  await js(`__ac.abort(); 1`); await wait(300)
+  ok((await js(`__r`)) === 'AbortError', 'aborting it rejects it: ' + JSON.stringify(await js(`__r`)))
+
+  // the API still looks and behaves like Chrome's
+  ok(await js(`CredentialsContainer.prototype.get.toString() === 'function get() { [native code] }' && navigator.credentials.create.name === 'create' && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable.toString().includes('[native code]')`), 'the patched methods look native')
+  ok(await js(`!('__lumenWebAuthn' in window) && !('__lumenPasskeys' in window)`), 'no Lumen object is left on the page')
+  ok((await js(`navigator.credentials.get({ publicKey: {} }).then(() => 'ok', e => e.name)`)) === 'TypeError', 'a request with no challenge is a TypeError, like Chrome')
+  ok((await js(`CredentialsContainer.prototype.get.call(navigator.credentials, { publicKey: { challenge: new Uint8Array(8) } }).then(() => 'ok', e => e.name)`)) === 'NotAllowedError', 'CredentialsContainer.prototype.get called directly is answered the same')
+  { const r = await js(`navigator.credentials.get({ password: true }).then(c => c === null ? 'null' : typeof c, e => 'error ' + e.name)`); ok(r !== 'error NotAllowedError' && typeof r === 'string', 'requests that are not WebAuthn still go to the browser (Electron answers them itself): ' + r) }
+
   const log = fs.existsSync(app.getPath('userData') + '/lumen.log') ? fs.readFileSync(app.getPath('userData') + '/lumen.log', 'utf8') : ''
-  ok(!/passkey (create|sign-in|autofill) failed/.test(log), 'no passkey errors logged')
+  ok(!/passkey|UNCAUGHT|UNHANDLED/i.test(log), 'no passkey lines or errors in the log')
+  clearTimeout(guard)
   const line = fail ? `${pass} pass, ${fail} fail` : 'ALL PASS'; console.log(line); fs.appendFileSync(LOG, line + '\n')
   app.exit(fail ? 1 : 0)
 })

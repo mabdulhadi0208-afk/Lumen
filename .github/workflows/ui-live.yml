@@ -1,0 +1,78 @@
+name: Live UI
+
+# 4.7.0: a push to main that changes only Lumen's browser chrome (ui/) or its internal pages (pages/), with nothing in
+# src/, build/ or package.json, ships to everyone without a release: this builds the UI bundle (build/ui-bundle.js)
+# and puts it on the rolling `ui-live` pre-release (never "latest", so the app updater is not affected). Lumen checks
+# it 5 s after launch, every 10 minutes and when a window comes forward (src/liveui.js), verifies every file's sha256
+# and moves open windows and pages onto it when that is safe (src/main.js liveApply). A push that changes package.json
+# is a real release (release.yml) and is skipped here; so is one that touches anything the main process or a preload
+# loads.
+on:
+  push:
+    branches: [main]
+    paths: ['ui/**', 'pages/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ui-live
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 4.7.5: publish in seconds. Only the files the bundle is made of are checked out (no history, no blobs outside
+      # ui/, pages/ and build/), the runner's own Node builds it (no setup-node, no npm install: ui-bundle.js needs only
+      # Node's zlib), and every script gets a syntax check instead of a test suite: a bundle that still does not come up
+      # is caught on the Mac by the launch guard (src/liveui.js) and replaced by the built-in UI.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          filter: blob:none
+          sparse-checkout: |
+            ui
+            pages
+            build/ui-bundle.js
+            package.json
+          sparse-checkout-cone-mode: false
+      - name: Only ui/ and pages/ changed (anything else needs a real release)
+        id: scope
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git fetch -q --depth=1 --filter=blob:none origin "$BEFORE"; then
+            echo "ship=true" >> $GITHUB_OUTPUT; echo "Manual run: building the bundle from this commit"; exit 0
+          fi
+          # the two trees are all a list of changed names needs (no history, no file contents)
+          CHANGED=$(git diff --no-renames --name-only "$BEFORE" "${{ github.sha }}")
+          echo "$CHANGED"
+          BLOCK=$(echo "$CHANGED" | grep -Ev '^(ui/|pages/|test/|docs/|[^/]+\.md$)' || true)
+          if [ -n "$BLOCK" ]; then
+            echo "ship=false" >> $GITHUB_OUTPUT
+            echo "Not a UI-only change (these need a release):"; echo "$BLOCK"
+          else
+            echo "ship=true" >> $GITHUB_OUTPUT
+          fi
+      - name: Build the UI bundle (every script syntax-checked first)
+        if: steps.scope.outputs.ship == 'true'
+        run: |
+          node --version
+          find ui pages -name '*.js' -print0 | xargs -0 -n1 node --check
+          node build/ui-bundle.js out
+          head -c 600 out/ui-manifest.json
+      - name: Publish to the ui-live pre-release (zip first, then the manifest that points at it)
+        if: steps.scope.outputs.ship == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release upload ui-live out/ui-bundle.zip --clobber || {
+            gh release create ui-live --prerelease --latest=false --title "Live UI" --notes "Lumen's browser chrome and pages, delivered between releases. Lumen downloads this by itself; there is nothing to install." --target "${{ github.sha }}"
+            gh release upload ui-live out/ui-bundle.zip --clobber
+          }
+          gh release upload ui-live out/ui-manifest.json --clobber
+          T0=$(date -d "${{ github.event.head_commit.timestamp }}" +%s 2>/dev/null || date +%s)
+          echo "Published at $(date -u +%H:%M:%S), $(( $(date +%s) - T0 )) s after the commit"

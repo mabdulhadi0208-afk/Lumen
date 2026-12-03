@@ -23,7 +23,7 @@ const opened = []; shell.openExternal = url => { opened.push(url); return Promis
 // every Nova dialog Lumen shows
 const shown = []; const realDialog = L.__nova.novaDialog
 L.__nova.novaDialog = (host, opts) => { shown.push(opts); return realDialog(host, opts) }
-const SURGE = 'https://github.com/mabdulhadi0208-afk/surge/releases/latest', KOI = 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest'
+const SURGE = 'https://github.com/mabdulhadi0208-afk/surge/releases/latest', KOI = 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest', DOCK = 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg'
 const cards = () => shown.filter(o => o.kind === 'apps')
 
 let painter = null
@@ -54,11 +54,12 @@ const click = (w, i) => nv(w).dialogView.webContents.executeJavaScript(`document
 app.whenReady().then(() => main().catch(e => { LOG('FAIL test crashed: ' + (e && e.stack || e)); app.exit(1) }))
 async function main() {
   await wait(1200); const w = L.windows[0]
-  // the card waits while the intro plays
-  w.introOn = true
+  // the card waits while a sheet of the chrome is open (4.6.13: there is no intro to wait for any more)
+  ok(await w.ui.webContents.executeJavaScript(`!document.getElementById('intro') && typeof playIntro === 'undefined'`), 'no intro plays before the card')
+  await w.ui.webContents.executeJavaScript(`openWhatsNew(); 1`)
   await wait(7000)
-  ok(cards().length === 0, 'no card while the intro is on screen')
-  w.introOn = false
+  ok(w.overlay && cards().length === 0, "no card while the What's new sheet is on screen")
+  await w.ui.webContents.executeJavaScript(`closePopover(true); 1`)
   await untilDialog(w)
 
   // ---- nothing of Surge and Koi runs
@@ -78,14 +79,15 @@ async function main() {
   // ---- the card, once
   ok(cards().length === 1, 'someone with old Surge and Koi data gets the card')
   const c = cards()[0] || {}
-  ok(/Surge and Koi are now their own apps/.test(c.message || '') && c.buttons.join('|') === 'Get Surge and Koi|Not now' && c.cancelId === 1, 'it says so and offers both downloads and Not now: ' + JSON.stringify(c.buttons))
+  ok(/Koi is now its own app/.test(c.message || '') && !/Surge/.test(JSON.stringify(c)) && c.buttons.join('|') === 'Get Koi|Not now' && c.cancelId === 1, 'it says so and offers the Koi download (Surge is retired) and Not now: ' + JSON.stringify(c.buttons))
+  ok(!/YourperDock|dock/i.test(JSON.stringify(c)), '4.7.5: the card no longer mentions YourperDock')
   ok(![c.message, c.detail, c.title, ...(c.buttons || [])].join(' ').match(/\p{Extended_Pictographic}/u), 'no emojis in the card')
   ok(L.D.settings.get('separateAppsShown') === true && JSON.parse(fs.readFileSync(path.join(DIR, 'settings.json'), 'utf8')).separateAppsShown === true, 'the flag is stored on disk before it shows')
   ok(L.D.settings.get('openAtLogin') === undefined, 'the old login item (only for Surge and Koi) is retired')
   nativeTheme.themeSource = 'light'; await wait(2500)
   await shot(w, '42-separate-card-light')
   await click(w, 0); await wait(800)
-  ok(opened.includes(SURGE) && opened.includes(KOI), 'Get Surge and Koi opens both downloads: ' + opened.join(' '))
+  ok(opened.includes(KOI) && !opened.includes(SURGE), 'Get Koi opens the Koi download, and nothing opens Surge: ' + opened.join(' '))
   // dark: the same card again, only for the picture
   nativeTheme.themeSource = 'dark'; await wait(800)
   let p = L.__novaDialog(w, c); await untilDialog(w); await wait(2500); await shot(w, '42-separate-card-dark'); await click(w, 1); await p; await wait(400)
@@ -107,15 +109,16 @@ async function main() {
   const pg = s => t.view.webContents.executeJavaScript(s)
   const links = await pg(`[...document.querySelectorAll('[data-get]')].map(a => [a.dataset.get, a.getAttribute('href'), a.textContent.trim()])`)
   LOG('    settings links ' + JSON.stringify(links))
-  ok(JSON.stringify(links) === JSON.stringify([['surge', SURGE, 'Get Surge'], ['koi', KOI, 'Get Koi']]), 'Settings has Get Surge and Get Koi with the right links')
-  ok(await pg(`!!document.querySelector('.hero') && /Get Surge and Koi/.test(document.querySelector('.hero h2').textContent) && document.querySelectorAll('.getapp .appicon svg').length === 2`), 'in the hero-banner style, with both logos')
+  ok(JSON.stringify(links) === JSON.stringify([['koi', KOI, 'Get Koi']]), 'Settings has only Get Koi with the right link: no Surge (retired in 4.6.2), no YourperDock (4.7.5)')
+  ok(await pg(`!!document.querySelector('.hero') && document.querySelector('.hero h2').textContent.trim() === 'Get Koi' && !/Surge|YourperDock/.test(document.body.innerText) && document.querySelectorAll('.getapp .appicon svg').length === 1`), 'in the hero-banner style, with the Koi logo, and neither Surge nor YourperDock is mentioned')
   ok(await pg(`!document.querySelector('[data-set=toolbarApps], [data-set=backgroundApps], [data-set=openAtLogin], [data-appsw]')`), 'the old switches are gone')
   ok(!/\p{Extended_Pictographic}/u.test(await pg(`document.body.innerText`)), 'no emojis on the page')
   const tabsBefore = L.windows[0].tabs.size
   await pg(`document.querySelector('[data-get=koi]').click()`); await wait(600)
   ok(opened.length === 1 && opened[0] === KOI, 'Get Koi opens the Koi download: ' + opened.join(' '))
-  await pg(`document.querySelector('[data-get=surge]').click()`); await wait(600)
-  ok(opened[1] === SURGE, 'Get Surge opens the Surge download')
+  ok(await pg(`!document.querySelector('[data-get=yourperdock]')`) && !opened.includes(DOCK), 'there is no YourperDock download any more (4.7.5)')
+  ok(await w.ui.webContents.executeJavaScript(`!COMMANDS.some(c => /YourperDock/.test(c.t)) && COMMANDS.some(c => c.t === 'Get Koi')`), 'Cmd K offers Get Koi, and no Get YourperDock')
+  ok(await pg(`!document.querySelector('[data-get=surge]')`) && opened.length === 1 && !opened.includes(SURGE), 'there is no Surge download any more (Surge is retired)')
   ok(L.windows[0].tabs.size === tabsBefore && L.windows.length === 1, 'no extra tabs or windows from the links')
   await wait(1200); fs.writeFileSync(`${SHOTS}/42-separate-settings-light.png`, (await t.view.webContents.capturePage()).toPNG())
   nativeTheme.themeSource = 'dark'; await wait(1500)

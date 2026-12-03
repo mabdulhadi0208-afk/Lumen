@@ -9,6 +9,14 @@
 <link rel="stylesheet" href="ai41.css">
 <link rel="stylesheet" href="agent43.css">
 <link rel="stylesheet" href="perf.css">
+<link rel="stylesheet" href="maison45.css">
+<link rel="stylesheet" href="maison46.css">
+<link rel="stylesheet" href="maison462.css">
+<link rel="stylesheet" href="maison463.css">
+<link rel="stylesheet" href="maison468.css">
+<link rel="stylesheet" href="maison4613.css">
+<link rel="stylesheet" href="maison4614.css">
+<link rel="stylesheet" href="perms4611.css">
 </head>
 <body>
   <div id="app">
@@ -32,6 +40,7 @@
         <div class="urlactions">
           <span class="privchip" id="privchip" title="Private window: nothing you do here is saved"></span>
           <span class="readpill" id="readpill" title="Estimated reading time"></span>
+          <button class="capdot" id="capdot" type="button"></button>
           <span class="shield" id="shield" title="Trackers and ads blocked on this page"></span>
           <button class="ib sm" id="btn-star" title="Bookmark (Cmd+D)"></button>
         </div>
@@ -136,6 +145,7 @@
   </div>
   <div id="overlay">
     <div id="pageglass" aria-hidden="true"></div>
+    <div id="recede" aria-hidden="true"><i></i></div>
     <div class="scrim" id="scrim"></div>
     <div class="cmdbar" id="cmdbar">
       <div class="cmdinput">
@@ -155,10 +165,11 @@
 
   <script src="spring.js"></script>
   <script src="jelly.js"></script>
-  <script src="glass.js"></script>
   <script src="icons.js"></script>
   <script src="themes.js"></script>
+  <script src="sounds.js"></script>
   <script src="intro.js"></script>
+  <script src="glide.js"></script>
   <script src="ui.js"></script>
   <script src="ai41.js"></script>
   <script src="agent43.js"></script>

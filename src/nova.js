@@ -3,22 +3,25 @@
 // Each browser window gets a transparent WebContentsView laid over the whole window: ui/menu.html for menus,
 // ui/dialog.html for dialogs. The view covers the window so a click anywhere outside the menu closes it, and so a
 // dialog can dim the window behind its sheet. The views are separate renderers and cannot see the page through
-// backdrop-filter, so Lumen hands them a small snapshot of what is underneath; the glass refracts that.
+// backdrop-filter. Up to 4.5.1 Lumen handed them a snapshot of what is underneath for the glass to refract; since
+// 4.6 every Nova surface is solid (Maison), the views are transparent, so the window simply shows through and
+// nothing is captured (NOVA_GLASS = false): opening a menu, a dialog or a toast no longer reads the page back.
 //
 // Menus take the same item objects Electron's Menu.buildFromTemplate takes (label, click, type, checked, enabled,
 // submenu, accelerator, role, icon), and every click handler stays here in the main process. If the Nova view cannot
 // load, Lumen falls back to the native menu or dialog, so nothing is ever lost.
 const { WebContentsView, Menu, dialog, nativeImage, ipcMain, webContents: allWebContents } = require('electron')
 const path = require('path')
+const NOVA_GLASS = false
 
 const ROOT = path.join(__dirname, '..')
 const PRELOAD = path.join(__dirname, 'preload-nova.js')
-let CFG = { accent: () => '#5b8cff', motion: () => 'jelly', dark: () => false, log: () => {} }
+let CFG = { accent: () => '#5b8cff', motion: () => 'jelly', dark: () => false, sounds: () => false, log: () => {} }
 const NATIVE = () => process.env.LUMEN_NATIVE_MENUS === '1'
 
 function configure(o) { CFG = { ...CFG, ...o } }
 function theme(host) {
-  return { accent: CFG.accent() || '#5b8cff', motion: CFG.motion() || 'jelly', dark: !!CFG.dark(), incognito: !!(host && host.incognito), platform: process.platform }
+  return { accent: CFG.accent() || '#5b8cff', motion: CFG.motion() || 'jelly', dark: !!CFG.dark(), sounds: !!CFG.sounds(), incognito: !!(host && host.incognito), platform: process.platform }
 }
 
 // ------------------------------------------------------------------ overlay views
@@ -44,7 +47,7 @@ function makeView(host, kind) {
   // a Nova surface never navigates anywhere and never opens windows
   wc.on('will-navigate', e => e.preventDefault())
   wc.setWindowOpenHandler(() => ({ action: 'deny' }))
-  wc.loadFile(path.join(ROOT, 'ui', kind === 'menu' ? 'menu.html' : kind === 'toast' ? 'toast.html' : 'dialog.html')).catch(() => {})
+  wc.loadFile(path.join((host && host.uiRoot) || ROOT, 'ui', kind === 'menu' ? 'menu.html' : kind === 'toast' ? 'toast.html' : 'dialog.html')).catch(() => {})
   return o
 }
 function fit(host, o) {
@@ -80,6 +83,20 @@ function restack(host) {
   for (const o of [n.menu, n.dialog]) if (o && o.attached) { fit(host, o); try { host.win.contentView.addChildView(o.view) } catch {} }
 }
 // load the menu surface ahead of time so the first right-click is instant
+// 4.7.0: the window's chrome went back to the built-in UI (src/liveui.js): its menu and spare dialog views are made
+// again, from the same UI as the chrome. Nothing is open over the page at that moment (the chrome had not come up).
+function reset(host) {
+  const n = host && host._nova; if (!n) return
+  try { if (n.menuState) closeMenu(host, 'reset') } catch {}
+  // 4.7.5: also the chrome reloaded in place onto a newer bundle: the idle dialog and toast views are made again too
+  for (const k of ['menu', 'spare', 'dialog', 'toast']) {
+    const o = n[k]; if (!o) continue
+    if ((k === 'dialog' && n.dialogState) || (k === 'toast' && o.attached)) continue
+    n[k] = null
+    try { host.win.contentView.removeChildView(o.view) } catch {}
+    destroy(o)
+  }
+}
 function prewarm(host) {
   try { if (NATIVE() || !host || host.win.isDestroyed()) return; const n = setup(host); if (!n.menu) n.menu = makeView(host, 'menu'); if (!n.spare) n.spare = makeView(host, 'dialog') } catch {}
 }
@@ -119,12 +136,17 @@ async function snapshot(host, skip) {
 }
 
 // ------------------------------------------------------------------ menus
-const ACCEL_MAC = { CmdOrCtrl: '⌘', CommandOrControl: '⌘', Cmd: '⌘', Command: '⌘', Ctrl: '⌃', Control: '⌃', Alt: '⌥', Option: '⌥', Shift: '⇧', Super: '⌘', Meta: '⌘' }
+// 4.6.2: keys in words, in the one order every Lumen surface uses (ui/icons.js LKeys): Cmd or Ctrl, Option or Alt,
+// Shift, then the key, each its own keycap
+const ACCEL_MAC = { CmdOrCtrl: 'Cmd', CommandOrControl: 'Cmd', Cmd: 'Cmd', Command: 'Cmd', Ctrl: 'Ctrl', Control: 'Ctrl', Alt: 'Option', Option: 'Option', Shift: 'Shift', Super: 'Cmd', Meta: 'Cmd' }
 const ACCEL_WIN = { CmdOrCtrl: 'Ctrl', CommandOrControl: 'Ctrl', Cmd: 'Ctrl', Command: 'Ctrl', Control: 'Ctrl', Option: 'Alt', Super: 'Win', Meta: 'Win' }
+const KEY_RANK = { Ctrl: 0, Cmd: 0, Win: 0, Option: 1, Alt: 1, Shift: 2 }
 function keycaps(acc) {
   if (!acc || typeof acc !== 'string') return null
   const mac = process.platform === 'darwin'
-  return acc.split('+').map(k => (mac ? ACCEL_MAC : ACCEL_WIN)[k] || (k === 'Plus' ? '+' : k === ',' ? ',' : k.length === 1 ? k.toUpperCase() : k))
+  const ks = acc.split('+').map(k => (mac ? ACCEL_MAC : ACCEL_WIN)[k] || (k === 'Plus' ? '+' : k === ',' ? ',' : k.length === 1 ? k.toUpperCase() : k))
+  const mods = ks.filter(k => k in KEY_RANK).sort((a, b) => KEY_RANK[a] - KEY_RANK[b] || (a === 'Ctrl' ? -1 : 1))
+  return [...mods, ...ks.filter(k => !(k in KEY_RANK))]
 }
 const ROLE_LABEL = { copy: 'Copy', cut: 'Cut', paste: 'Paste', undo: 'Undo', redo: 'Redo', selectAll: 'Select All', pasteAndMatchStyle: 'Paste and Match Style', delete: 'Delete' }
 const ROLE_ACCEL = { copy: 'CmdOrCtrl+C', cut: 'CmdOrCtrl+X', paste: 'CmdOrCtrl+V', undo: 'CmdOrCtrl+Z', redo: 'Shift+CmdOrCtrl+Z', selectAll: 'CmdOrCtrl+A', pasteAndMatchStyle: 'Shift+Alt+CmdOrCtrl+V' }
@@ -201,7 +223,7 @@ async function popupMenu(host, items, { at, wc, source, kind = 'menu' } = {}) {
   attach(host, o)
   o.view.webContents.send('nova:menu-open', { items: data, x: Math.round(at.x), y: Math.round(at.y), kind, theme: theme(host) })
   // the glass refracts a picture of what is underneath; it arrives a moment after the menu, which is already open
-  snapshot(host).then(shots => { if (n.menuState === st && shots.length) o.view.webContents.send('nova:menu-backdrop', shots) }).catch(() => {})
+  if (NOVA_GLASS) snapshot(host).then(shots => { if (n.menuState === st && shots.length) o.view.webContents.send('nova:menu-backdrop', shots) }).catch(() => {})
 }
 function closeMenu(host, why) {
   const n = host._nova; if (!n || !n.menuState) return
@@ -241,7 +263,7 @@ function nativeDialog(host, opts) {
 }
 function dialogIcon(icon) {
   if (!icon) return null
-  if (typeof icon === 'string' && /^(key|lock|quit|link|leave|apps|puzzle|warning|info|question|user|printer)$/.test(icon)) return { glyph: icon }
+  if (typeof icon === 'string' && /^(key|lock|quit|link|leave|apps|puzzle|warning|info|question|user|printer|camera|mic|screen)$/.test(icon)) return { glyph: icon }
   const u = iconURL(icon)
   return u ? { src: u } : null
 }
@@ -251,7 +273,7 @@ function dialogIcon(icon) {
  * { response, checkboxChecked }, plus { values } for dialogs with text fields.
  * opts: title, message, detail, buttons, defaultId, cancelId, checkboxLabel, checkboxChecked, icon (a nativeImage,
  * a path, or a glyph name), fields ([{ name, label, type, value }]), list (true: the buttons before cancelId are shown
- * as a list of choices, as for picking a passkey account), kind (a short word for tests and styling).
+ * as a list of choices, as for picking an account), kind (a short word for tests and styling).
  */
 function novaDialog(host, opts = {}) {
   const buttons = opts.buttons && opts.buttons.length ? opts.buttons : ['OK']
@@ -297,7 +319,7 @@ async function showDialog(host, opts) {
       kind: opts.kind || '', theme: theme(host),
     }
     o.view.webContents.send('nova:dialog-open', payload)
-    snapshot(host).then(shots => { if (!settled && shots.length) o.view.webContents.send('nova:dialog-backdrop', shots) }).catch(() => {})
+    if (NOVA_GLASS) snapshot(host).then(shots => { if (!settled && shots.length) o.view.webContents.send('nova:dialog-backdrop', shots) }).catch(() => {})
   })
 }
 
@@ -333,6 +355,7 @@ async function toast(host, data) {
   return true
 }
 async function toastBackdrop(host) {
+  if (!NOVA_GLASS) return
   const n = host._nova, o = n && n.toast; if (!o || !o.attached || !n.toastState) return
   try {
     const a = host.active && host.active(); if (!a || !a.view) return
@@ -376,4 +399,15 @@ function state(host) {
   }
 }
 
-module.exports = { configure, prewarm, popupMenu, closeMenu, novaDialog, restack, state, keycaps, toast }
+// the page that asked gave up (a request it aborted): close its open question as if Cancel was chosen
+function closeDialog(host) { const n = host && host._nova; if (n && n.dialogState) n.dialogState.finish(null) }
+
+// 4.6.4: the theme changed while Lumen runs (Settings, the system going dark at sunset): every Nova surface that is
+// already loaded (an open menu, dialog or toast, and the warm spares) takes the new light or dark at once, so nothing
+// keeps drawing paper over a dark window (or ink over a light one).
+function retheme(host) {
+  const n = host && host._nova; if (!n) return
+  const th = theme(host)
+  for (const o of [n.menu, n.dialog, n.spare, n.toast]) if (o && o.loaded && !o.failed) try { if (!o.view.webContents.isDestroyed()) o.view.webContents.send('nova:theme', th) } catch {}
+}
+module.exports = { configure, prewarm, reset, popupMenu, closeMenu, novaDialog, closeDialog, restack, state, keycaps, toast, retheme }

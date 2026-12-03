@@ -73,15 +73,42 @@ function requestBody({ system, messages, maxTokens }, streaming) {
 }
 
 // Streams a reply. on({ text }) for text, on({ cite }) when a text block with citations closes. Returns the full text.
+// 4.6.2: Anthropic's web search runs on the server, in the same request, so questions about current things (ratings,
+// news, prices, scores) get real answers with sources. The dynamic-filtering version needs Sonnet or Opus; Haiku (Fast)
+// takes the basic one. A request that rejects one falls back to the other, then to no search at all.
+const SEARCH_TYPES = { fast: ['web_search_20250305'], smart: ['web_search_20260209', 'web_search_20250305'], best: ['web_search_20260209', 'web_search_20250305'] }
+const searchOn = () => D.settings.get('aiWebSearch') !== false
+const toolRejected = (status, text) => status === 400 && /web_search|tools?\b|tool type|server tool/i.test(text || '')
 async function stream(req, on, signal) {
   if (!ready()) throw aiError('nokey', MESSAGES.nokey)
-  const { body, withFallback } = requestBody({ maxTokens: 16000, ...req }, true)
-  const res = await post(body, signal, withFallback)
-  if (!res.ok) throw errFor(res.status, await res.text().catch(() => ''), res.headers)
+  const { search, ...rest } = req
+  const { body, withFallback } = requestBody({ maxTokens: 16000, ...rest }, true)
+  const kinds = search && searchOn() ? [...(SEARCH_TYPES[tier()] || SEARCH_TYPES.fast), null] : [null]
+  let res = null
+  // 4.6.3: a web search that runs long stops with stop_reason pause_turn; Lumen sends the turn back with what Claude
+  // wrote so far (every block, as it came) and the server carries on where it paused, up to MAX_RESUME times
+  const MAX_RESUME = 3, baseMessages = body.messages
+  let full = '', stop = '', usage = null, resumes = 0
+  const sent = []   // the assistant content of the paused requests so far
+  for (;;) {
+  if (sent.length) body.messages = [...baseMessages, ...sent.map(content => ({ role: 'assistant', content }))]
+  for (let k = 0; k < kinds.length; k++) {
+    if (kinds[k]) body.tools = [{ type: kinds[k], name: 'web_search', max_uses: 5 }]; else delete body.tools
+    res = await post(body, signal, withFallback)
+    if (res.ok) break
+    const txt = await res.text().catch(() => '')
+    if (kinds[k] && k < kinds.length - 1 && toolRejected(res.status, txt)) continue
+    throw errFor(res.status, txt, res.headers)
+  }
+  // when a request worked with a search type, the resumes use the same one (and never fall back again)
+  if (body.tools) kinds.splice(0, kinds.length, kinds.find(x => x && body.tools[0].type === x))
+  else kinds.splice(0, kinds.length, null)
   const reader = res.body.getReader()
   const dec = new TextDecoder()
-  let buf = '', full = '', stop = '', usage = null
+  let buf = ''
+  stop = ''
   const blocks = new Map()   // index -> { text: bool, cites: [] }
+  const raw = new Map()      // index -> the content block as the API will want it back (for pause_turn)
   try {
     for (;;) {
       const { value, done } = await reader.read()
@@ -93,15 +120,33 @@ async function stream(req, on, signal) {
         const line = chunk.split('\n').find(l => l.startsWith('data:'))
         if (!line) continue
         let ev; try { ev = JSON.parse(line.slice(5).trim()) } catch { continue }
-        if (ev.type === 'content_block_start') blocks.set(ev.index, { text: ev.content_block && ev.content_block.type === 'text', cites: [] })
-        else if (ev.type === 'content_block_delta' && ev.delta) {
+        if (ev.type === 'content_block_start') {
+          const cb = ev.content_block || {}
+          blocks.set(ev.index, { text: cb.type === 'text', cites: [], type: cb.type, json: '' })
+          raw.set(ev.index, JSON.parse(JSON.stringify(cb)))
+          // the server's own tools: a search starting, and its results (a list; an error comes back as an object)
+          if (cb.type === 'server_tool_use' && cb.name === 'web_search') on({ searching: (cb.input && cb.input.query) || '' })
+          else if (cb.type === 'web_search_tool_result') on({ results: Array.isArray(cb.content) ? cb.content.filter(r => r && r.url).map(r => ({ url: String(r.url), title: String(r.title || '') })) : [] })
+        } else if (ev.type === 'content_block_delta' && ev.delta) {
           const b = blocks.get(ev.index) || { text: true, cites: [] }
+          const rb = raw.get(ev.index)
+          if (rb) {
+            if (ev.delta.type === 'text_delta') rb.text = (rb.text || '') + (ev.delta.text || '')
+            else if (ev.delta.type === 'citations_delta' && ev.delta.citation) (rb.citations = rb.citations || []).push(ev.delta.citation)
+            else if (ev.delta.type === 'thinking_delta') rb.thinking = (rb.thinking || '') + (ev.delta.thinking || '')
+            else if (ev.delta.type === 'signature_delta') rb.signature = ev.delta.signature
+          }
           if (ev.delta.type === 'text_delta' && ev.delta.text) { full += ev.delta.text; on({ text: ev.delta.text }) }
           else if (ev.delta.type === 'citations_delta' && ev.delta.citation) b.cites.push(ev.delta.citation)
+          else if (ev.delta.type === 'input_json_delta' && b.type === 'server_tool_use') b.json += ev.delta.partial_json || ''
           blocks.set(ev.index, b)
         } else if (ev.type === 'content_block_stop') {
           const b = blocks.get(ev.index)
-          if (b && b.cites.length) for (const c of b.cites) on({ cite: { quote: String(c.cited_text || '').trim(), doc: c.document_index | 0, title: c.document_title || '' } })
+          if (b && b.type === 'server_tool_use' && b.json) { try { const inp = JSON.parse(b.json); const rb = raw.get(ev.index); if (rb) rb.input = inp; if (inp.query) on({ searching: String(inp.query) }) } catch {} }
+          if (b && b.cites.length) for (const c of b.cites) {
+            if (c.type === 'web_search_result_location' || c.url) on({ cite: { web: true, url: String(c.url || ''), title: String(c.title || ''), quote: String(c.cited_text || '').trim() } })
+            else on({ cite: { quote: String(c.cited_text || '').trim(), doc: c.document_index | 0, title: c.document_title || '' } })
+          }
         } else if (ev.type === 'message_delta' && ev.delta) { if (ev.delta.stop_reason) stop = ev.delta.stop_reason; if (ev.usage) usage = ev.usage }
         else if (ev.type === 'message_start' && ev.message && ev.message.usage) usage = ev.message.usage
         else if (ev.type === 'error') {
@@ -117,8 +162,15 @@ async function stream(req, on, signal) {
     if (e.kind) throw e
     throw aiError('offline', 'The connection dropped while Claude was answering. Try again.')
   }
+  if (stop === 'pause_turn' && resumes < MAX_RESUME && raw.size && !(signal && signal.aborted)) {
+    resumes++
+    sent.push([...raw.keys()].sort((a, b) => a - b).map(i => raw.get(i)).filter(c => !(c.type === 'text' && !c.text)))
+    continue
+  }
+  break
+  }
   if (stop === 'refusal' && !full.trim()) throw aiError('refusal', MESSAGES.refusal)
-  return { text: full, stop, usage }
+  return { text: full, stop, usage, resumes }
 }
 
 async function once({ system, messages, maxTokens = 4000 }, signal) {
@@ -171,8 +223,9 @@ async function validate(k) {
   finally { clearTimeout(t) }
 }
 
-const SYSTEM = `You are Lumen AI, the assistant built into the Lumen web browser. You help the user with the web pages they are looking at.
-When documents are provided, answer from them and cite the passages you rely on. If they do not contain the answer, say so briefly, then give your best general answer and label it as general knowledge.
+const SYSTEM = `You are Lumen AI, a general AI assistant built into the Lumen web browser. Answer whatever the user asks, directly and helpfully, like any capable assistant: questions about the world, advice, writing, code, maths, ideas.
+The page or tabs the user has open may be attached as documents. They are optional context, not the topic. Use them when the question is about them (this page, this video, this article, "summarize", "explain this", a quoted passage) or when they clearly help, and then cite the passages you rely on. When the question is about something else, answer it from your own knowledge and the web, and do not mention the page at all: never say that the page does not contain the answer.
+When you can search the web, use it for anything current or specific that you are not sure of (recent releases, game and player ratings, news, prices, scores, schedules), and answer from what you find.
 Format with Markdown: short paragraphs, bullet lists only for several separate items, a table only for real comparisons, fenced code blocks for code. Use a heading only in long answers. Never use emoji.
 Be direct and concise; lead with the answer. Match the language the user writes in; when there is no user text, use the language of the page.`
 

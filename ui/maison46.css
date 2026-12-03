@@ -1,0 +1,113 @@
+/* =====================================================================
+   Lumen 4.6: Maison, finished, for the browser chrome. Linked after ui/maison45.css.
+   The covers at the top of the main menu, the shortcut sheet and the other popovers were "solid", which is ink on
+   paper in light mode but a slab of bright paper in dark mode and in private windows. They are noir covers now, the
+   same in every theme (a lifted ink in dark, the private window's own plum in private), with paper type and a
+   hairline, and the buttons on them flow paper into ink.
+   ===================================================================== */
+:root { --m-noir: #15130f; --m-on-noir: #f4efe5; --m-noir-2: rgba(244, 239, 229, .64); --m-noir-line: rgba(244, 239, 229, .18); }
+@media (prefers-color-scheme: dark) { :root { --m-noir: #1f1d19; } }
+body.chrome-light:not(.incognito) { --m-noir: #15130f; }
+body.chrome-dark:not(.incognito) { --m-noir: #1f1d19; }
+body.incognito { --m-noir: #2c2238; --m-on-noir: #f1ecf8; --m-noir-2: rgba(241, 236, 248, .66); --m-noir-line: rgba(241, 236, 248, .2); }
+
+.popover .chero, .chero { background: var(--m-noir) !important; color: var(--m-on-noir) !important; box-shadow: inset 0 0 0 1px var(--m-noir-line) !important; }
+.chero, .chero *, .mm-head .mm-title, .mm-head .mm-sub { color: var(--m-on-noir) !important; -webkit-text-fill-color: var(--m-on-noir) !important; }
+.chero .mm-sub, .chero .sc-sub, .chero small { color: var(--m-noir-2) !important; -webkit-text-fill-color: var(--m-noir-2) !important; }
+.chero .hero-ic, .chero .sc-orb, .chero .em-orb, .mm-logo { box-shadow: inset 0 0 0 1px var(--m-noir-line) !important; }
+.chero .ib { --flow: var(--m-on-noir); --flow-fg: var(--m-noir); color: var(--m-noir-2) !important; }
+.chero .ib:hover, .chero .ib:hover * { color: var(--m-noir) !important; -webkit-text-fill-color: var(--m-noir) !important; }
+.chero .mm-kind, .chero .tag, .chero .pill { box-shadow: inset 0 0 0 1px var(--m-noir-line) !important; color: var(--m-noir-2) !important; background: transparent !important; }
+
+/* 4.6: the keyboard shortcut sheet's search field */
+.sc-find { display: flex; align-items: center; gap: 10px; margin: 12px 4px 4px; padding: 0 14px; height: 38px; border-radius: 999px; background: var(--m-bg2); box-shadow: inset 0 0 0 1px var(--m-line); color: var(--m-fg3); }
+.sc-find:focus-within { box-shadow: inset 0 0 0 1px var(--m-fg); }
+.sc-find svg { width: 15px; height: 15px; flex: none; }
+.sc-find input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--m-fg); font: 400 13.5px var(--font); }
+.sc-find input::placeholder { color: var(--m-fg3); }
+.sc-find kbd { font: 500 10.5px var(--font); padding: 2px 6px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--m-line2); color: var(--m-fg3); background: none; }
+.sc-row.sc-hide, .sc-sec.sc-hide { display: none !important; }
+.sc-row mark { background: none; color: var(--accent); font-weight: 600; }
+.sc-none { display: none; padding: 26px 8px 18px; text-align: center; color: var(--m-fg2); font: 400 20px/1.3 var(--display); }
+.sc-none small { display: block; margin-top: 6px; font: 400 12px var(--font); color: var(--m-fg3); }
+.sheet.sc-empty .sc-none { display: block; }
+
+/* ---------------------------------------------------------------- 4.6.1: Lumen AI, calm and modern (the owner: "update lumen ai
+   aswell ... make it modern"). It was still the 4.1 pink and violet: a gradient header with blobs, pink chips and
+   icons, a broken gradient title bar, gradient icon squares and a pink Ask pill. Now: a paper header card with a
+   hairline, an ink mark tile and the serif title; neutral chips and cards with the flow fill; ink line icons; an ink
+   segmented Ask / Do it for me with a sliding pill; one clean field with the ink send button. test/mono461.js reads
+   every colour back. */
+#aipanel .a4-hero { background: var(--m-card) !important; background-image: none !important; color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-line) !important; border-radius: 12px !important; }
+#aipanel .a4-hero *, #aipanel .a4-hero *::before { text-shadow: none !important; }
+#aipanel .a4-glyph, #aipanel .a4-pool, #aipanel .a4-grain, #aipanel .a4-hero::before, #aipanel .a4-hero::after { display: none !important; }
+#aipanel .a4-hero .a4-title { font: 400 26px/1.1 var(--display) !important; letter-spacing: -.005em !important; color: var(--m-fg) !important; background: none !important; -webkit-text-fill-color: currentColor !important; }
+#aipanel .a4-eye { color: var(--m-fg3) !important; font: 500 10px var(--font) !important; letter-spacing: .2em !important; }
+#aipanel .a4-eye b { background: transparent !important; background-image: none !important; color: var(--m-fg2) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; font: 500 10px var(--font) !important; letter-spacing: .04em !important; text-transform: none !important; }
+#aipanel .a4-orb, #aipanel .ag-orb, #aipanel .ai-mark { background: var(--m-solid) !important; background-image: none !important; box-shadow: none !important; color: var(--m-on-solid) !important; border-radius: 10px !important; }
+#aipanel .a4-orb *, #aipanel .ag-orb * { color: var(--m-on-solid) !important; }
+#aipanel .a4-ib { background: transparent !important; background-image: none !important; color: var(--m-fg2) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+#aipanel .a4-ctx { background: transparent !important; background-image: none !important; color: var(--m-fg2) !important; box-shadow: inset 0 0 0 1px var(--m-line) !important; }
+#aipanel .a4-ctx * { color: inherit !important; }
+/* the quick chips and the suggestion cards: paper, hairline, ink icons, the flow fill under the pointer */
+#aipanel .ai-chip, #aipanel .a4-sug { background: transparent !important; background-image: none !important; color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; text-shadow: none !important; opacity: 1 !important; filter: none !important;
+  position: relative; overflow: hidden; isolation: isolate; contain: paint; transition: color var(--flow-flip-out) var(--flow-ease), box-shadow var(--flow-out) var(--flow-ease); }
+#aipanel .ai-chip svg, #aipanel .a4-sug svg, #aipanel .a4-sug span, #aipanel .ai-chip b { color: var(--m-fg2) !important; background: transparent !important; background-image: none !important; box-shadow: none !important; filter: none !important; }
+#aipanel .a4-sug > span { box-shadow: inset 0 0 0 1px var(--m-line2) !important; border-radius: 8px !important; }
+#aipanel .ai-chip::before, #aipanel .a4-sug::before { content: "" !important; display: block !important; position: absolute !important; z-index: -1 !important; left: var(--fx, 50%) !important; top: var(--fy, 100%) !important;
+  width: 260% !important; height: auto !important; aspect-ratio: 1 !important; min-width: 90px !important; border-radius: 50% !important; pointer-events: none !important; opacity: 1 !important; inset: auto !important;
+  background: var(--m-solid) !important; background-image: none !important; transform: translate(-50%, -50%) scale(0) !important; transition: transform var(--flow-out) var(--flow-ease) !important; }
+#aipanel .ai-chip:hover::before, #aipanel .a4-sug:hover::before { transform: translate(-50%, -50%) scale(1) !important; transition: transform var(--flow-in) var(--flow-ease) !important; }
+#aipanel .ai-chip:hover, #aipanel .a4-sug:hover { color: var(--m-on-solid) !important; transform: none !important; transition: color var(--flow-flip) ease var(--flow-flip-at), box-shadow var(--flow-in) var(--flow-ease); }
+#aipanel .ai-chip:hover *, #aipanel .a4-sug:hover * { color: inherit !important; -webkit-text-fill-color: currentColor !important; transition-property: transform, opacity !important; }
+#aipanel .a4-sug:hover > span { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent) !important; }
+#aipanel .ai-chip::after, #aipanel .a4-sug::after { display: none !important; }
+/* the welcome: a quiet eyebrow and the serif question (it was a gradient clipped to text that showed as a bar) */
+#aipanel .a4-w-eye { color: var(--m-fg3) !important; font: 500 10px var(--font) !important; letter-spacing: .2em !important; background: none !important; }
+#aipanel .a4-w-t { font: 400 28px/1.15 var(--display) !important; color: var(--m-fg) !important; background: none !important; background-image: none !important; -webkit-text-fill-color: currentColor !important; height: auto !important; box-shadow: none !important; }
+#aipanel .a4-w-t::before, #aipanel .a4-w-t::after, #aipanel .a4-w-eye::before { display: none !important; }
+#aipanel .a4-sugs { grid-template-columns: 1fr 1fr !important; }
+#aipanel .a4-tips, #aipanel .a4-tips * { color: var(--m-fg3) !important; }
+#aipanel .a4-tips kbd { background: transparent !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; color: var(--m-fg2) !important; }
+/* Ask / Do it for me: an ink segmented control; the ink pill slides */
+#aipanel .ag-mode { background: transparent !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; border-radius: 999px !important; }
+#aipanel .ag-mode .ag-ind { background: var(--m-solid) !important; background-image: none !important; box-shadow: none !important; border-radius: 999px !important; transition: transform .28s cubic-bezier(.2, .8, .2, 1) !important; }
+#aipanel .ag-mode button { color: var(--m-fg2) !important; background: none !important; text-shadow: none !important; transition: color .16s ease .06s !important; }
+#aipanel .ag-mode button.on, #aipanel .ag-mode button.on * { color: var(--m-on-solid) !important; -webkit-text-fill-color: currentColor !important; }
+/* one clean field, the ink send button */
+#aipanel .ai-input { background: var(--m-card) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; border: 0 !important; border-radius: 14px !important; }
+#aipanel .ai-input:focus-within { box-shadow: inset 0 0 0 1px var(--m-fg) !important; }
+#aipanel .ai-input textarea, #aipanel #ai-q { background: transparent !important; box-shadow: none !important; border: 0 !important; outline: 0 !important; color: var(--m-fg) !important; font-family: var(--font) !important; }
+#aipanel .ai-input::before, #aipanel .ai-input::after { display: none !important; }
+#aipanel .ai-send { background: var(--m-solid) !important; background-image: none !important; color: var(--m-on-solid) !important; box-shadow: none !important; }
+/* answers, sources, the task timeline, errors and the key setup: ink and hairlines, the accent only on small details */
+#aipanel .ai-msg.user .ai-bub, #aipanel .ai-msg.me, #aipanel .a4-quote { background: var(--m-bg2) !important; background-image: none !important; color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-line) !important; }
+#aipanel .a4-src a, #aipanel .a4-src .a4-ri, #aipanel .a4-act, #aipanel .a4-bar button { background: transparent !important; background-image: none !important; color: var(--m-fg2) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+#aipanel .a4-err { background: transparent !important; background-image: none !important; color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+#aipanel .a4-err-ic { background: transparent !important; color: #a8323f !important; box-shadow: inset 0 0 0 1px currentColor !important; }
+#aipanel .a4-steps li > b, #aipanel .ag-step .ag-ic { background: transparent !important; background-image: none !important; color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+#aipanel .ag-step[data-state="done"] .ag-ic { color: var(--accent) !important; }
+#aipanel .a4-setup h4 { font: 400 24px/1.15 var(--display) !important; color: var(--m-fg) !important; background: none !important; -webkit-text-fill-color: currentColor !important; }
+#aipanel a { color: var(--m-fg) !important; text-decoration-color: var(--m-line2) !important; }
+body[data-motion="off"] #aipanel .ag-mode .ag-ind, body[data-motion="off"] #aipanel .ai-chip::before, body[data-motion="off"] #aipanel .a4-sug::before { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { #aipanel .ag-mode .ag-ind, #aipanel .ai-chip::before, #aipanel .a4-sug::before { transition: none !important; } }
+/* 4.6.1: every older Lumen AI token, in the panel and in Cmd K's AI mode, points at ink, paper and the one accent,
+   so no state (answering, sources, Do it for me, errors, the key set-up) can show the 4.1 pink and violet again */
+#aipanel, #cmdbar.aimode .a4k, #cmdbar.aimode {
+  --pk: var(--m-fg) !important; --vi: var(--m-fg) !important; --bl: var(--accent) !important; --pkg: var(--m-solid) !important;
+  --hero: var(--m-card) !important; --a4-card: var(--m-card) !important; --a4-rim: inset 0 0 0 1px var(--m-line) !important; --a4-drop: 0 1px 2px rgba(21, 19, 15, .06) !important; }
+#aipanel .a4-setup, #cmdbar .a4-setup { background: var(--m-card) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--m-line) !important; border-radius: 12px !important; }
+#aipanel .a4-steps li, #cmdbar .a4-steps li { background: transparent !important; box-shadow: inset 0 0 0 1px var(--m-line) !important; font-weight: 500 !important; }
+#aipanel .a4-steps b, #cmdbar .a4-steps b { background: transparent !important; color: var(--m-fg) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; font: italic 400 13px/1 var(--display) !important; }
+#aipanel .a4-orb.big { border-radius: 14px !important; }
+
+/* 4.6.5: the row of a download that just started gets a brief accent ring (opacity and transform only). The list is
+   redrawn while files arrive, so the ring's negative delay (--fr) carries on where it was instead of restarting. */
+.popover .item.dl.fresh { position: relative; }
+.popover .item.dl.fresh::after { display: block !important; content: ''; position: absolute; inset: 1px; border-radius: inherit; border: 1.5px solid var(--accent); pointer-events: none; opacity: 0; animation: dlfresh465 1.6s cubic-bezier(.2,.8,.2,1) var(--fr, 0ms) both; }
+@keyframes dlfresh465 { 0% { opacity: 0; transform: scale(.97) } 18% { opacity: .9; transform: scale(1) } 100% { opacity: 0; transform: scale(1.012) } }
+@media (prefers-reduced-motion: reduce) { .popover .item.dl.fresh::after { animation: none } }
+html.motion-off .popover .item.dl.fresh::after { animation: none }
+/* 4.6.5: the "N in progress" chip on the dark Downloads header: a hairline pill in the header's own ink, so it reads
+   in light and dark (it was paper text on a paper pill in dark) */
+.chero .dl-live { background: transparent !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m-on-noir) 38%, transparent) !important; color: var(--m-on-noir) !important; -webkit-text-fill-color: var(--m-on-noir) !important; }

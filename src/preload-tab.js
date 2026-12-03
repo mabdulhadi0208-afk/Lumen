@@ -1,14 +1,82 @@
 // Runs in every page. Internal lumen:// pages get the Lumen API; websites get the password manager.
 const { ipcRenderer, contextBridge } = require('electron')
 
+// 4.6.11: permissions as the page sees them. Electron has no "ask" state, so a permission nobody has answered yet
+// reads as denied; Chrome says "prompt" (and Notification.permission "default"), and sites only offer to ask when
+// they see that. Lumen's own answer comes from the main process (Perms.query). The page's live camera, microphone
+// and screen tracks are reported, so the toolbar can show that they are in use.
+function installPermShim() {
+  let cache = new Map()
+  const ask = name => {
+    const c = cache.get(name); if (c && Date.now() - c.t < 250) return c.v
+    let v = null; try { v = ipcRenderer.sendSync('lumen:perm-query', String(name)) } catch {}
+    cache.set(name, { v, t: Date.now() }); return v
+  }
+  const report = st => { cache = new Map(); try { ipcRenderer.send('lumen:capture', st) } catch {} }
+  contextBridge.executeInMainWorld({
+    func: (ask, report) => {
+      try {
+        const PS = window.PermissionStatus && PermissionStatus.prototype, P = window.Permissions && Permissions.prototype
+        const names = new WeakMap()
+        const sd = PS && Object.getOwnPropertyDescriptor(PS, 'state')
+        if (sd && sd.get && P && P.query) {
+          const q = P.query
+          Object.defineProperty(P, 'query', { configurable: true, writable: true, value: function query(desc) {
+            return q.apply(this, arguments).then(st => { try { names.set(st, desc && desc.name) } catch {} return st })
+          } })
+          Object.defineProperty(PS, 'state', { configurable: true, enumerable: true, get: function state() {
+            const v = sd.get.call(this)
+            if (v !== 'denied') return v
+            const n = names.get(this) || this.name
+            return n && ask(n) === 'prompt' ? 'prompt' : v
+          } })
+        }
+        const N = window.Notification, nd = N && Object.getOwnPropertyDescriptor(N, 'permission')
+        if (nd && nd.get) Object.defineProperty(N, 'permission', { configurable: true, enumerable: true, get: function permission() {
+          const v = nd.get.call(this); return v === 'denied' && ask('notifications') === 'prompt' ? 'default' : v
+        } })
+      } catch {}
+      try {
+        const MD = window.MediaDevices && MediaDevices.prototype; if (!MD) return
+        const live = new Set()
+        const send = () => {
+          const r = { video: 0, audio: 0, screen: 0 }
+          for (const t of live) { if (t.readyState !== 'live') { live.delete(t); continue } if (t.__lumenScreen) r.screen++; else if (t.kind === 'video') r.video++; else r.audio++ }
+          report(r)
+        }
+        const watch = (s, screen) => {
+          try { for (const t of s.getTracks()) { if (screen) Object.defineProperty(t, '__lumenScreen', { value: true }); live.add(t); t.addEventListener('ended', send) } } catch {}
+          send(); return s
+        }
+        const T = window.MediaStreamTrack && MediaStreamTrack.prototype
+        if (T && T.stop) { const stop = T.stop; Object.defineProperty(T, 'stop', { configurable: true, writable: true, value: function stop_() { const r = stop.apply(this, arguments); if (live.has(this)) { live.delete(this); send() } return r } }) }
+        for (const [k, screen] of [['getUserMedia', false], ['getDisplayMedia', true]]) {
+          const f = MD[k]; if (!f) continue
+          Object.defineProperty(MD, k, { configurable: true, writable: true, value: { [k](...a) { return f.apply(this, a).then(s => watch(s, screen)) } }[k] })
+        }
+        addEventListener('pagehide', () => { live.clear(); report({ video: 0, audio: 0, screen: 0 }) })
+      } catch {}
+    },
+    args: [ask, report],
+  })
+}
+
 if (location.protocol === 'lumen:') {
   const settingsListeners = new Set()
   ipcRenderer.on('lumen:settings', (e, s) => settingsListeners.forEach(fn => fn(s)))
+  const icloudListeners = new Set()
+  ipcRenderer.on('lumen:icloud', (e, s) => icloudListeners.forEach(fn => fn(s)))
   contextBridge.exposeInMainWorld('lumen', {
     invoke: (action, ...args) => ipcRenderer.invoke('lumen', action, ...args),
     onSettings: fn => { settingsListeners.add(fn) },
+    onIcloud: fn => { icloudListeners.add(fn) },
   })
+} else if ((/^https?:$/.test(location.protocol) || (location.protocol === 'about:' && /^https?:/.test(self.origin))) && window !== window.top) {
+  // 4.4.23: an iframe (Lumen runs in every frame now) only gets the WebAuthn answers; everything else stays in the top page
+  try { installWebAuthn() } catch {}
+  try { installPermShim() } catch {}
 } else if (/^https?:$/.test(location.protocol)) {
+  try { installPermShim() } catch {}
   // ------------------------------------------------------------ dark mode helpers (see darkPage in main.js)
   try {
     globalThis.__lumenFetch = async url => {
@@ -172,15 +240,21 @@ if (location.protocol === 'lumen:') {
     if (STILL) return
     el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(); el.style.setProperty('--gx', Math.round(e.clientX - r.left) + 'px'); el.style.setProperty('--gy', Math.round(e.clientY - r.top) + 'px') })
   }
+  let maisonSheet = null
+  function maisonInto(sh) {
+    const put = q => { try { if (!q || !q.maison) return; if (!maisonSheet) { maisonSheet = new CSSStyleSheet(); maisonSheet.replaceSync(q.maison) } if (!sh.adoptedStyleSheets.includes(maisonSheet)) sh.adoptedStyleSheets = [...sh.adoptedStyleSheets, maisonSheet] } catch {} }
+    if (maisonSheet) put({ maison: 1 }); else qolReady.then(put)
+  }
   // a host element for one in-page surface: fixed, topmost, invisible to the page's styles
   function surface(cssText) {
     const host = document.createElement('div')
     host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;top:0;left:0;' + (cssText || '')
     const sh = host.attachShadow({ mode: 'closed' })
+    // 4.6.1: Maison over the old glass kit (src/maison-inpage.js), adopted after the surface's own CSS
+    maisonInto(sh)
     return { host, sh }
   }
-  // a liquid glass account menu under a sign-in field, shared by Lumen Passwords, Lumen Passkeys and the strong
-  // password offer. A hero band on top (glossy glowing tile with halo rings, a huge title, a light pool and a giant
+  // a liquid glass account menu under a sign-in field, shared by Lumen Passwords and the strong password offer. A hero band on top (glossy glowing tile with halo rings, a huge title, a light pool and a giant
   // faded glyph bleeding off the edge), two glass plates stacked behind it for depth, a glow ring around the field,
   // and a highlight that slides between the rows on a jelly spring.
   function accountMenu(anchor, { kind, title, sub, rows, badge, onPick }) {
@@ -194,11 +268,9 @@ if (location.protocol === 'lumen:') {
     const pos = below ? `top:${Math.round(r.bottom + 12)}px` : `bottom:${Math.round(innerHeight - r.top + 12)}px`
     const fr = parseFloat(getComputedStyle(anchor).borderTopLeftRadius) || 6
     const icon = gen ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8 13.2 4v4c0 3.1-2.2 5.4-5.2 6.2C5 13.4 2.8 11.1 2.8 8V4z"/><path d="m5.6 8.1 1.7 1.7 3.2-3.4"/></svg>'
-      : kind === 'passkey'
-      ? '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.6"/><path d="M1.8 13.5c.4-2.6 2.2-4 4.2-4 1 0 1.8.3 2.5.8"/><circle cx="12" cy="9.5" r="1.8"/><path d="M12 11.3v3M12 13h1.4"/></svg>'
       : '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.8" cy="8" r="2.9"/><path d="M7.7 8h6.6M12.2 8v2.6M14.3 8v1.8"/></svg>'
     const bare = icon.replace(/^<svg[^>]*>|<\/svg>$/g, '')
-    const goWord = kind === 'passkey' ? 'Sign in' : gen ? 'Use' : 'Fill'
+    const goWord = gen ? 'Use' : 'Fill'
     const enter = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.5v3.5a1.5 1.5 0 0 1-1.5 1.5H2.5M5 5 2.5 7.5 5 10"/></svg>'
     const dy = below ? 1 : -1
     sh.innerHTML = `<style>${novaCSS()}
@@ -294,7 +366,7 @@ if (location.protocol === 'lumen:') {
         <svg class="hart" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round">${bare}</svg>
         <span class="hic">${icon}</span><span class="htx"><div class="t gt"></div><div class="s"></div></span>${badge ? '<span class="bd"><b></b><small></small></span>' : ''}</div>
       <div class="l"><span class="hl"></span>${rows.map((_, i) => `<div class="i" role="option" aria-selected="false" style="--n:${i}"><span class="av"></span><span class="tx"><span class="u"></span><span class="d"></span></span><span class="go">${goWord}${enter}</span></div>`).join('')}</div>
-      <div class="f"><kbd>&#8593;</kbd><kbd>&#8595;</kbd><span>choose</span><kbd>Return</kbd><span>${kind === 'passkey' ? 'sign in' : gen ? 'use' : 'fill'}</span><span class="sp"></span><span class="lk"><b><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="5.5" width="7" height="5" rx="1.4"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg></b>On this device</span></div></div></div></div>`
+      <div class="f"><kbd>&#8593;</kbd><kbd>&#8595;</kbd><span>choose</span><kbd>Return</kbd><span>${gen ? 'use' : 'fill'}</span><span class="sp"></span><span class="lk"><b><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2.5" y="5.5" width="7" height="5" rx="1.4"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg></b>On this device</span></div></div></div></div>`
     sh.querySelector('.t').textContent = title
     sh.querySelector('.s').textContent = sub
     if (badge) { sh.querySelector('.bd b').textContent = badge.n; sh.querySelector('.bd small').textContent = badge.label }
@@ -607,6 +679,8 @@ if (location.protocol === 'lumen:') {
   // ------------------------------------------------------------ Reader mode (src/reader.js runs in this world): remember its choices
   globalThis.__lumenReaderSave = prefs => { try { ipcRenderer.send('reader:prefs', prefs) } catch {} }
   globalThis.__lumenReaderPos = v => { try { ipcRenderer.send('reader:pos', +v) } catch {} }
+  // 4.6.3: Reader focus mode asks the window to hide its tabs and toolbar so the article fills it
+  globalThis.__lumenReaderFocus = on => { try { ipcRenderer.send('reader:focus', !!on) } catch {} }
 
   // ------------------------------------------------------------ YouTube: its service worker serves a half-loaded page in
   // Lumen (the navigation preload it relies on gets cancelled), so Shorts never load. YouTube runs fine without one.
@@ -641,127 +715,8 @@ if (location.protocol === 'lumen:') {
     }, 2000)
   }
 
-  // ------------------------------------------------------------ passkeys (Lumen's own authenticator)
-  try {
-    contextBridge.exposeInMainWorld('__lumenPasskeys', {
-      create: req => ipcRenderer.invoke('pk:create', req),
-      get: req => ipcRenderer.invoke('pk:get', req),
-      cond: req => ipcRenderer.invoke('pk:cond', req),
-      cancel: () => ipcRenderer.invoke('pk:cond-cancel'),
-    })
-    contextBridge.executeInMainWorld({
-      func: () => {
-        const PK = window.__lumenPasskeys
-        if (!PK || !navigator.credentials || !window.PublicKeyCredential) return
-        const b2u = buf => {
-          const b = buf instanceof ArrayBuffer ? new Uint8Array(buf) : new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
-          let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i])
-          return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-        }
-        const u2b = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const bin = atob(s), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a.buffer }
-        const err = (name, msg) => new DOMException(msg || 'The operation either timed out or was not allowed.', name)
-        const def = (o, k, v) => Object.defineProperty(o, k, { value: v, enumerable: true })
-        function cred(r, kind) {
-          const resp = Object.create((kind === 'create' ? AuthenticatorAttestationResponse : AuthenticatorAssertionResponse).prototype)
-          def(resp, 'clientDataJSON', u2b(r.clientDataJSON))
-          if (kind === 'create') {
-            def(resp, 'attestationObject', u2b(r.attestationObject))
-            def(resp, 'getTransports', () => ['internal', 'hybrid'])
-            def(resp, 'getAuthenticatorData', () => u2b(r.authenticatorData))
-            def(resp, 'getPublicKey', () => u2b(r.publicKey))
-            def(resp, 'getPublicKeyAlgorithm', () => -7)
-          } else {
-            def(resp, 'authenticatorData', u2b(r.authenticatorData))
-            def(resp, 'signature', u2b(r.signature))
-            def(resp, 'userHandle', r.userHandle ? u2b(r.userHandle) : null)
-          }
-          const c = Object.create(PublicKeyCredential.prototype)
-          const ext = kind === 'create' ? { credProps: { rk: true } } : {}
-          def(c, 'id', r.id); def(c, 'rawId', u2b(r.id)); def(c, 'type', 'public-key'); def(c, 'authenticatorAttachment', 'platform'); def(c, 'response', resp)
-          def(c, 'getClientExtensionResults', () => ext)
-          def(c, 'toJSON', () => ({
-            id: r.id, rawId: r.id, type: 'public-key', authenticatorAttachment: 'platform', clientExtensionResults: ext,
-            response: kind === 'create'
-              ? { clientDataJSON: r.clientDataJSON, attestationObject: r.attestationObject, authenticatorData: r.authenticatorData, transports: ['internal', 'hybrid'], publicKey: r.publicKey, publicKeyAlgorithm: -7 }
-              : { clientDataJSON: r.clientDataJSON, authenticatorData: r.authenticatorData, signature: r.signature, userHandle: r.userHandle || null },
-          }))
-          return c
-        }
-        const C = navigator.credentials
-        const origCreate = C.create.bind(C), origGet = C.get.bind(C)
-        C.create = async function (opts) {
-          if (!opts || !opts.publicKey) return origCreate(opts)
-          const p = opts.publicKey
-          const r = await PK.create({
-            rp: { id: p.rp && p.rp.id, name: p.rp && p.rp.name },
-            user: { id: p.user ? b2u(p.user.id) : '', name: p.user && p.user.name, displayName: p.user && p.user.displayName },
-            challenge: b2u(p.challenge), algs: (p.pubKeyCredParams || []).map(x => x.alg), exclude: (p.excludeCredentials || []).map(x => b2u(x.id)),
-          })
-          if (r.error) throw err(r.error, r.message)
-          return cred(r, 'create')
-        }
-        const reqOf = p => ({ rpId: p.rpId, challenge: b2u(p.challenge), allow: (p.allowCredentials || []).map(x => b2u(x.id)) })
-        C.get = async function (opts) {
-          if (!opts || !opts.publicKey) return origGet(opts)
-          if (opts.signal && opts.signal.aborted) throw err('AbortError', 'Aborted')
-          const p = opts.publicKey
-          if (opts.mediation === 'conditional') {
-            // passkey autofill: resolves when the user picks a Lumen passkey under the sign-in field
-            return new Promise((res, rej) => {
-              let done = false
-              if (opts.signal) opts.signal.addEventListener('abort', () => { if (done) return; done = true; PK.cancel(); rej(err('AbortError', 'Aborted')) })
-              PK.cond(reqOf(p)).then(r => { if (done) return; done = true; if (r.error) rej(err(r.error, r.message)); else res(cred(r, 'get')) },
-                () => { if (!done) { done = true; rej(err('NotAllowedError')) } })
-            })
-          }
-          const r = await PK.get(reqOf(p))
-          if (r.fallback) return origGet(opts)
-          if (r.error) throw err(r.error, r.message)
-          return cred(r, 'get')
-        }
-        PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => true
-        PublicKeyCredential.isConditionalMediationAvailable = async () => true
-        // sites ask this before offering "Create a passkey" or "Sign in with a passkey": tell them the truth about Lumen
-        const origCaps = PublicKeyCredential.getClientCapabilities && PublicKeyCredential.getClientCapabilities.bind(PublicKeyCredential)
-        PublicKeyCredential.getClientCapabilities = async () => {
-          let c = {}; try { c = origCaps ? await origCaps() : {} } catch {}
-          return { ...c, passkeyPlatformAuthenticator: true, userVerifyingPlatformAuthenticator: true, conditionalGet: true, conditionalCreate: false,
-            'extension:prf': false, 'extension:largeBlob': false, 'extension:credBlob': false, 'extension:getCredBlob': false, 'extension:hmacCreateSecret': false }
-        }
-      },
-    })
-  } catch {}
-
-  // passkey autofill menu: shown under a sign-in field while the site waits for a passkey
-  try {
-    let pk = null, pkList = []
-    const closePk = () => { if (pk) { pk.close(); pk = null } }
-    const pickPk = i => { const c = pkList[i]; if (pk) { pk.close(true); pk = null } if (c) ipcRenderer.invoke('pk:pick', c.credId).catch(() => {}) }
-    const wantsPasskey = el => el && el.tagName === 'INPUT' && /\bwebauthn\b/i.test(el.getAttribute('autocomplete') || '')
-    document.addEventListener('focusin', async e => {
-      const el = e.target
-      if (!wantsPasskey(el)) return
-      let list = []; try { list = await ipcRenderer.invoke('pk:accounts') } catch {}
-      if (!list.length || document.activeElement !== el) return
-      closePk()
-      pkList = list
-      const site = location.hostname.replace(/^www\./, '')
-      pk = accountMenu(el, {
-        kind: 'passkey', title: 'Lumen Passkeys',
-        sub: (list.length === 1 ? '1 passkey' : list.length + ' passkeys') + (site ? ' for ' + site : ''),
-        rows: list.map(c => ({ name: c.userName, detail: 'Sign in with a passkey' })),
-        onPick: pickPk,
-      })
-    }, true)
-    document.addEventListener('focusout', e => { if (wantsPasskey(e.target)) setTimeout(closePk, 150) }, true)
-    // keyboard: arrows choose an account, Enter signs in, Escape closes; keys are only taken while the menu is open
-    document.addEventListener('keydown', e => {
-      if (!pk) return
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); pk.move(e.key === 'ArrowDown' ? 1 : -1) }
-      else if (e.key === 'Enter' && pk.cur >= 0) { e.preventDefault(); e.stopPropagation(); pickPk(pk.cur) }
-      else if (e.key === 'Escape') closePk()
-    }, true)
-  } catch {}
+  // ------------------------------------------------------------ WebAuthn (see installWebAuthn at the end)
+  try { installWebAuthn() } catch {}
 
   // ------------------------------------------------------------ password manager
   let creds = null
@@ -786,6 +741,9 @@ if (location.protocol === 'lumen:') {
     setValue(pw, c.password)
   }
   async function getCreds() { if (!creds) { try { creds = await ipcRenderer.invoke('pw:get') } catch { creds = [] } } return creds }
+  // 4.7.4: is iCloud Passwords filling this Mac's sign-in fields? Then Lumen's own menu, strong password offer and
+  // automatic fill stay away (Apple's menu is the one), and main offers no save prompt
+  const appleFills = () => ipcRenderer.invoke('pw:owner').then(o => o === 'apple', () => false)
 
   let menu = null, menuKeys = null
   function closeMenu(now) {
@@ -843,13 +801,13 @@ if (location.protocol === 'lumen:') {
   // binds the password fields on the page; returns the fields bound just now (each with what its focus does)
   async function scan() {
     const pws = pwFields(document), fresh = []
-    if (!pws.length) return fresh
+    if (!pws.length || await appleFills()) return fresh
     const list = await getCreds()
     for (const pw of pws) {
       if (pw.dataset.lumen) continue
       if (isNewPassword(pw)) {
         pw.dataset.lumen = '1'
-        const onFocus = () => { if (!pw.value) showGenerator(pw) }
+        const onFocus = async () => { if (!pw.value && !(await appleFills()) && document.activeElement === pw) showGenerator(pw) }
         pw.addEventListener('focus', onFocus)
         pw.addEventListener('blur', () => setTimeout(closeMenu, 120))
         fresh.push([pw, onFocus])
@@ -860,7 +818,7 @@ if (location.protocol === 'lumen:') {
       const u = userFieldFor(pw)
       if (list.length === 1 && !pw.value) fill(list[0], pw)
       for (const el of [pw, u].filter(Boolean)) {
-        const onFocus = () => { if (list.length > 1 || !pw.value) showMenu(el, list) }
+        const onFocus = async () => { if ((list.length > 1 || !pw.value) && !(await appleFills()) && document.activeElement === el) showMenu(el, list) }
         el.addEventListener('focus', onFocus)
         el.addEventListener('blur', () => setTimeout(closeMenu, 120))
         fresh.push([el, onFocus])
@@ -918,4 +876,94 @@ if (location.protocol === 'lumen:') {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start)
   else start()
+}
+
+// ------------------------------------------------------------ WebAuthn (4.7.4: Lumen keeps no passkeys)
+// Lumen creates, stores and offers no passkeys, and shows nothing of its own for a WebAuthn request. On a Mac and on
+// Linux sites are told there is no platform authenticator and no passkey autofill (so well-behaved ones go straight to
+// the password, which iCloud Passwords fills); a get() or create() that comes anyway is answered at once with Chrome's
+// NotAllowedError, unless a FIDO security key is attached (main decides, src/fido.js): then it goes on to Electron's
+// own WebAuthn, ended after the site's timeout and at most 30 s. Passkey autofill (mediation: 'conditional') stays
+// pending until the site aborts it, the way Chrome waits, so it never blocks the page. On Windows requests go on to
+// Windows Hello as before. Runs in every frame, and in about:blank frames the page makes (no preload runs there).
+function installWebAuthn() {
+  contextBridge.executeInMainWorld({
+    args: [process.platform === 'win32', () => ipcRenderer.invoke('webauthn:route'), () => ipcRenderer.send('webauthn:warm')],
+    func: (win, route, warm) => {
+      const WA = { route, warm }
+      const done = new WeakSet()
+      // W is the window to set up: this one, or a same-origin about:blank iframe
+      const setup = W => {
+      if (done.has(W)) return; done.add(W)
+      if (!W.isSecureContext || !W.PublicKeyCredential || !W.CredentialsContainer) return
+      const { PublicKeyCredential, CredentialsContainer, DOMException, TypeError } = W
+      const wrap = p => new W.Promise((res, rej) => p.then(res, rej))
+      // Chrome's own text for a request that was cancelled or timed out
+      const err = (name, msg) => new DOMException(msg || 'The operation either timed out or was not allowed. See: https://www.w3.org/TR/webauthn-2/#sctn-privacy-considerations-client.', name)
+      const native = (f, name) => { try { Object.defineProperty(f, 'name', { value: name }); Object.defineProperty(f, 'toString', { value: () => `function ${name}() { [native code] }` }) } catch {} return f }
+      const reason = signal => signal.reason instanceof Error || signal.reason instanceof DOMException ? signal.reason : err('AbortError', 'signal is aborted without reason')
+      const isBuf = b => b && (ArrayBuffer.isView(b) || /^\[object (Shared)?ArrayBuffer\]$/.test(Object.prototype.toString.call(b)))
+      // passkey autofill: pending until the site aborts it, like Chrome with nothing to offer
+      const pending = signal => new W.Promise((res, rej) => {
+        if (!signal) return
+        if (signal.aborted) rej(reason(signal)); else signal.addEventListener('abort', () => rej(reason(signal)), { once: true })
+      })
+      // the browser's own WebAuthn (a security key), ended after the site's timeout (at most cap ms) with Chrome's
+      // NotAllowedError, and cancelled so the next request is not stuck behind it
+      const handOff = (orig, self, args, opts, cap) => {
+        if (!cap || !W.AbortController) return orig.apply(self, args)
+        const ac = new W.AbortController()
+        const ms = Math.min(Math.max(+(opts.publicKey && opts.publicKey.timeout) || cap, 1000), cap)
+        const signal = opts.signal && W.AbortSignal.any ? W.AbortSignal.any([opts.signal, ac.signal]) : ac.signal
+        const t = setTimeout(() => ac.abort(err('NotAllowedError')), ms)
+        let o; try { o = W.Object.assign(new W.Object(), opts, { signal }) } catch { clearTimeout(t); return orig.apply(self, args) }
+        return orig.call(self, o).finally(() => clearTimeout(t))
+      }
+      const answer = (orig, self, args, opts) => {
+        if (opts.signal && opts.signal.aborted) return W.Promise.reject(reason(opts.signal))
+        return wrap(WA.route().catch(() => 'reject').then(r => r === 'reject' ? Promise.reject(err('NotAllowedError')) : handOff(orig, self, args, opts, +r || 0)))
+      }
+      const CC = CredentialsContainer.prototype
+      const origCreate = CC.create, origGet = CC.get
+      Object.defineProperty(CC, 'create', { configurable: true, writable: true, enumerable: true, value: native(function create(opts) {
+        if (!opts || !opts.publicKey) return origCreate.apply(this, arguments)
+        const p = opts.publicKey
+        if (!p.rp || !p.user || !isBuf(p.challenge) || !isBuf(p.user.id)) return W.Promise.reject(new TypeError("Failed to execute 'create' on 'CredentialsContainer': required member is undefined."))
+        // an automatic passkey upgrade after a password sign-in: never, and quietly
+        if (opts.mediation === 'conditional') return W.Promise.reject(err('NotAllowedError'))
+        if (win) return origCreate.apply(this, arguments)
+        return answer(origCreate, this, arguments, opts)
+      }, 'create') })
+      Object.defineProperty(CC, 'get', { configurable: true, writable: true, enumerable: true, value: native(function get(opts) {
+        if (!opts || !opts.publicKey) return origGet.apply(this, arguments)
+        if (!isBuf(opts.publicKey.challenge)) return W.Promise.reject(new TypeError("Failed to execute 'get' on 'CredentialsContainer': required member challenge is undefined."))
+        if (opts.mediation === 'conditional') { WA.warm(); return pending(opts.signal) }
+        if (win) return origGet.apply(this, arguments)
+        return answer(origGet, this, arguments, opts)
+      }, 'get') })
+      // no platform authenticator and no passkey autofill on a Mac or Linux: sites offer the password instead
+      if (!win) {
+        const def = (k, f) => Object.defineProperty(PublicKeyCredential, k, { configurable: true, writable: true, value: native(f, k) })
+        def('isUserVerifyingPlatformAuthenticatorAvailable', () => W.Promise.resolve(false))
+        def('isConditionalMediationAvailable', () => W.Promise.resolve(false))
+        const origCaps = PublicKeyCredential.getClientCapabilities && PublicKeyCredential.getClientCapabilities.bind(PublicKeyCredential)
+        if (origCaps) def('getClientCapabilities', () => wrap((async () => {
+          let c = {}; try { c = await origCaps() } catch {}
+          return { ...c, conditionalCreate: false, conditionalGet: false, hybridTransport: false, passkeyPlatformAuthenticator: false, userVerifyingPlatformAuthenticator: false }
+        })()))
+      }
+      // its own about:blank iframes get the same, the moment the page reaches into them
+      const IF = W.HTMLIFrameElement && W.HTMLIFrameElement.prototype
+      for (const k of ['contentWindow', 'contentDocument']) {
+        const d = IF && Object.getOwnPropertyDescriptor(IF, k); if (!d || !d.get) continue
+        Object.defineProperty(IF, k, { ...d, get: native(function () {
+          const v = d.get.call(this)
+          try { const cw = k === 'contentWindow' ? v : v && v.defaultView; if (cw && !done.has(cw) && cw.location.protocol === 'about:') setup(cw) } catch {}
+          return v
+        }, 'get ' + k) })
+      }
+      }
+      setup(window)
+    },
+  })
 }

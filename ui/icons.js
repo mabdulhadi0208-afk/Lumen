@@ -31,6 +31,7 @@ window.ICONS = {
   arrowRight: I('<path d="M3 8h9.6M8.8 4.2 12.6 8l-3.8 3.8"/>'),
   speaker: I(T('M2.8 6.2h2.4l3.3-2.7v9l-3.3-2.7H2.8z', 0.24) + '<path d="M2.8 6.2h2.4l3.3-2.7v9l-3.3-2.7H2.8z"/><path d="M11 5.8a3.1 3.1 0 0 1 0 4.4M12.8 4a5.6 5.6 0 0 1 0 8"/>'),
   muted: I(T('M2.8 6.2h2.4l3.3-2.7v9l-3.3-2.7H2.8z', 0.24) + '<path d="M2.8 6.2h2.4l3.3-2.7v9l-3.3-2.7H2.8z"/><path d="m11 6.1 2.9 2.9m0-2.9L11 9"/>'),
+  speakerPause: I(T('M2.8 6.2h2.4l3.3-2.7v9l-3.3-2.7H2.8z', 0.24) + '<path d="M2.8 6.2h2.4l3.3-2.7v9l-3.3-2.7H2.8z"/><path d="M11.2 5.7v4.6M13.8 5.7v4.6"/>'),
   moon: I(T('M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z', 0.22) + '<path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"/><path d="M11.4 2.3v1.6M10.6 3.1h1.6" stroke-width="1.2"/>'),
   mask: I(T('M2 6.5c2-.8 4-1 6-1s4 .2 6 1c0 3-1.5 4.5-3.25 4.5-1.4 0-2-1.25-2.75-1.25S6.65 11 5.25 11C3.5 11 2 9.5 2 6.5z', 0.22) + '<path d="M2 6.5c2-.8 4-1 6-1s4 .2 6 1c0 3-1.5 4.5-3.25 4.5-1.4 0-2-1.25-2.75-1.25S6.65 11 5.25 11C3.5 11 2 9.5 2 6.5z"/>' + DOT(5.3, 7.8, 0.8) + DOT(10.7, 7.8, 0.8)),
   book: I(T('M2.5 3.5c1.8-.7 3.6-.6 5.5.5v9c-1.9-1.1-3.7-1.2-5.5-.5z', 0.22) + '<path d="M2.5 3.5c1.8-.7 3.6-.6 5.5.5v9c-1.9-1.1-3.7-1.2-5.5-.5zM13.5 3.5c-1.8-.7-3.6-.6-5.5.5v9c1.9-1.1 3.7-1.2 5.5-.5z"/>'),
@@ -66,11 +67,13 @@ window.ICONS = {
   location: I(T('M8 14.2s4.6-4.3 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.3 4.6 7.6 4.6 7.6z', 0.2) + '<path d="M8 14.2s4.6-4.3 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.3 4.6 7.6 4.6 7.6z"/><circle cx="8" cy="6.6" r="1.7"/>'),
   keyboard: I(T('M3.4 4h9.2A1.4 1.4 0 0 1 14 5.4v5.2a1.4 1.4 0 0 1-1.4 1.4H3.4A1.4 1.4 0 0 1 2 10.6V5.4A1.4 1.4 0 0 1 3.4 4z', 0.14) + '<rect x="2" y="4" width="12" height="8" rx="1.6"/><path d="M5.6 9.6h4.8" />' + DOT(4.6, 6.6, 0.6) + DOT(6.9, 6.6, 0.6) + DOT(9.1, 6.6, 0.6) + DOT(11.4, 6.6, 0.6)),
   file: I(T('M4.2 1.8h5l3 3v8.4a1 1 0 0 1-1 1H4.2a1 1 0 0 1-1-1V2.8a1 1 0 0 1 1-1z', 0.16) + '<path d="M4.2 1.8h5l3 3v8.4a1 1 0 0 1-1 1H4.2a1 1 0 0 1-1-1V2.8a1 1 0 0 1 1-1z"/><path d="M9.2 1.8v3h3M5.6 8.6h4.8M5.6 11h3.2"/>'),
+  // 4.6.1: Reader mode has its own glyph (an article: a title bar and lines), so it is not the Read later book
+  reader: I('<rect x="2.6" y="2.2" width="10.8" height="11.6" rx="1.6"/><path d="M5 5.2h6M5 7.8h6M5 10.4h3.8"/>'),
   qr: I('<rect x="2.4" y="2.4" width="4.2" height="4.2" rx="1"/><rect x="9.4" y="2.4" width="4.2" height="4.2" rx="1"/><rect x="2.4" y="9.4" width="4.2" height="4.2" rx="1"/>' + DOT(4.5, 4.5, 0.8) + DOT(11.5, 4.5, 0.8) + DOT(4.5, 11.5, 0.8) + '<path d="M9.4 9.4h1.6v1.6M13.6 9.4v.1M9.4 13.6h4.2v-2"/>'),
 }
 
 // Surge and Koi logos, drawn in the accent color you pick in Lumen (and turned a little round the color wheel for the
-// second stop, so blue goes to purple, pink goes to orange and so on). Used in the toolbar, Settings and the intro.
+// second stop, so blue goes to purple, pink goes to orange and so on). Used in the toolbar and Settings.
 // Nova 2: a glass bevel, a caustic glow at the bottom and a sharper glyph.
 let logoN = 0
 window.appLogo = (id, cls = '') => {
@@ -89,3 +92,36 @@ window.appLogo = (id, cls = '') => {
     <path d="M2 15C2 7.8 7.8 2 15 2h18c7.2 0 13 5.8 13 13v2.6c-7 3.2-14.4 4.6-22 4.6S9 20.8 2 17.6z" fill="#fff" opacity=".16"/>
     ${glyph}</svg>`
 }
+
+// 4.6.2: one way to write a shortcut, everywhere (the chrome, menus, New Tab, Settings, the shortcut sheet).
+// Any spelling goes in ("Shift Cmd D", "Ctrl + D", "CmdOrCtrl+Shift+D", an array of keys); one order comes out:
+// Cmd or Ctrl first, then Option or Alt, then Shift, then the key. caps() draws every key as its own keycap.
+const LKeys = (() => {
+  const K = { mac: /Mac/i.test((typeof navigator !== 'undefined' && navigator.platform) || '') }
+  const name = t => {
+    const l = t.toLowerCase()
+    if (/^(cmdorctrl|commandorcontrol|mod|cmd|command|⌘)$/.test(l)) return K.mac ? 'Cmd' : 'Ctrl'
+    if (/^(ctrl|control|⌃)$/.test(l)) return 'Ctrl'
+    if (/^(alt|opt|option|⌥)$/.test(l)) return K.mac ? 'Option' : 'Alt'
+    if (/^(shift|⇧)$/.test(l)) return 'Shift'
+    if (/^(esc|escape)$/.test(l)) return 'Esc'
+    if (/^(enter|return)$/.test(l)) return 'Enter'
+    return t.length === 1 ? t.toUpperCase() : t
+  }
+  const RANK = { Cmd: 0, Ctrl: 0, Option: 1, Alt: 1, Shift: 2 }
+  K.list = keys => {
+    const str = String(keys || '').trim()
+    let a = Array.isArray(keys) ? keys.slice() : /^[\w\u2318\u2325\u21e7\u2303]+(\+[^+\s]+|\+Plus)+$/.test(str) ? str.split('+') : str.split(/\s+/)
+    // "Ctrl + D" joins with a plus; "Cmd +  -  0" (zoom) has a real plus key, so a lone + only joins a modifier to a word
+    a = a.filter(Boolean).filter((k, i, all) => !(k === '+' && i > 0 && name(all[i - 1]) in RANK && /^\w/.test(all[i + 1] || ''))).map(k => k === 'Plus' ? '+' : name(k))
+    const mods = a.filter(k => k in RANK && !(k === 'Ctrl' && K.mac && a.includes('Cmd'))), rest = a.filter(k => !mods.includes(k))
+    // on a Mac, Control (when used alongside Cmd) comes before Option and Shift and Cmd, as Apple writes it
+    const ctrlMac = K.mac && a.includes('Ctrl') && a.includes('Cmd') ? ['Ctrl'] : []
+    return [...ctrlMac, ...mods.sort((x, y) => RANK[x] - RANK[y]), ...rest.filter(k => !ctrlMac.includes(k))]
+  }
+  K.text = keys => K.list(keys).join(' ')
+  const esc = s => String(s).replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
+  K.caps = keys => `<span class="keys">${K.list(keys).map(k => `<kbd>${esc(k)}</kbd>`).join('')}</span>`
+  return K
+})()
+if (typeof window !== 'undefined') window.LKeys = LKeys

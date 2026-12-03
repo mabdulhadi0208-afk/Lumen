@@ -1,0 +1,17 @@
+/* ---------------------------------------------------------------- 4.6.13: What's new, on demand only
+   The owner removed the intro ("also remove the intro"): Lumen plays no film. What's new is a calm sheet (ui.js
+   openWhatsNew) in the Maison look: paper or ink, hairlines, the serif headline, one numbered list. It opens only when
+   asked for. After an update the Update pill reads "Updated to X.Y.Z" for a few seconds (.update.noted). */
+.popover.sheet.wn { width: min(560px, calc(100vw - 40px)); padding: 22px 24px 18px; }
+.wn .wn-head b { display: block; font: 400 30px/1.05 var(--display) !important; letter-spacing: -.01em !important; color: var(--m-on-noir) !important; -webkit-text-fill-color: currentColor !important; background: none !important; }
+.wn .wn-head .sc-sub { font: 400 13px/1.45 var(--font) !important; margin-top: 6px; max-width: 42ch; }
+.wn-list { list-style: none; margin: 6px 0 0; padding: 0; border-top: 1px solid var(--m-line); }
+.wn-row { display: grid; grid-template-columns: 28px 1fr auto; gap: 14px; align-items: start; padding: 13px 4px; border-bottom: 1px solid var(--m-line); }
+.wn-ic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; color: var(--accent); box-shadow: inset 0 0 0 1px var(--m-line2); }
+.wn-ic svg { width: 15px; height: 15px; }
+.wn-t { font: 400 13.5px/1.5 var(--font); color: var(--m-fg); padding-top: 4px; }
+.wn-n { font: 400 15px/1 var(--display); color: var(--m-fg3); padding-top: 7px; font-variant-numeric: tabular-nums; }
+.wn-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 4px 0; font: 400 12px var(--font); color: var(--m-fg3); }
+.wn-foot .btn { height: 30px; padding: 0 16px; border-radius: 999px; }
+.update.noted .up-chev { display: none !important; }
+.update.noted { padding: 0 10px 0 8px !important; }

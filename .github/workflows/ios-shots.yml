@@ -1,0 +1,81 @@
+name: iOS screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build for the simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild build \
+            -project Lumen.xcodeproj \
+            -scheme Lumen \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tail -5
+
+      - name: Take the screenshots
+        working-directory: ios
+        run: |
+          set -e
+          APP=$(find build/Build/Products -name "Lumen.app" -maxdepth 3 | head -1)
+          BID=com.getlumen.info.lumen
+          mkdir -p shots
+          pick() {
+            xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          want = sys.argv[1:]
+          data = json.load(sys.stdin)["devices"]
+          for name in want:
+              for rt in sorted(data, reverse=True):
+                  if "iOS" not in rt:
+                      continue
+                  for d in data[rt]:
+                      if d["name"] == name:
+                          print(d["udid"]); sys.exit(0)
+          ' "$@"
+          }
+          scene() {
+            # Launch arguments land in UserDefaults' argument domain, so each scene
+            # gets exactly its own tabs and look, whatever the app saved before.
+            SIM=$1; OUT=$2; LOOK=$3; MODE=$4; TABS=$5
+            xcrun simctl terminate "$SIM" "$BID" 2>/dev/null || true
+            xcrun simctl ui "$SIM" appearance "$LOOK"
+            xcrun simctl launch "$SIM" "$BID" -appearance "$LOOK" -openTabs "$TABS" -LumenShot "$MODE"
+            sleep 15
+            xcrun simctl io "$SIM" screenshot "shots/$OUT.png"
+            echo "took $OUT"
+          }
+          run_device() {
+            SIM=$1; TAG=$2
+            [ -n "$SIM" ] || { echo "no simulator for $TAG"; return 0; }
+            xcrun simctl boot "$SIM" 2>/dev/null || true
+            xcrun simctl bootstatus "$SIM" -b
+            xcrun simctl status_bar "$SIM" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+            xcrun simctl install "$SIM" "$APP"
+            scene "$SIM" "$TAG-1-newtab" light none '()'
+            scene "$SIM" "$TAG-2-page" light none '("https://getlumen.info/")'
+            scene "$SIM" "$TAG-3-tabs" light tabs '("https://en.wikipedia.org/wiki/Aurora", "https://news.ycombinator.com/", "https://www.apple.com/", "https://getlumen.info/")'
+            scene "$SIM" "$TAG-4-dark" dark none '()'
+            scene "$SIM" "$TAG-5-settings" light settings '()'
+            xcrun simctl shutdown "$SIM" || true
+          }
+          xcrun simctl list devices available | grep -E "iPhone|iPad" | head -40
+          run_device "$(pick 'iPhone 16 Pro Max' 'iPhone 17 Pro Max' 'iPhone 15 Pro Max')" iphone
+          run_device "$(pick 'iPad Pro 13-inch (M4)' 'iPad Pro 13-inch (M5)' 'iPad Pro (12.9-inch) (6th generation)')" ipad
+          ls -la shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-shots
+          path: ios/shots

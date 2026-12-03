@@ -147,22 +147,20 @@ const FX_JS = still => `(() => {
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = '<style>' +
     ':host{all:initial}*{box-sizing:border-box}' +
-    '.edge{position:fixed;inset:0;border-radius:0;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 0 2px rgba(255,79,184,.55),inset 0 0 28px rgba(192,60,240,.35),inset 0 0 80px rgba(124,92,255,.18)}' +
+    '.edge{position:fixed;inset:0;border-radius:0;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 0 2px rgba(31,107,82,.7),inset 0 0 0 5px rgba(31,107,82,.12)}' +
     '.on .edge{opacity:1}' +
-    '.on:not(.still) .edge{animation:br 2.4s ease-in-out infinite}' +
-    '@keyframes br{50%{box-shadow:inset 0 0 0 2px rgba(255,79,184,.8),inset 0 0 40px rgba(192,60,240,.5),inset 0 0 110px rgba(124,92,255,.26)}}' +
-    '.cur{position:fixed;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .3s;will-change:transform}' +
+        '.cur{position:fixed;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .3s;will-change:transform}' +
     '.cur.show{opacity:1}' +
     '.cur svg{position:absolute;left:-3px;top:-2px;width:26px;height:26px;overflow:visible}' +
-    '.tag{position:absolute;left:20px;top:20px;padding:5px 10px 5px 8px;border-radius:999px;font:700 12px/1 -apple-system,system-ui,sans-serif;color:#fff;white-space:nowrap;letter-spacing:.01em;' +
-    'background:linear-gradient(135deg,#ff4fb8,#a855f7 55%,#6d5dfc);box-shadow:0 6px 18px -6px rgba(168,85,247,.8),inset 0 1px 0 rgba(255,255,255,.45);display:flex;align-items:center;gap:6px}' +
-    '.tag i{width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff}' +
-    '.on:not(.still) .tag i{animation:dot 1s ease-in-out infinite}@keyframes dot{50%{opacity:.35}}' +
-    '.ring{position:fixed;border-radius:12px;pointer-events:none;box-shadow:0 0 0 2px rgba(255,79,184,.9),0 0 0 6px rgba(192,60,240,.22),0 0 24px rgba(192,60,240,.45);transition:opacity .35s}' +
-    '.rip{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,255,255,.95);box-shadow:0 0 16px rgba(255,79,184,.8),inset 0 0 10px rgba(192,60,240,.6)}' +
+    '.tag{position:absolute;left:20px;top:20px;padding:6px 11px 6px 9px;border-radius:999px;font:500 12px/1 -apple-system,system-ui,sans-serif;color:#f4efe5;white-space:nowrap;letter-spacing:.01em;' +
+    'background:#15130f;box-shadow:inset 0 0 0 1px rgba(244,239,229,.18),0 10px 24px -12px rgba(21,19,15,.5);display:flex;align-items:center;gap:7px}' +
+    '.tag i{width:6px;height:6px;border-radius:50%;background:#5fae8f;box-shadow:none}' +
+    '.on:not(.still) .tag i{animation:dot 1s ease-in-out 6 alternate}@keyframes dot{to{opacity:.35}}' +
+    '.ring{position:fixed;border-radius:12px;pointer-events:none;box-shadow:0 0 0 2px rgba(31,107,82,.9),0 0 0 6px rgba(31,107,82,.16);transition:opacity .35s}' +
+    '.rip{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(31,107,82,.9);box-shadow:0 0 0 4px rgba(31,107,82,.14)}' +
     '</style><div class="w"><div class="edge"></div><div class="cur"><svg viewBox="0 0 24 24"><defs><filter id="g" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
-    '<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fb8"/><stop offset="1" stop-color="#7c5cff"/></linearGradient></defs>' +
-    '<path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="#ff4fb8" opacity=".75" filter="url(#g)"/><path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="url(#c)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
+    '<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#15130f"/><stop offset="1" stop-color="#15130f"/></linearGradient></defs>' +
+    '<path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="#15130f" opacity=".22" filter="url(#g)"/><path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="url(#c)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
     '<span class="tag"><i></i><b></b></span></div></div>'
   ;(document.body || document.documentElement).appendChild(host)
   const w = root.querySelector('.w'), cur = root.querySelector('.cur'), tag = root.querySelector('.tag b')

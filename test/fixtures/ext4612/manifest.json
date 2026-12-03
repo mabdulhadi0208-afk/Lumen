@@ -1,0 +1,33 @@
+{
+  "manifest_version": 2,
+  "name": "Lumen Style Check",
+  "version": "1.0",
+  "description": "Test extension for test/ext4612.js: injects styles the ways Stylish, Stylus and Dark Reader do (MV2 background page, which gets the full extension API under the test runner).",
+  "permissions": [
+    "tabs",
+    "scripting",
+    "webNavigation",
+    "storage",
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "bg.js"
+    ],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "cs.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_action": {
+    "default_title": "Style Check"
+  }
+}

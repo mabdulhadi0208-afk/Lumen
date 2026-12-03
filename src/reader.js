@@ -76,7 +76,7 @@
   const style = document.createElement('style')
   // six reading themes: each one sets the page, the paper, the ink and the glass
   const T = {
-    light: `--bg:#f6f5f2;--paper:#ffffff;--fg:#16171d;--fg2:#4a4d5a;--mut:#8b8d98;--line:rgba(20,24,48,.1);--chip:rgba(20,24,48,.055);
+    light: `--bg:#f6f3ed;--paper:#fcfbf8;--fg:#15130f;--fg2:#4f493f;--mut:#67615a;--line:rgba(20,24,48,.1);--chip:rgba(20,24,48,.055);
       --glass:linear-gradient(180deg,rgba(255,255,255,.9),rgba(252,252,255,.8));--spec:inset 0 1px 0 rgba(255,255,255,.95);--glint:.5;--scrim:246,245,242;
       --edge:linear-gradient(135deg,color-mix(in srgb,var(--accent) 80%,transparent),rgba(255,255,255,.95) 30%,rgba(255,255,255,.2) 62%,color-mix(in srgb,var(--accent3) 75%,transparent));
       --shadow:0 1px 2px rgba(14,18,40,.06),0 18px 40px rgba(14,18,40,.1),0 40px 90px color-mix(in srgb,var(--amb) 26%,rgba(14,18,40,.12));--neb:18%;color-scheme:light`,
@@ -92,8 +92,8 @@
       --glass:linear-gradient(180deg,color-mix(in srgb,var(--accent3) 10%,rgba(44,34,52,.88)),color-mix(in srgb,var(--accent3) 6%,rgba(26,20,32,.84)));--spec:inset 0 1px 0 rgba(255,235,245,.16);--glint:.14;--scrim:25,20,31;
       --edge:linear-gradient(135deg,color-mix(in srgb,var(--accent3) 90%,transparent),rgba(255,255,255,.28) 30%,rgba(255,255,255,.05) 62%,color-mix(in srgb,var(--accent) 90%,transparent));
       --shadow:0 1px 2px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.4),0 40px 90px color-mix(in srgb,var(--amb) 30%,rgba(0,0,0,.5));--neb:22%;color-scheme:dark`,
-    dark: `--bg:#0a0c14;--paper:#11141f;--fg:#ebecf4;--fg2:#b2b5c4;--mut:#7f8291;--line:rgba(255,255,255,.1);--chip:rgba(255,255,255,.07);
-      --glass:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,rgba(32,36,54,.88)),color-mix(in srgb,var(--accent) 5%,rgba(17,20,32,.84)));--spec:inset 0 1px 0 rgba(255,255,255,.16);--glint:.14;--scrim:10,12,20;
+    dark: `--bg:#0d0c0a;--paper:#151411;--fg:#f2eee5;--fg2:#bdb6a8;--mut:#938d80;--line:rgba(255,255,255,.1);--chip:rgba(255,255,255,.07);
+      --glass:linear-gradient(180deg,color-mix(in srgb,var(--accent) 9%,rgba(32,36,54,.88)),color-mix(in srgb,var(--accent) 5%,rgba(17,20,32,.84)));--spec:inset 0 1px 0 rgba(255,255,255,.16);--glint:.14;--scrim:13,12,10;
       --edge:linear-gradient(135deg,color-mix(in srgb,var(--accent) 95%,transparent),rgba(255,255,255,.3) 30%,rgba(255,255,255,.05) 62%,color-mix(in srgb,var(--accent3) 90%,transparent));
       --shadow:0 1px 2px rgba(0,0,0,.5),0 18px 40px rgba(0,0,0,.4),0 40px 90px color-mix(in srgb,var(--amb) 30%,rgba(0,0,0,.5));--neb:24%;color-scheme:dark`,
   }
@@ -405,6 +405,89 @@
     @keyframes lbin{from{opacity:0}}@keyframes lbpop{from{transform:scale(.82);opacity:0}}
     @media (max-width:760px){.lr{padding:48px 20px 150px}.lr-tools .lr-left{display:none}.lr-byrow .st{display:none}}
     ${STILL ? '*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}' : ''}`
+  // 4.6.1: the reader's cover and its glass in Maison. The cover was a generative nebula of the page's colours with
+  // a pink and teal glow; now it is a noir cover with the title in the serif and paper type, the tools and pop-overs are
+  // flat cards with a hairline, and the one accent stays on small details. Nothing loops.
+  style.textContent += `
+    :root{--accent2:var(--accent);--accent3:var(--accent);--nova:var(--accent);--amb:var(--accent);--halo:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);
+      --display:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif}
+    .lr-hero,.lr-end{--g1:#15130f;--g2:#15130f;--g3:#15130f;--g4:#15130f;--g5:#15130f;background:#15130f!important;color:#f4efe5!important;box-shadow:inset 0 -1px 0 rgba(244,239,229,.14)!important;border-radius:0!important}
+    .lr-gen,.lr-hero::after{display:none!important}
+    .lr-hero,.lr-hero *:not(img),.lr-end,.lr-end *:not(img){background-image:none!important}
+    .lr-hero h1,.lr-hero h1 *{-webkit-background-clip:border-box!important;background-clip:border-box!important}
+    .lr-hero::before{background:none!important}
+    .lr-hero h1,.lr-end h2,.lr-hero .lr-title{font-family:var(--display)!important;font-weight:400!important;letter-spacing:-.01em!important;color:#f4efe5!important;background:none!important;-webkit-text-fill-color:currentColor!important;text-shadow:none!important}
+    .lr-hero *,.lr-end *{text-shadow:none!important}
+    .lr-ic,.lr-left i{background:transparent!important;background-image:none!important;box-shadow:inset 0 0 0 1px rgba(244,239,229,.22)!important;color:#f4efe5!important;filter:none!important}
+    .lr-left i::after{background:#15130f!important;box-shadow:none!important}
+    .lr-glass{background:var(--paper,#fcfbf8)!important;background-image:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:inset 0 0 0 1px var(--line),0 18px 44px -22px rgba(21,19,15,.42)!important}
+    .lr-glass::before,.lr-glass::after,.lr-tools button::before{display:none!important}
+    .lr-pop h4,.lr-side .big b{font-family:var(--display)!important;font-weight:400!important;background:none!important;-webkit-text-fill-color:currentColor!important;color:var(--fg)!important}
+    .lr-pop .lr-seg button[aria-pressed=true],.lr-tocp a.on,.lr-side .q.on{background:var(--fg)!important;background-image:none!important;color:var(--bg,#f6f3ed)!important;box-shadow:none!important}
+  `
+  // 4.6.2: the reader's own cards take the reader theme's ink and paper. They still carried the old obsidian glass's
+  // white type over the 4.6.1 paper cards (contents, your reading, the dock), and the cover's Start reading button
+  // lost its white face, so it was dark on the noir cover. Custom properties resolve where they are declared, so the
+  // theme's colours are captured on :root first, then handed to the cards.
+  style.textContent += `
+    :root{--r-fg:var(--fg);--r-fg2:var(--fg2);--r-mut:var(--mut);--r-line:var(--line);--r-chip:var(--chip);--r-paper:var(--paper);--r-bg:var(--bg)}
+    .lr-tools,.lr-pop,.lr-rail,.lr-side,.lr-sel,.lr-resume{--fg:var(--r-fg);--fg2:var(--r-fg2);--mut:color-mix(in srgb,var(--r-fg) 62%,var(--r-paper));--line:var(--r-line);--chip:var(--r-chip);--paper:var(--r-paper);color:var(--fg);color-scheme:normal}
+    :root[data-lr-theme=dark] .lr-glass,:root[data-lr-theme=dusk] .lr-glass{color-scheme:dark}
+    .lr-side .m{background:var(--line)!important}
+    .lr-side .q{background:var(--chip)!important;box-shadow:inset 0 0 0 1px var(--line)!important;color:var(--fg2)!important}
+    .lr-side .q.on{color:var(--r-paper)!important}
+    .lr-tocp a.h2::before{background:none!important;color:var(--fg)!important;-webkit-text-fill-color:currentColor!important;font-weight:400!important}
+    .lr-rail a::before{background:var(--paper)!important}
+    .lr-rail a.on{background:var(--chip)!important}
+    .lr-rail nav::after,.lr-rail a.on::before{box-shadow:none!important}
+    .lr-tools .well{background:var(--chip)!important;box-shadow:inset 0 0 0 1px var(--line)!important}
+    .lr-tools button{color:var(--fg2)}
+    .lr-tools button:hover{color:var(--fg)}
+    .lr-tools .ex,.lr-tools .ex:hover{background:var(--fg)!important;color:var(--r-paper)!important;box-shadow:none!important}
+    .lr-left i{box-shadow:inset 0 0 0 1px var(--line)!important;background:conic-gradient(var(--accent) calc(var(--p,0) * 1turn),var(--line) 0)!important}
+    .lr-left i::after{background:var(--paper)!important}
+    .lr-left i b{color:var(--fg)!important;font-family:var(--sans)!important;font-weight:700!important}
+    .lr-left > span b{color:var(--fg)!important}.lr-left > span small{color:var(--fg2)!important}
+    .lr-sel button.pri,.lr-resume .go,.lr-resume .tile{background:var(--fg)!important;color:var(--r-paper)!important;box-shadow:none!important}
+    .lr-begin{background:#f4efe5!important;color:#15130f!important;box-shadow:none!important}
+    .lr-begin:hover{background:#fffdf8!important}
+    .lr-strip a{background:transparent!important;box-shadow:inset 0 0 0 1px rgba(244,239,229,.22)!important;color:#f4efe5!important}
+    .lr-strip a b{background:#f4efe5!important;color:#15130f!important;filter:none!important;box-shadow:none!important;font-family:var(--sans)!important;font-weight:700!important}
+    .lr-strip .lab{color:rgba(244,239,229,.72)!important}
+  `
+  // 4.6.3: a more cinematic cover, the contents as a sheet that slides in from the right edge with the page dimming a
+  // touch, and focus mode: the window's tabs and toolbar step away (src/main.js reader:focus), the reader's own tools
+  // fade, and the article fills the window. Esc leaves. Transform and opacity only; every entrance plays once.
+  style.textContent += `
+    @keyframes lr3-up{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+    @keyframes lr3-title{from{opacity:0;transform:translateY(.42em) scale(.985)}to{opacity:1;transform:none}}
+    @keyframes lr3-pic{from{opacity:0;transform:translateX(56px) scale(1.06)}to{opacity:1;transform:none}}
+    @keyframes lr3-rule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+    @keyframes lr3-lift{from{transform:none}to{transform:translateY(-100%)}}
+    .lr-hero .lr-kick{animation:lr3-up .7s cubic-bezier(.2,.8,.2,1) .15s both}
+    .lr-hero h1{animation:lr3-title 1.1s cubic-bezier(.16,1,.3,1) .3s both;transform-origin:0 100%}
+    .lr-hero .lr-lead{animation:lr3-up .8s cubic-bezier(.2,.8,.2,1) .62s both}
+    .lr-hero .lr-byrow{animation:lr3-up .8s cubic-bezier(.2,.8,.2,1) .76s both}
+    .lr-hero .lr-hpic{animation:lr3-pic 1.3s cubic-bezier(.16,1,.3,1) .4s both}
+    .lr-hero .lr-kick .rule{transform-origin:0 50%;animation:lr3-rule 1.2s cubic-bezier(.2,.8,.2,1) .5s both;background:rgba(244,239,229,.4)!important}
+    .lr-curtain{position:fixed;inset:0;z-index:60;pointer-events:none;background:#15130f;transform:translateY(-100%)}
+    .lr-curtain.go{animation:lr3-lift .9s cubic-bezier(.7,0,.2,1) .05s both;transform:none}
+    .lr-hero .lr-chap{position:absolute;right:56px;top:34px;font:500 11px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;color:rgba(244,239,229,.6);animation:lr3-up .8s cubic-bezier(.2,.8,.2,1) .9s both}
+    .lr-hero .lr-chap b{font:400 22px/1 var(--display);letter-spacing:0;text-transform:none;color:#f4efe5;margin-left:10px;vertical-align:-3px}
+    .lr-tocp{left:auto!important;right:14px!important;top:14px!important;bottom:14px!important;translate:none!important;max-height:none!important;width:380px!important;border-radius:22px!important;
+      opacity:1!important;transform:translateX(calc(100% + 24px))!important;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s .55s!important}
+    .lr-tocp.on{transform:none!important;transition:transform .55s cubic-bezier(.2,.8,.2,1),visibility 0s!important}
+    .lr-sheet-dim{position:fixed;inset:0;z-index:12;pointer-events:none;background:rgba(13,12,10,.1);opacity:0;transition:opacity .4s}
+    :root.lr-sheet .lr-sheet-dim{opacity:1}
+    .lr-tools .well .imm svg{width:15px;height:15px}
+    :root.lr-imm .lr-tools,:root.lr-imm .lr-rail,:root.lr-imm .lr-side,:root.lr-imm .lr-bar{opacity:0!important;transform:translateY(14px);pointer-events:none!important;transition:opacity .5s,transform .5s cubic-bezier(.2,.8,.2,1)!important}
+    :root.lr-imm .lr-rail,:root.lr-imm .lr-side{transform:translateX(18px)}
+    .lr-tools,.lr-rail,.lr-side,.lr-bar{transition:opacity .45s,transform .45s cubic-bezier(.2,.8,.2,1)}
+    .lr-immhint{position:fixed;left:50%;top:18px;z-index:40;translate:-50% 0;padding:9px 16px;border-radius:999px;background:var(--r-fg,#15130f);color:var(--r-paper,#f6f3ed);font:500 12.5px/1 var(--sans);pointer-events:none;opacity:0;transform:translateY(-10px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1)}
+    .lr-immhint.on{opacity:1;transform:none}
+    .lr-immhint kbd{font:600 11px/1 var(--sans);padding:2px 6px;margin:0 2px;border-radius:5px;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 40%,transparent)}
+    ${STILL ? '.lr-curtain{display:none!important}' : ''}
+  `
   document.head.appendChild(style)
 
   const I = {
@@ -417,6 +500,7 @@
     aa: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13 5 3.5 8.5 13M2.8 9.8h4.4"/><path d="M10 9.2c.4-.9 1.3-1.4 2.3-1.4 1.4 0 2.2.8 2.2 2.2V13m0-2.2c-.5-.3-1.2-.4-1.9-.4-1.2 0-2.2.5-2.2 1.4 0 .8.7 1.3 1.6 1.3 1.2 0 2.5-.8 2.5-2.3"/></svg>',
     book: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.6C6.6 2.7 4.6 2.4 2 2.6v9.8c2.6-.2 4.6.1 6 1 1.4-.9 3.4-1.2 6-1V2.6c-2.6-.2-4.6.1-6 1zM8 3.6v9.8"/></svg>',
     done: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></svg>',
+    imm: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>',
     down: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5"/></svg>',
   }
   const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n }
@@ -428,7 +512,8 @@
     <button class="toc" title="Contents (C)" aria-label="Contents" aria-expanded="false">${I.toc}</button>
     <button class="say" title="Read aloud (S)" aria-label="Read aloud" aria-pressed="false">${I.say}</button>
     <button class="sm" title="Smaller text" aria-label="Smaller text">A-</button><button class="lg" title="Larger text" aria-label="Larger text">A+</button>
-    <button class="aa" title="Text and theme" aria-label="Text and theme" aria-expanded="false">${I.aa}</button></span>
+    <button class="aa" title="Text and theme" aria-label="Text and theme" aria-expanded="false">${I.aa}</button>
+    <button class="imm" title="Focus mode (Shift F)" aria-label="Focus mode" aria-pressed="false">${I.imm}</button></span>
     <button class="ex" title="Leave Reader Mode">Exit Reader</button>`
 
   // the typography sheet: themes as little pages on the left, the type on the right
@@ -502,6 +587,7 @@
   row.querySelector('.who b').textContent = by ? 'By ' + by : host
   row.querySelector('.who small').textContent = by ? host : 'In Lumen Reader'
   row.appendChild(el('button', 'lr-begin', 'Start reading' + I.down)); htext.appendChild(row)
+  hero.appendChild(el('span', 'lr-chap', `Reading time<b>${mins} min</b>`))
   let coverImg = null
   if (cover) {
     const c = el('div', 'lr-cover'); coverImg = new Image(); coverImg.alt = ''; coverImg.src = cover; c.append(coverImg, el('span', 'cap', 'Lead picture'))
@@ -549,7 +635,22 @@
   // the right margin: your reading at a glance, and your latest highlight
   const side = el('aside', 'lr-side lr-glass', `<div class="rt">Your reading</div><div class="big"><b class="sp">0%</b><small>read</small></div><div class="m"><i></i></div>
     <div class="kv"><span>Time left</span><b class="sl">${mins} min</b></div><div class="kv"><span>Now</span><b class="ss">Opening</b></div><div class="kv"><span>Highlights</span><b class="sh">0</b></div><div class="q">Select any words to highlight them.</div>`)
-  document.body.append(bar, hero, wrap, ...veils, ...(tocp ? [tocp, rail] : []), side, panel, tools)
+  const sheetDim = el('div', 'lr-sheet-dim'), immHint = el('div', 'lr-immhint', 'Focus mode. Press <kbd>Esc</kbd> to come back.')
+  document.body.append(bar, hero, wrap, ...veils, ...(tocp ? [tocp, rail] : []), side, panel, tools, sheetDim, immHint)
+  // 4.6.3: the cover opens like a film: an ink curtain lifts off it, then the words and the picture rise in
+  if (!STILL) { const cur = el('div', 'lr-curtain'); document.body.appendChild(cur); requestAnimationFrame(() => cur.classList.add('go')); cur.addEventListener('animationend', () => cur.remove(), { once: true }); setTimeout(() => cur.remove(), 2000) }
+  // focus mode: the article fills the window
+  const immBtn = tools.querySelector('.imm')
+  let immT = 0
+  function immerse(on) {
+    on = !!on; if (on === root.classList.contains('lr-imm')) return
+    root.classList.toggle('lr-imm', on); immBtn.setAttribute('aria-pressed', String(on))
+    try { if (typeof globalThis.__lumenReaderFocus === 'function') globalThis.__lumenReaderFocus(on) } catch {}
+    clearTimeout(immT); immHint.classList.toggle('on', on)
+    if (on) { closePops(); immT = setTimeout(() => immHint.classList.remove('on'), 2600) }
+  }
+  immBtn.onclick = () => immerse(!root.classList.contains('lr-imm'))
+  globalThis.__lumenReaderImmerse = immerse
   // every control answers a press with one jelly pop
   if (!STILL) document.addEventListener('pointerdown', e => {
     const b = e.target.closest && e.target.closest('.lr-tools button, .lr-pop button, .lr-end button, .lr-begin, .lr-strip a, .lr-resume button, .lr-tocp a, .lr-rail a')
@@ -593,12 +694,12 @@
   const btnFor = p => p === panel ? tools.querySelector('.aa') : tools.querySelector('.toc')
   function closePops(back) {
     if (!open) return
-    const p = open; open = null; p.classList.remove('on'); btnFor(p).setAttribute('aria-expanded', 'false')
+    const p = open; open = null; p.classList.remove('on'); btnFor(p).setAttribute('aria-expanded', 'false'); root.classList.remove('lr-sheet')
     if (back) btnFor(p).focus({ preventScroll: true })
   }
   function toggle(p, kb) {
     if (open === p) { closePops(); return }
-    closePops(); open = p; p.classList.add('on'); btnFor(p).setAttribute('aria-expanded', 'true')
+    closePops(); open = p; p.classList.add('on'); btnFor(p).setAttribute('aria-expanded', 'true'); root.classList.toggle('lr-sheet', p === tocp)
     if (p === tocp) { const a = tocLinks.find(x => x.classList.contains('on') && tocp.contains(x)); if (a) a.scrollIntoView({ block: 'nearest' }) }
     // opened from the keyboard: focus goes to the current choice inside
     if (kb) { const f = p.querySelector('[aria-pressed=true], a.on, a, button'); if (f) f.focus({ preventScroll: true }) }
@@ -607,8 +708,9 @@
   if (tocp) tools.querySelector('.toc').onclick = e => toggle(tocp, e.detail === 0)
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && selBar) { hideSel(); return }
-    if (e.key === 'Escape') { if (lb) { e.preventDefault(); closeLb(); return } if (open) { e.preventDefault(); closePops(true); return } }
+    if (e.key === 'Escape') { if (lb) { e.preventDefault(); closeLb(); return } if (open) { e.preventDefault(); closePops(true); return } if (root.classList.contains('lr-imm')) { e.preventDefault(); immerse(false); return } }
     if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
+    if (e.shiftKey && e.key.toLowerCase() === 'f' && !(document.activeElement && (document.activeElement.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))) { e.preventDefault(); immerse(!root.classList.contains('lr-imm')); return }
     const a = document.activeElement
     if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return
     const k = e.key.toLowerCase()

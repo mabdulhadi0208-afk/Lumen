@@ -1,5 +1,5 @@
 // Nova menus and dialogs: Lumen draws its own right-click menus (page, tab, group, app menu) and its own dialogs
-// (quit, leave page, passkeys, HTTP sign-in...) instead of the system ones, and every item still does its job.
+// (quit, leave page, account lists, HTTP sign-in...) instead of the system ones, and every item still does its job.
 const fs = require('fs'), http = require('http')
 const { app, BrowserWindow, clipboard, nativeTheme } = require('electron')
 fs.rmSync('/tmp/lumen-novamenus', { recursive: true, force: true }); app.setPath('userData', '/tmp/lumen-novamenus')
@@ -73,7 +73,8 @@ async function main() {
   ok(rows.length === 1 && rows[0].length >= 10 && rows[0].find(r => r.label === 'Back').off, 'the menu draws every row, Back is disabled with no history (' + rows[0].length + ' rows)')
   ok(await menuJS(w, `!!document.querySelector('.panel .glass .refract') && !!document.querySelector('.panel kbd, .panel .row .ic svg')`), 'rows have Nova icons, the panel has its glass layers')
   await wait(400)
-  ok(await menuJS(w, `document.querySelectorAll('.refract img').length > 0`), 'the glass refracts a picture of the window underneath')
+  // 4.6: the menu is solid (Maison) over a transparent view, so the window shows through and nothing is copied from it
+  ok(await menuJS(w, `document.querySelectorAll('.refract img').length === 0 && !/rgba\\(0, 0, 0, 0\\)|transparent/.test(getComputedStyle(document.querySelector('.panel')).backgroundColor)`), 'the menu is a solid panel and copies no picture of the window underneath')
   // 4.1: no SVG displacement over content (perf); the glass reads through rims, sheens and glows instead
   ok(await menuJS(w, `!document.body.classList.contains('lens') && !/url/.test(getComputedStyle(document.querySelector('.refract')).filter) && !!document.querySelector('.panel .grp')`), 'no displacement filter, rows sit in glass cards')
   await shot(w, 'g2-menu-page-light')
@@ -155,10 +156,10 @@ async function main() {
   ok(r.response === 0 && r.checkboxChecked === true, 'the checkbox comes back checked: ' + JSON.stringify(r))
   await wait(300)
 
-  // passkey account chooser: a list of up to 6 accounts
-  p = L.__novaDialog(w, { buttons: ['alice@example.com', 'bob@example.com', 'carol@work.example', 'Cancel'], defaultId: 0, cancelId: 3, list: true, icon: 'key', title: 'Passkey', message: 'Sign in to example.com with a passkey', detail: 'Choose an account.' }); await wait(1000)
-  ok(await dlgJS(w, `document.querySelectorAll('.choice').length === 3 && document.querySelectorAll('.btn').length === 1`), 'passkey accounts show as a list, with Cancel as the only button')
-  await shot(w, 'g2-dialog-passkeys-light')
+  // an account chooser: a list of up to 6 accounts
+  p = L.__novaDialog(w, { buttons: ['alice@example.com', 'bob@example.com', 'carol@work.example', 'Cancel'], defaultId: 0, cancelId: 3, list: true, icon: 'key', title: 'Account', message: 'Sign in to example.com', detail: 'Choose an account.' }); await wait(1000)
+  ok(await dlgJS(w, `document.querySelectorAll('.choice').length === 3 && document.querySelectorAll('.btn').length === 1`), 'accounts show as a list, with Cancel as the only button')
+  await shot(w, 'g2-dialog-accounts-light')
   await dlgJS(w, `document.querySelectorAll('.choice')[1].click()`); r = await p
   ok(r.response === 1, 'picking the second account answers 1')
   await wait(300)
@@ -242,8 +243,8 @@ async function main() {
   p = L.__novaDialog(w, { buttons: ['Sign in', 'Cancel'], defaultId: 0, cancelId: 1, icon: 'lock', title: 'Sign in', message: 'Sign in to intranet.example', detail: 'Your username and password go only to this site.', fields: [{ name: 'user', label: 'Username' }, { name: 'pass', label: 'Password', type: 'password' }] }); await wait(1000)
   await shot(w, 'g2-dialog-login-dark'); key(nv(w).dialogView.webContents, 'Escape'); r = await p; await wait(300)
   ok(r.response === 1, 'Esc cancels the sign-in sheet')
-  p = L.__novaDialog(w, { buttons: ['alice@example.com', 'bob@example.com', 'Cancel'], defaultId: 0, cancelId: 2, list: true, icon: 'key', title: 'Passkey', message: 'Sign in to example.com with a passkey', detail: 'Choose an account.' }); await wait(1000)
-  await shot(w, 'g2-dialog-passkeys-dark'); key(nv(w).dialogView.webContents, 'Escape'); await p
+  p = L.__novaDialog(w, { buttons: ['alice@example.com', 'bob@example.com', 'Cancel'], defaultId: 0, cancelId: 2, list: true, icon: 'key', title: 'Account', message: 'Sign in to example.com', detail: 'Choose an account.' }); await wait(1000)
+  await shot(w, 'g2-dialog-accounts-dark'); key(nv(w).dialogView.webContents, 'Escape'); await p
   await pageBits('dark')
   nativeTheme.themeSource = 'system'
 

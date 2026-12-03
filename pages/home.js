@@ -26,15 +26,16 @@
   // ---------------------------------------------------------------- wallpapers: all of them are made from your accent
   // dark: true means the wallpaper is always dark, so the page switches to light text over it
   const WALLPAPERS = {
-    auto: { name: 'Sky' },
-    aurora: { name: 'Aurora' },
-    nebula: { name: 'Nebula', dark: true },
-    sunset: { name: 'Glow', dark: true },
-    ocean: { name: 'Tide', dark: true },
+    // 4.6: calm tones in place of the old colour washes (pages/maison46.css); the keys stay so saved choices carry over
+    auto: { name: 'Day and night' },
+    aurora: { name: 'Linen' },
+    nebula: { name: 'Ink', dark: true },
+    sunset: { name: 'Umber', dark: true },
+    ocean: { name: 'Slate', dark: true },
     dusk: { name: 'Dusk', dark: true },
-    ember: { name: 'Ember', dark: true },
-    forest: { name: 'Silk' },
-    plain: { name: 'Plain' },
+    ember: { name: 'Oxblood', dark: true },
+    forest: { name: 'Sage' },
+    plain: { name: 'Paper' },
   }
 
   // ---------------------------------------------------------------- widgets
@@ -43,7 +44,7 @@
     shortcuts: { name: 'Shortcuts', icon: 'star', span: 4, hue: 0 },
     stats: { name: 'Blocked today', icon: 'shield', span: 2, hue: 140 },
     recent: { name: 'Jump back in', icon: 'clock', span: 4, hue: 40, key: 'ntpRecent' },
-    apps: { name: 'Surge and Koi', icon: 'bolt', span: 2, hue: 290 },
+    apps: { name: 'Koi', icon: 'bolt', span: 2, hue: 290 },
     later: { name: 'Read later', icon: 'book', span: 3, hue: 70, key: 'ntpReadLater' },
     parcels: { name: 'Parcels', icon: 'box', span: 3, hue: 200, key: 'ntpParcels' },
     focus: { name: 'Focus', icon: 'hourglass', span: 2, hue: 320 },
@@ -217,7 +218,7 @@
     if (px) {
       // the pulse of your day: big glass stat tiles under the search, each one takes you to its widget
       const tiles = []
-      const tile = (icon, hueOff, n, label, go, txt) => tiles.push(`<button class="hm-stat hm-lq" data-go="${esc(go)}" style="--ic:oklch(from var(--accent) l c calc(h + ${hueOff}))"><span class="hm-ic" aria-hidden="true">${icon}</span><span class="hm-st"><b${typeof n === 'number' ? ` data-n="${n}"` : ''}>${typeof n === 'number' ? n.toLocaleString('en-US') : esc(n)}</b><i>${esc(label)}</i></span>${txt || ''}</button>`)
+      const tile = (icon, hueOff, n, label, go, txt) => tiles.push(`<button class="hm-stat hm-lq" data-go="${esc(go)}" style="--ic:oklch(from var(--accent) l c calc(h + ${hueOff}))"><span class="hm-ic" aria-hidden="true">${icon}</span><span class="hm-st"><b${typeof n === 'number' ? ` data-n="${n}"` : ''}>${typeof n === 'number' ? (H.counted || still() ? n.toLocaleString('en-US') : '0') : esc(n)}</b><i>${esc(label)}</i></span>${txt || ''}</button>`)
       const blocked = H.home ? H.home.today || 0 : 0
       if (H.private) {
         tile(ICONS.mask, 280, 'Private', 'nothing here is saved', '')
@@ -229,11 +230,14 @@
         tile(ICONS.shield, 140, blocked, 'blocked today', widgetOn('stats') ? 'w:stats' : '', bars)
         tile(ICONS.book, 70, H.laterCount || 0, 'in Read later', widgetOn('later') ? 'w:later' : 'lumen://readlater', `<span class="hm-viz pages" aria-hidden="true"><i></i><i></i><i></i></span>`)
         const moving = (H.parcels || []).filter(p => p.status !== 'delivered').length
-        if (focusLeft() > 0) tile(ic('hourglass'), 320, mmss(focusLeft()), S.ntpFocus && S.ntpFocus.end ? 'focus left' : 'focus paused', 'w:focus')
-        else tile(ICONS.box, 200, moving, moving === 1 ? 'parcel on the way' : 'parcels on the way', 'lumen://parcels', `<span class="hm-viz road" aria-hidden="true"><i></i><i></i><i></i><b></b></span>`)
+        // 4.6.1: a focus session already shows in the ring beside these tiles, so the last tile is always your parcels
+        tile(ICONS.box, 200, moving, moving === 1 ? 'parcel on the way' : 'parcels on the way', 'lumen://parcels', `<span class="hm-viz road" aria-hidden="true"><i></i><i></i><i></i><b></b></span>`)
       }
       const html = tiles.join('')
-      if (px.dataset.v !== html) { px.dataset.v = html; px.innerHTML = html; if (H.ready && !H.counted) { H.counted = true; countUp(px) } }
+      // 4.6.3: until the numbers have counted up they are drawn as 0 (they used to show their final value for a moment
+      // first, then jump to 0); the count starts once the data is in, and the next draw keeps the real values
+      if (px.dataset.v !== html && !(H.countEnd > performance.now())) { px.dataset.v = html; px.innerHTML = html }
+      if (H.ready && !H.counted) { H.counted = true; H.countEnd = performance.now() + 1400; countUp(px) }
     }
     const hero = qs('#hero'); if (hero) { const h = d.getHours(); hero.dataset.tod = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night' }
     ringPaint(d)
@@ -366,7 +370,7 @@
     const list = tab === 'closed' ? closed.slice(0, 4).map(c => rowHTML({ url: c.url, title: c.title, t: 0 }, false, 'Reopen')) : H.recent.map(h => rowHTML(h))
     return `${head('recent', 'Pick up where you left off', seg)}<div class="hm-rows">${list.length ? list.join('') : '<p class="hm-empty">Pages you visit show up here.</p>'}</div>`
   }
-  R.later = () => `${head('later', 'Read later', H.laterCount > 4 ? `<span class="hm-note">${H.laterCount} saved</span>` : '')}<div class="hm-rows" id="rl">${H.later.length ? H.later.map(h => rowHTML(h, true)).join('') : `<p class="hm-empty">Press ${cmdKey()} Shift S on any page to save it for later.</p>`}</div>`
+  R.later = () => `${head('later', 'Read later', H.laterCount > 4 ? `<span class="hm-note">${H.laterCount} saved</span>` : '')}<div class="hm-rows" id="rl">${H.later.length ? H.later.map(h => rowHTML(h, true)).join('') : `<p class="hm-empty">Press ${LKeys.caps('Cmd Shift D')} on any page to save it for later.</p>`}</div>`
   R.parcels = () => {
     const auto = S.parcelsAuto === true, list = H.parcels
     return `${head('parcels', 'Parcels', `<a class="hm-more" href="lumen://parcels">See all</a>`)}<div class="pc-list" id="pc">
@@ -378,7 +382,7 @@
     </div>`
   }
   const appState = a => a.running ? ['Running', 'on'] : a.enabled ? ['Starting after restart', 'wait'] : ['Off', 'off']
-  R.apps = () => `${head('apps', 'Surge and Koi', `<a class="hm-more hm-icob" href="lumen://settings/apps" title="Surge and Koi settings" aria-label="Surge and Koi settings">${ICONS.gear}</a>`)}<div class="ap-list" id="apps">${H.apps.map(a => { const [t, c] = appState(a); return `<button class="ap ${c}" data-app="${esc(a.id)}"><span class="ap-logo">${appLogo(a.id)}</span><span class="ap-b"><b>${esc(a.name)}</b><i class="ap-st"><s></s>${t}</i></span></button>` }).join('')}</div>`
+  R.apps = () => `${head('apps', 'Koi', `<a class="hm-more hm-icob" href="lumen://settings/apps" title="Get Koi" aria-label="Get Koi">${ICONS.gear}</a>`)}<div class="ap-list" id="apps">${H.apps.map(a => { const [t, c] = appState(a); return `<button class="ap ${c}" data-app="${esc(a.id)}"><span class="ap-logo">${appLogo(a.id)}</span><span class="ap-b"><b>${esc(a.name)}</b><i class="ap-st"><s></s>${t}</i></span></button>` }).join('')}</div>`
   R.weather = () => {
     const w = H.weather, city = (S.ntpWeather || '').trim()
     if (!city || (w && w.error === 'notfound')) return `${head('weather')}<form class="wx-set" id="wxform"><p>${w && w.error === 'notfound' ? `No place called ${esc(city)}. Try another spelling.` : 'Type your city. Lumen asks Open-Meteo for its weather; it never uses your location.'}</p><div><input id="wxcity" placeholder="City" value="${esc(city)}" spellcheck="false" autocomplete="off" maxlength="80"><button class="btn primary">Show</button></div></form>`
@@ -492,11 +496,11 @@
   }
   function countOne(n) {
     if (!n || still()) return
-    const to = +n.dataset.n; if (!to) { n.textContent = '0'; return }
+    const to = +n.dataset.n; n.textContent = '0'; if (!to) return
     // counts up on the wall clock (an ease-out with a tiny overshoot), so a slow frame never leaves it short
-    const t0 = performance.now(), dur = 1100
+    const t0 = performance.now(), dur = 1300
     const step = now => {
-      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3)
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 4)
       n.textContent = Math.round(to * e).toLocaleString('en-US')
       if (k < 1 && n.isConnected) requestAnimationFrame(step)
     }
@@ -723,7 +727,7 @@
     return `<i class="wpsw wp-${isThemeKey(k) ? 'aurora' : k}${isThemeKey(k) ? ' lqsw' : ''}"></i>`
   }
   // the wallpaper layer cross-fades to the next one
-  // Sky follows the hour: Glow at dawn, Aurora by day, Dusk in the evening, Nebula at night
+  // Day and night follows the hour: Umber at dawn, Linen by day, Dusk in the evening, Ink at night
   const skyFor = (h = new Date().getHours()) => h >= 5 && h < 9 ? 'sunset' : h >= 9 && h < 17 ? 'aurora' : h >= 17 && h < 20 ? 'dusk' : 'nebula'
   async function paintWallpaper(fade) {
     const ntp = qs('#ntp'); if (!ntp) return
@@ -746,6 +750,48 @@
     document.querySelectorAll('[data-wp="theme"] i').forEach(i => { i.outerHTML = swatch('theme') })
     if (wp === 'custom' && img && !H.private) bg.style.backgroundImage = `url('${img}')`
     if (old && fade && !still()) { bg.classList.add('fadein'); old.after(bg); setTimeout(() => old.remove(), 700) } else { if (old) old.replaceWith(bg); else ntp.prepend(bg) }
+    paintBanner(ntp, bg, wp === 'custom' && img && !H.private ? img : '')
+  }
+
+  // 4.5.1: the background is one calm tone (the average of the wallpaper's colours) and the banner is that same tone a
+  // little darker, with ink or paper type, whichever reads. A photo wallpaper gives its average colour.
+  function paintBanner(ntp, bg, img) {
+    // the accent can change while the page is open (Settings, another window): the tone is worked out again then
+    if (!paintBanner.watch) {
+      let last = document.documentElement.style.getPropertyValue('--accent')
+      paintBanner.watch = new MutationObserver(() => {
+        const now = document.documentElement.style.getPropertyValue('--accent'); if (now === last) return; last = now
+        const n = qs('#ntp'), b = n && [...n.querySelectorAll('.ntp-bg')].pop(); if (!n || !b || !b.classList.contains('flat')) return
+        b.classList.remove('flat'); paintBanner(n, b, '')
+      })
+      paintBanner.watch.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+    }
+    const set = c => {
+      if (!c || !window.lumaOf) return
+      const m = c.match(/[\d.]+/g).map(Number), L = lumaOf(c)
+      const mix = (t, k) => m.slice(0, 3).map((v, i) => Math.round(v + (t[i] - v) * k))
+      const b = L < 0.03 ? mix([255, 255, 255], 0.08) : mix([0, 0, 0], 0.12)
+      const ban = `rgb(${b.join(', ')})`, light = lumaOf(ban) > 0.22
+      const st = ntp.style
+      if (!img) st.setProperty('--ntp-flat', c); else st.removeProperty('--ntp-flat')
+      st.setProperty('--ban', ban)
+      st.setProperty('--ban-fg', light ? '#15130f' : '#f4efe5')
+      st.setProperty('--ban-fg2', light ? 'rgba(21, 19, 15, .7)' : 'rgba(244, 239, 229, .72)')   // 4.6.4: was .62 / .64, 4.52:1 on the light banner
+      st.setProperty('--ban-line', light ? 'rgba(21, 19, 15, .16)' : 'rgba(244, 239, 229, .2)')
+      ntp.classList.toggle('ban-light', light); ntp.classList.toggle('ban-dark', !light)
+      ntp.classList.toggle('bg-light', L > 0.3); ntp.classList.toggle('bg-dark', L <= 0.3)
+      if (!img) bg.classList.add('flat')
+    }
+    if (img) {
+      const im = new Image(); im.onload = () => { try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, bb = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; bb += d[i + 2] } const n = d.length / 4; set(`rgb(${Math.round(r / n * .7)}, ${Math.round(gg / n * .7)}, ${Math.round(bb / n * .7)})`) } catch { set('rgb(21, 19, 15)') } }
+      im.onerror = () => set('rgb(21, 19, 15)'); im.src = img; return
+    }
+    // 4.6.4: read the tone with the page's own light or dark, not the last one: .bg-light / .bg-dark pin the tokens
+    // the background is drawn from, so leaving them on kept a paper New Tab paper after the browser went dark. They
+    // come off and go back on in the same task, so nothing paints in between.
+    ntp.classList.remove('bg-light', 'bg-dark'); bg.classList.remove('flat')
+    const cs = getComputedStyle(bg)
+    set(window.flatColor ? flatColor(cs.backgroundImage + ' ' + cs.backgroundColor, getComputedStyle(document.documentElement).backgroundColor) : null)
   }
 
   // ---------------------------------------------------------------- search with suggestions
@@ -850,7 +896,7 @@
     <div id="wlist">${all.map(id => `<div class="drow wrow"><label class="wr-top"><span><em style="--ic:oklch(from var(--accent) l c calc(h + ${WIDGETS[id].hue}))">${ic(WIDGETS[id].icon)}</em>${esc(WIDGETS[id].name)}</span><span class="switch"><input type="checkbox" data-wsw="${id}" ${widgetOn(id) ? 'checked' : ''}><span></span></span></label><div class="wsz" aria-label="Size of ${esc(WIDGETS[id].name)}">${SIZES.map(([n, l]) => `<button data-wsz="${id}" data-v="${n}" class="${spanOf(id) === n ? 'on' : ''}">${l}</button>`).join('')}</div></div>`).join('')}</div>
     <label class="dfield ${widgetOn('weather') ? '' : 'hidden'}" id="wxrow"><span>Weather city</span><input id="hmcity" placeholder="City" maxlength="80" value="${esc(S.ntpWeather || '')}" spellcheck="false" autocomplete="off"></label>
     <div class="dl">Keys</div>
-    <div class="dkeys"><span><kbd>/</kbd>Search</span><span><kbd>${cmdKey()} K</kbd>Command bar</span><span><kbd>${PLATFORM === 'darwin' ? 'Option' : 'Alt'} 1-9</kbd>Open a shortcut</span><span><kbd>Arrows</kbd>Move a widget by its grip</span></div>
+    <div class="dkeys"><span><kbd>/</kbd>Search</span><span>${LKeys.caps('Cmd K')}Command bar</span><span>${LKeys.caps('Option 1-9')}Open a shortcut</span><span><kbd>Arrows</kbd>Move a widget by its grip</span></div>
     <button class="btn dreset" id="hmreset">${ICONS.reload}Reset the layout</button>
   </aside>`
   }
@@ -1054,14 +1100,14 @@
           ${p ? `<span class="hm-badge" data-in>${ICONS.mask}Private window</span>` : `<p class="hm-date" id="date" data-in></p>`}
           ${p ? `<h1 class="hm-greet" id="greet" data-in>Browse <em>privately</em></h1>` : `<h1 class="hm-greet" id="greet" data-in></h1>`}
           <p class="hm-sub" id="hsub" data-in></p>
-          ${p ? '' : `<div class="hm-acts" id="acts"><button class="hm-act pri" data-act="ask" style="--i:0">${ICONS.sparkle}Ask Lumen</button><button class="hm-act" data-act="cmd" style="--i:1" aria-label="Command bar, ${cmdKey()} K">${ICONS.search}<kbd>${cmdKey()}</kbd><kbd>K</kbd></button><button class="hm-act" data-act="focus" style="--i:2">${ic('hourglass')}Focus</button><a class="hm-act" href="lumen://readlater" style="--i:3">${ICONS.book}Read later</a></div>`}
+          ${p ? '' : `<div class="hm-acts" id="acts"><button class="hm-act pri" data-act="ask" style="--i:0">${ICONS.sparkle}Ask Lumen</button><button class="hm-act" data-act="cmd" style="--i:1" title="Command bar (${LKeys.text('Cmd K')})">${ICONS.search}Commands</button><button class="hm-act" data-act="focus" style="--i:2">${ic('hourglass')}Focus</button><a class="hm-act" href="lumen://readlater" style="--i:3">${ICONS.book}Read later</a></div>`}
         </div>
       </header>
       <div class="hm-sbox" data-in><form class="hm-search hm-lq" id="sf" role="search">
         <span class="hm-sic">${ICONS.search}</span>
         <input id="q" autofocus placeholder="${p ? 'Search privately' : 'Search ' + esc(eng)} or type an address" spellcheck="false" autocomplete="off" aria-label="Search or type an address">
         <button type="button" class="hm-eng" id="keng" title="Search engine" aria-haspopup="listbox"><span>${esc(eng)}</span>${XI.chev}</button>
-        <button type="button" class="hm-k" id="kcmd" title="Open the command bar">${cmdKey()} K</button>
+        <button type="button" class="hm-k" id="kcmd" title="Open the command bar" aria-label="${LKeys.text('Cmd K')}">${LKeys.caps('Cmd K')}</button>
         <button type="button" class="hm-ask" id="kask" title="Ask Lumen AI">${ICONS.sparkle}<span>Ask</span></button>
       </form><div class="hm-sug hm-glass" id="sug" role="listbox"></div><div class="hm-engs hm-glass" id="engs" role="listbox" aria-label="Search engine"></div></div>
       <section class="hm-pulse" id="pulse" aria-label="Your day">
@@ -1126,12 +1172,17 @@
         if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code)) { const s2 = H.sites[+e.code.slice(5) - 1]; if (s2) { e.preventDefault(); L.invoke('navigate', s2.url) } }
       })
     }
-    if (window.ResizeObserver) { let w = g.clientWidth; new ResizeObserver(() => { if (g.clientWidth !== w) { w = g.clientWidth; layout() } }).observe(g) }
+    // 4.6: the re-layout waits for the next frame, so changing the grid inside the observer can never start a
+    // ResizeObserver loop (it did when the scroll bar came and went with the new layout)
+    if (window.ResizeObserver) { let w = g.clientWidth, q = 0; new ResizeObserver(() => { if (q) return; q = requestAnimationFrame(() => { q = 0; if (g.clientWidth !== w) { w = g.clientWidth; layout() } }) }).observe(g) }
     // (no glass droplet following the cursor here: a lens over moving content costs every frame)
     // the entrance plays once; after it nothing on the page moves on its own
     setTimeout(() => { const h = qs('#hero'); if (h) h.classList.remove('enter'); if (g) g.classList.remove('enter') }, 2600)
     if (!newTab.rs) { newTab.rs = true; let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { if (qs('#clock')) buildClock() }, 200) }) }
-    matchMedia('(prefers-color-scheme: dark)').onchange = () => { if (qs('#ntp')) paintWallpaper(false) }
+    // 4.6.4: the light or dark switch repaints the background and the banner at once. The query list is kept (an
+    // unreferenced MediaQueryList can be collected, and its handler with it, which left the New Tab in paper after
+    // the browser went dark), and the repaint waits a frame so the new colours are already in the styles it reads.
+    if (!newTab.mq) { newTab.mq = matchMedia('(prefers-color-scheme: dark)'); newTab.mq.addEventListener('change', () => requestAnimationFrame(() => { if (qs('#ntp')) paintWallpaper(false) })) }
     if (!newTab.th && L.onSettings) { newTab.th = true; L.onSettings(s => { if (qs('#ntp') && isThemeKey(H.wp) && themeSig() !== H.themeSeen) paintWallpaper(true); if (s && qs('#ntp')) { S.ntpBanner = s.ntpBanner; applyHeroLayout() } }) }
   }
 

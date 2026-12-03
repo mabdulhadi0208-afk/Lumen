@@ -10,7 +10,7 @@
      Restarting turns the card into the restart screen, a title sequence: deep ink with an accent nebula, the icon in
      a glass orb, the new number at monument size, a watermark glyph the size of the screen, and a rail along the
      bottom that walks through install, swap and restart. Just before Lumen quits it all folds into a point of light;
-     the relaunched window opens on that same frame (Intro.arrive in ui/intro.js), so the restart never shows grey.
+     since 4.6.13 the relaunched window opens straight onto the browser (no arrival animation: the owner removed the intro).
      With reduced motion it is the same glass, still. */
   :root{--accent:#5b8cff;--a2:oklch(from var(--accent) calc(l - .02) c calc(h + 40));--a3:oklch(from var(--accent) calc(l + .04) c calc(h + 95));
     --nova:linear-gradient(135deg,var(--accent),var(--a2) 55%,var(--a3));
@@ -587,6 +587,231 @@
   @keyframes drop4422{0%{transform:translateY(-38%);opacity:0}55%{transform:translateY(6%) scaleY(.92);opacity:1}100%{transform:none;opacity:1}}
 
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important;transition:none !important}}
+
+  /* =================================================================== Lumen 4.5: Maison
+     The update card as an editorial cover: a noir panel on the left with the new number set huge in the display serif
+     (Instrument Serif) and a gold kicker, warm paper (or deep ink) on the right with a serif title, a hairline version
+     rail, numbered notes and pill buttons that fill with colour from where the pointer comes in. No blur, no glows, no
+     aurora, no glints: one hairline and one modest shadow, so nothing can ghost. It moves once, when it has news (it
+     lands, the download fills, it finishes), and then holds still.
+     Restarting is a title card: noir from edge to edge, the number at monument size in the serif, a thin ring that
+     fills round the icon, and a hairline rail that walks through Install, Swap in and Restart. It ends in a soft fade
+     to paper light, the frame the relaunched window opens on. Only transform and opacity animate. */
+  @font-face{font-family:"Geist";src:url("fonts/geist.woff2") format("woff2");font-weight:100 900;font-display:block}
+  @font-face{font-family:"Instrument Serif";src:url("fonts/instrument-serif.woff2") format("woff2");font-weight:400;font-display:block}
+  @font-face{font-family:"Instrument Serif";src:url("fonts/instrument-serif-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:block}
+  :root{--m-bg:#f6f3ed;--m-bg2:#eeeae1;--m-bg3:#e4ded2;--m-card:#fcfbf8;--m-fg:#15130f;--m-fg2:#5d574c;--m-fg3: #67615a;--m-line:rgba(21,19,15,.1);--m-line2:rgba(21,19,15,.2);
+    --m-solid:#15130f;--m-on-solid:#f6f3ed;--m-noir:#15130f;--m-on-noir:#f4efe5;--m-noir2:rgba(244,239,229,.62);--m-noir-line:rgba(244,239,229,.16);--m-gold:#cfc5b2;--m-ease:cubic-bezier(.2,.8,.2,1);
+    --serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;--sans:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+    --base:var(--m-card);--fg:var(--m-fg);--fg2:var(--m-fg2);--fg3:var(--m-fg3);--line:var(--m-line);--head:var(--serif)}
+  @media (prefers-color-scheme:dark){:root{--m-bg:#0d0c0a;--m-bg2:#1b1916;--m-bg3:#26231f;--m-card:#131210;--m-fg:#f2eee5;--m-fg2:#aba495;--m-fg3: #938d80;--m-line:rgba(242,238,229,.1);--m-line2:rgba(242,238,229,.2);
+    --m-solid:#f2eee5;--m-on-solid:#0d0c0a;--m-noir:#1b1916}}
+  html,body{font-family:var(--sans)}
+  *,*::before,*::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;text-shadow:none!important}
+  .card{border-radius:14px;background:var(--m-card);box-shadow:inset 0 0 0 1px var(--m-line),0 14px 34px -18px rgba(21,19,15,.45);animation:mland .6s var(--m-ease) both}
+  @media (prefers-color-scheme:dark){.card{box-shadow:inset 0 0 0 1px var(--m-line),0 14px 34px -16px rgba(0,0,0,.85)}}
+  @keyframes mland{from{transform:translateY(-8px) scale(.985);opacity:0}to{transform:none;opacity:1}}
+  .card::before,.card::after{display:none}
+  .bg,.bezel,.sheen,.kb,.edge,.pool,.wm,.plb,.porb,.tap43,.edge44,.art,.psw,.card .art,.card:not(.has-big) .art{display:none!important}
+  /* the cover */
+  .poster{background:var(--m-noir)!important;color:var(--m-on-noir);border-radius:14px 0 0 14px;box-shadow:none!important;width:188px}
+  .poster::before,.poster::after,.pin::before,.pin::after{display:none!important}
+  .error .poster{background:#3a1015!important}
+  .pin{padding:18px 18px 14px 20px}
+  .ic{background:transparent!important;box-shadow:none!important;filter:none!important}
+  .ic::before,.ic::after,.poster .ic::before,.poster .ic::after,.pv::before,.pv::after,.t::before,.t::after,.top::before,.top::after,.in::before,.in::after{display:none!important}
+  .poster .ic{filter:none!important;box-shadow:none!important}
+  .ic img{filter:none!important;box-shadow:none!important}
+  .ic .ring .bgc{stroke:var(--m-noir-line)!important}
+  .ic .ring .fg{stroke:var(--m-gold)!important;filter:none!important}
+  .pv small{font:500 9.5px var(--sans)!important;letter-spacing:.22em!important;text-transform:uppercase;color:var(--m-gold)!important;background:none!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}
+  .pv small::before,.pv small::after{display:none!important}
+  .bignum,.card .bignum{position:relative!important;right:auto!important;top:auto!important;font:400 96px/.9 var(--serif)!important;letter-spacing:-.02em!important;opacity:1!important;
+    color:var(--m-on-noir)!important;background:none!important;-webkit-text-fill-color:var(--m-on-noir)!important;filter:none!important;animation:mnum .9s .12s var(--m-ease) both!important}
+  .bignum.l4{font-size:78px!important}.bignum.l5{font-size:62px!important}
+  .bignum::before,.bignum::after{display:none!important}
+  @keyframes mnum{from{transform:translateY(14px);opacity:0}}
+  .pf .lnk{color:var(--m-noir2)!important;font:400 11.5px var(--sans)!important;background:none!important;box-shadow:none!important}
+  .pf .lnk:hover{color:var(--m-on-noir)!important}
+  .chip{background:transparent!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important;color:var(--m-fg2)!important;font:500 11px var(--sans)!important;-webkit-text-fill-color:currentColor!important}
+  .chip::before,.chip::after{display:none!important}
+  .pf .chip.ok{box-shadow:inset 0 0 0 1px var(--m-noir-line)!important;color:var(--m-gold)!important}
+  /* the page */
+  .in{background:none!important}
+  .t .kick{font:500 9.5px var(--sans)!important;letter-spacing:.2em!important;text-transform:uppercase;color:var(--m-fg3)!important;background:none!important;-webkit-text-fill-color:currentColor!important}
+  .t .kick::before,.t .kick::after{display:none!important}
+  .error .t .kick{color:#b8323f!important}
+  .t b,#title{font-family:var(--serif)!important;font-weight:400!important;font-size:31px;letter-spacing:-.005em!important;line-height:1.05!important;color:var(--m-fg)!important;background:none!important;-webkit-text-fill-color:var(--m-fg)!important}
+  .t small{color:var(--m-fg2)!important;font:400 12px var(--sans)!important}
+  .gl,.x,.ver,.np{background:transparent!important;box-shadow:none!important;filter:none!important}
+  .gl::before,.gl::after,.x::before,.x::after,.ver::before,.ver::after,.np::before,.np::after{display:none!important}
+  .x{color:var(--m-fg2)!important;box-shadow:inset 0 0 0 1px var(--m-line)!important;border-radius:999px!important}
+  .x:hover{color:var(--m-fg)!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important}
+  .ver{border-top:1px solid var(--m-line)!important;border-bottom:1px solid var(--m-line)!important;border-radius:0!important}
+  .ver .chip:last-of-type,#to{background:var(--m-solid)!important;color:var(--m-on-solid)!important;box-shadow:none!important}
+  .bar{background:var(--m-bg3)!important;box-shadow:none!important;height:3px!important;border-radius:3px!important;overflow:hidden}
+  .bar::before,.bar::after,.bar i::before,.bar i::after{display:none!important}
+  .bar i,#fill{background:var(--m-fg)!important;box-shadow:none!important;filter:none!important}
+  .arrow{color:var(--m-fg3)!important}
+  .nh,#nh{font:500 9.5px var(--sans)!important;letter-spacing:.2em!important;text-transform:uppercase;color:var(--m-fg3)!important;background:none!important;-webkit-text-fill-color:currentColor!important}
+  .nh::before,.nh::after{display:none!important}
+  .nh em{font:italic 400 13px var(--serif)!important;letter-spacing:0!important;text-transform:none;color:var(--m-fg3)!important}
+  .notes{counter-reset:mn}
+  .notes li{counter-increment:mn;color:var(--m-fg)!important;font:400 12.5px var(--sans)!important;background:none!important;box-shadow:inset 0 -1px 0 var(--m-line)!important;border-radius:0!important;transition:transform .5s var(--m-ease)!important;animation:mli .6s var(--m-ease) both}
+  .notes li:hover{background:none!important}
+  .notes li::before{content:counter(mn,decimal-leading-zero)!important;background:none!important;box-shadow:none!important;color:var(--m-fg3)!important;font:italic 400 14px/1 var(--serif)!important;
+    display:grid!important;place-items:center!important;animation:none!important;-webkit-text-fill-color:currentColor!important;border:0!important}
+  .notes li::after{display:none!important}
+  @keyframes mli{from{transform:translateX(-8px);opacity:0}}
+  .meta,#m1,#m2,.lft{color:var(--m-fg3)!important;font-family:var(--sans)!important}
+  /* buttons: an ink pill and a hairline pill; colour flows up into them from the pointer */
+  .btn,.row .lnk{position:relative;overflow:hidden;isolation:isolate;contain:paint;border-radius:999px!important;font:500 13px var(--sans)!important;letter-spacing:0!important;filter:none!important;animation:none!important;
+    transition:color var(--flow-flip-out) var(--flow-ease),box-shadow var(--flow-out) var(--flow-ease)!important}
+  .btn{background:var(--m-solid)!important;color:var(--m-on-solid)!important;box-shadow:none!important}
+  .row .lnk{background:transparent!important;color:var(--m-fg)!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important}
+  .btn::after,.row .lnk::after{display:none!important}
+  .btn::before,.row .lnk::before{content:""!important;display:block!important;position:absolute!important;z-index:-1!important;left:var(--fx,50%)!important;top:var(--fy,100%)!important;inset:auto!important;width:260%!important;height:auto!important;aspect-ratio:1;min-width:120px;
+    border-radius:50%!important;pointer-events:none;background:var(--accent)!important;opacity:1!important;filter:none!important;mask:none!important;-webkit-mask:none!important;animation:none!important;transform:translate(-50%,-50%) scale(0)!important;transition:transform var(--flow-out) var(--flow-ease)!important}
+  .btn::before{left:var(--fx,50%)!important;top:var(--fy,100%)!important}
+  .row .lnk::before{background:var(--m-solid)!important;left:var(--fx,50%)!important;top:var(--fy,100%)!important}
+  .btn:hover::before,.row .lnk:hover::before{transform:translate(-50%,-50%) scale(1)!important;transition:transform var(--flow-in) var(--flow-ease)!important}
+  /* 4.6.1: slower, so you see it flow: in over .7 s, out over .45 s; the label flips at about 30% of the fill */
+  :root{--flow-in: .7s; --flow-out: .45s; --flow-ease: cubic-bezier(.2, .8, .2, 1); --flow-flip: .16s; --flow-flip-at: .06s; --flow-flip-out: .2s;}
+  :where(.btn,.row .lnk):hover{transition:color var(--flow-flip) ease var(--flow-flip-at),box-shadow var(--flow-in) var(--flow-ease)!important}
+  :where(.btn,.row .lnk):hover *{transition-property:transform,opacity!important}
+  @media (prefers-reduced-motion:reduce){:root{--flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s;}}
+  .btn:hover{color:#fff!important}
+  .row .lnk:hover{color:var(--m-on-solid)!important;box-shadow:inset 0 0 0 1px var(--m-solid)!important}
+  .error .btn{background:#a8323f!important;color:#fff!important}
+  #fx b{background:var(--m-gold)!important;box-shadow:none!important}
+  /* the restart title card */
+  .curtain{background:var(--m-noir)!important;color:var(--m-on-noir)!important}
+  @media (prefers-color-scheme:dark){.curtain{background:#0b0a08!important}}
+  .pglow,.cpool,.cart,.curtain::before,.curtain::after,.curtain .neb2,.curtain .beam41,.curtain .rays,.curtain .streak,.curtain .rings,.curtain .ana,.curtain .pt,.chud .cmk,.chud .sw,.crown,.cwipe{display:none!important}
+  .chud .sl,.ccred{font:500 10px var(--sans)!important;letter-spacing:.22em!important;text-transform:uppercase;color:var(--m-noir2)!important;background:none!important;-webkit-text-fill-color:currentColor!important}
+  .ccred i,.chud .sl::before{display:none!important}
+  .corb{background:transparent!important;box-shadow:none!important;filter:none!important}
+  .corb::before,.corb::after{display:none!important}
+  .corb .bgc{stroke:var(--m-noir-line)!important;stroke-width:1!important}
+  .corb .fg{stroke:var(--m-gold)!important;stroke-width:1.5!important;filter:none!important}
+  .corb img{filter:none!important;box-shadow:none!important}
+  .ck,#ck{font:500 10px var(--sans)!important;letter-spacing:.24em!important;text-transform:uppercase;color:var(--m-gold)!important;background:none!important;-webkit-text-fill-color:currentColor!important}
+  .cbig,#cbig{font:400 clamp(120px,36vh,380px)/.86 var(--serif)!important;letter-spacing:-.02em!important;background:none!important;color:var(--m-on-noir)!important;-webkit-text-fill-color:var(--m-on-noir)!important;filter:none!important}
+  .cbig::before,.cbig::after{display:none!important}
+  .curtain b,#ctitle{font:italic 400 34px/1.1 var(--serif)!important;letter-spacing:0!important;color:var(--m-noir2)!important;background:none!important;-webkit-text-fill-color:currentColor!important}
+  .curtain small{color:var(--m-noir2)!important;font-family:var(--sans)!important}
+  .cv .chip{color:var(--m-noir2)!important;box-shadow:inset 0 0 0 1px var(--m-noir-line)!important}
+  .cv .chip:last-of-type{color:var(--m-noir)!important;background:var(--m-on-noir)!important;box-shadow:none!important}
+  .rail{border-top:1px solid var(--m-noir-line)!important;background:none!important;box-shadow:none!important}
+  .rail::before,.rail::after{display:none!important}
+  .rail .rl{background:none!important;box-shadow:none!important}
+  .rail .rl i,#rfill{background:var(--m-gold)!important;box-shadow:none!important;filter:none!important}
+  .rail span{font:500 10px var(--sans)!important;letter-spacing:.2em!important;text-transform:uppercase;color:var(--m-noir2)!important;opacity:.55}
+  .rail span.on{color:var(--m-on-noir)!important;opacity:1}
+  .rail span::before,.rail span::after{background:var(--m-gold)!important;box-shadow:none!important}
+  .curtain .flash{background:#f6f3ed!important}
+  @media (prefers-reduced-motion:reduce){.card,.bignum,.notes li,.btn::before,.row .lnk::before{animation:none!important;transition:none!important}}
+
+  /* =================================================================== Lumen 4.6: the update card, finished
+     The cover now tells you where the update is: Download, Verify, Install and Restart run down the noir panel, each
+     done step ticks off in gold and the current one is set in paper with a short rule that grows in (transform only).
+     While it downloads, the percent counts up under the number in the serif. Return does the main thing (Update now,
+     Restart now, Try again, Done) and Esc is Later; the footer says so. The card no longer tilts under the pointer:
+     it lands once and holds still. */
+  .stp{list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;counter-reset:st}
+  .stp li{counter-increment:st;display:flex;align-items:center;gap:9px;font:500 9.5px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--m-noir2);opacity:.38;transition:opacity .42s var(--m-ease),color .42s var(--m-ease)}
+  .stp li::before{content:counter(st,decimal-leading-zero);font:italic 400 12px/1 var(--serif);letter-spacing:0;width:16px;color:inherit}
+  .stp li::after{content:"";height:1px;width:22px;background:currentColor;transform:scaleX(0);transform-origin:0 50%;transition:transform .5s var(--m-ease)}
+  .stp li.done{color:var(--m-gold);opacity:.95}
+  .stp li.done::after{transform:scaleX(.35)}
+  .stp li.now{color:var(--m-on-noir);opacity:1}
+  .stp li.now::after{transform:scaleX(1)}
+  .card.uptodate .stp,.card.checking .stp{display:none}
+  .ppct{font:italic 400 20px/1 var(--serif);color:var(--m-gold);height:0;opacity:0;transform:translateY(6px);transition:opacity .4s var(--m-ease),transform .4s var(--m-ease);font-variant-numeric:tabular-nums}
+  .downloading .ppct{height:auto;margin-top:6px;opacity:1;transform:none}
+  .available #m2,.ready #m2{display:block}
+  .lft{overflow:hidden}#m2{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .hint{display:inline-flex;align-items:center;gap:5px;font:400 11px var(--sans);color:var(--m-fg3)}
+  .hint kbd{font:500 10px var(--sans);padding:2px 5px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--m-line2);color:var(--m-fg2);background:none}
+  @media (prefers-reduced-motion:reduce){.stp li,.stp li::after,.ppct{transition:none!important}}
+  /* 4.6.1 (audit L-04, L-12): while the update downloads, Later is the filled button and Cancel download a quiet text
+     button; the verified check is ink with an emerald tick, never bright blue (a long note keeps its full text as its title) */
+  .dl-busy #go{background:transparent!important;color:var(--m-fg2)!important;box-shadow:none!important;padding:0 12px!important}
+  .dl-busy #go::before{background:var(--m-tint,rgba(21,19,15,.06))!important}
+  .dl-busy #go:hover{color:var(--m-fg)!important}
+  .dl-busy #later{background:var(--m-solid)!important;color:var(--m-on-solid)!important;box-shadow:none!important}
+  .dl-busy #later::before{background:color-mix(in srgb,var(--accent) 72%,#000)!important}
+  .dl-busy #later:hover{color:#fff!important}
+  .chip.ok,.verified .chip.ok{background:transparent!important;background-image:none!important;color:var(--m-fg)!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important;text-shadow:none!important}
+  .chip.ok svg{color:#1f6b52!important}
+  /* 4.6.2: calmer and clearer. The note list's highlight glides from note to note (ui/glide.js) instead of each note
+     shifting on its own, every note sits on one left edge, the change count is a hairline pill in the sans, the
+     progress bar is a crisp hairline with quarter ticks and a paper head, and the restart rail is ink and paper with
+     its marker gliding along the track (no glows). Transform and opacity only. */
+  .notes{position:relative;isolation:isolate}
+  .notes li,.notes li:hover{transform:none!important;position:relative;z-index:1}
+  .notes .lg-glide{position:absolute;left:0;top:0;z-index:0;pointer-events:none;opacity:0;border-radius:6px;background:color-mix(in srgb,var(--m-fg) 7%,transparent);transition:opacity .18s var(--m-ease)}
+  .nh em,#nc{font:500 10.5px/1 var(--sans)!important;font-style:normal!important;letter-spacing:.02em!important;color:var(--m-fg2)!important;background:transparent!important;box-shadow:inset 0 0 0 1px var(--m-line2)!important;padding:4px 8px!important;border-radius:999px!important}
+  .notes li::before{font:500 10.5px/1 var(--sans)!important;font-style:normal!important;font-variant-numeric:tabular-nums;color:var(--m-fg3)!important;top:0!important;transform:none!important;height:auto!important;line-height:inherit!important;width:20px!important;text-align:left!important;display:block!important}
+  .bar{position:relative;overflow:visible!important;height:2px!important;background:var(--m-line2)!important}
+  .bar::after{content:'';position:absolute;inset:-3px 0;pointer-events:none;background:linear-gradient(90deg,transparent calc(25% - .5px),var(--m-line2) calc(25% - .5px) calc(25% + .5px),transparent calc(25% + .5px) calc(50% - .5px),var(--m-line2) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px) calc(75% - .5px),var(--m-line2) calc(75% - .5px) calc(75% + .5px),transparent calc(75% + .5px))}
+  .bar i{background:var(--m-fg)!important;box-shadow:none!important;overflow:visible!important}
+  .bar i::after{content:''!important;display:block!important;position:absolute!important;right:-5px!important;left:auto!important;top:50%!important;bottom:auto!important;width:10px!important;height:10px!important;margin-top:-5px;border-radius:50%!important;background:var(--m-card,#fcfbf8)!important;box-shadow:inset 0 0 0 1.5px var(--m-fg)!important;opacity:1!important;animation:none!important}
+  .bar i::before{display:none!important}
+  .rail span.on{color:var(--m-on-noir,#f4efe5)!important;text-shadow:none!important}
+  .rail span::before{box-shadow:inset 0 0 0 1px var(--m-noir-line,rgba(244,239,229,.25))!important;background:none!important;transform:none!important}
+  .rail span.on::before{background:var(--m-on-noir,#f4efe5)!important;box-shadow:none!important}
+  .rl{height:2px!important;background:var(--m-noir-line,rgba(244,239,229,.18))!important;overflow:visible!important}
+  .rl i{background:var(--m-on-noir,#f4efe5)!important;box-shadow:none!important;overflow:visible}
+  .rl i::after{display:none!important}
+  /* 4.6.3: tidier. The note numbers sit on the same line as their words (their font shorthand had squashed the line
+     height, so they floated above it), the speed line under the title has room before the version rule, and the notes and the version rule rise in after the title. */
+  .notes li{line-height:26px!important}
+  .notes li::before{line-height:26px!important;height:26px!important;top:0!important}
+  #sub{display:block;margin-bottom:6px}
+  .ver.gl{margin-top:4px}
+  @keyframes u463{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .ver.gl,.nh{animation:u463 .6s var(--m-ease) both}.nh{animation-delay:.08s}
+  @media (prefers-reduced-motion:reduce){.ver.gl,.nh{animation:none}}
+  /* 4.6.4: light and dark, on cue. When the theme changes while the card is up, the card does not snap: its paper or
+     ink, its words and its hairlines cross-fade over .42 s (class retheme, set for the length of the fade only), and
+     the card gives a small breath so the change reads as deliberate. */
+  .retheme .card,.retheme .card *{transition:background-color .42s var(--m-ease),color .42s var(--m-ease),border-color .42s var(--m-ease),box-shadow .42s var(--m-ease),-webkit-text-fill-color .42s var(--m-ease)!important}
+  @keyframes u464{0%{transform:none}40%{transform:scale(.992)}100%{transform:none}}
+  @media (prefers-reduced-motion:no-preference){.retheme .card{animation:mland .6s var(--m-ease) both,u464 .52s var(--m-ease)}}
+  @media (prefers-reduced-motion:reduce){.retheme .card,.retheme .card *{transition:none!important}}
+  /* 4.6.5: the notes arrive one after another (a short cascade instead of all at once), and each number chip lands
+     with a small scale. Transform and opacity only, once. */
+  @keyframes u465{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){
+    .notes li:nth-child(2){animation-delay:.07s}.notes li:nth-child(3){animation-delay:.14s}.notes li:nth-child(4){animation-delay:.21s}.notes li:nth-child(5){animation-delay:.28s}.notes li:nth-child(n+6){animation-delay:.35s}
+    .notes li::before{animation:u465 .5s cubic-bezier(.3,1.3,.5,1) .2s both}
+  }
+  /* 4.6.6: the version line and the progress settle in after the card lands (a short rise), so the card reads top to
+     bottom. Transform and opacity only, once. */
+  @keyframes u466{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){.ver.gl{animation:u466 .7s cubic-bezier(.16,1,.3,1) .12s both}}
+  /* 4.6.7: the action buttons rise with a short stagger and the close button arrives last, so the card settles
+     from the headline down. Transform and opacity only, once, and only before they land (backwards fill), so the
+     press springs keep the buttons afterwards. */
+  @keyframes u467{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){.row>button{animation:u467 .55s cubic-bezier(.16,1,.3,1) .22s backwards}.row>button+button{animation-delay:.3s}#close{animation:u467 .55s cubic-bezier(.16,1,.3,1) .4s backwards}}
+  /* 4.6.8: the card only opens when asked for (What's new from the Update button, or Check for Updates), so it reads
+     like a page you chose to open: the notes rise one after another under the headline. Transform and opacity only,
+     once, before they land (backwards fill). */
+  @keyframes u468{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){.notes li{animation:u468 .6s cubic-bezier(.16,1,.3,1) backwards}.notes li:nth-child(2){animation-delay:.06s}.notes li:nth-child(3){animation-delay:.12s}.notes li:nth-child(4){animation-delay:.18s}.notes li:nth-child(5){animation-delay:.24s}.notes li:nth-child(6){animation-delay:.3s}}
+  /* 4.6.10: the card settles as it opens: it comes in a touch larger and eases down to its size, so opening it from the
+     Update button's menu feels like it was placed there. Transform and opacity only, once. */
+  @keyframes u4610{from{opacity:0;transform:scale(1.025)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){body>.card{animation:mland .6s var(--m-ease) both,u4610 .6s cubic-bezier(.16,1,.3,1) both}}
+  /* 4.6.11: the notes come up in step with the card: each line rises a little after the one before, and the version
+     chip lands last with a small settle, so the card reads top to bottom as it opens. Transform and opacity only, once. */
+  @keyframes u4611{0%{opacity:0;transform:translateY(4px) scale(.94)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:no-preference){.notes li:nth-child(n+7){animation:u468 .6s cubic-bezier(.16,1,.3,1) .36s backwards}.chip.v{animation:u4611 .7s cubic-bezier(.16,1,.3,1) .32s backwards}}
+  /* 4.6.12: the progress bar fills with a soft ease, so a download in progress reads as moving smoothly rather than in
+     steps. */
+  @media (prefers-reduced-motion:no-preference){#fill,#edge{transition:width .5s cubic-bezier(.16,1,.3,1)}}
 </style></head><body>
 <svg class="defs" aria-hidden="true"><defs id="defs"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset=".55" style="stop-color:var(--a2)"/><stop offset="1" style="stop-color:var(--a3)"/></linearGradient></defs></svg>
 <div class="card" id="card">
@@ -598,8 +823,9 @@
     <i class="tap43" aria-hidden="true"></i><i class="edge44" aria-hidden="true"></i>
     <div class="pin">
       <div class="ic"><img id="icon" src="../pages/icon-default.png" alt=""><svg class="ring" viewBox="0 0 64 64"><rect class="bgc" x="2" y="2" width="60" height="60" rx="21"/><rect class="fg" id="arc" x="2" y="2" width="60" height="60" rx="21" pathLength="226"/></svg><span class="badge"><svg viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg></span></div>
+      <ol class="stp" id="stp" aria-label="Update steps"><li data-s="get">Download</li><li data-s="check">Verify</li><li data-s="ready">Install</li><li data-s="go">Restart</li></ol>
       <div class="art" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v9m-4-4 4 4 4-4"/><path d="M4.5 12a7.5 7.5 0 0 1 4-6.6" opacity=".5"/></svg></div>
-      <div class="pv"><small>Lumen</small><div class="bignum" id="bignum"></div><div class="psw"><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="pv"><small>Lumen</small><div class="bignum" id="bignum"></div><div class="ppct" id="ppct" aria-hidden="true"></div><div class="psw"><i></i><i></i><i></i><i></i><i></i></div></div>
       <div class="pf"><button class="lnk" id="skip">Skip this version</button><span class="chip ok" title="The download matched the fingerprint GitHub published for it"><svg viewBox="0 0 12 12"><path d="m2.5 6.3 2.3 2.2 4.7-5"/></svg>Verified</span></div>
     </div>
   </div>
@@ -610,7 +836,7 @@
         <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
     </div>
     <div class="ver gl" id="ver"><span class="chip" id="from"></span><div class="bar" id="bar"><i id="fill"></i></div><svg class="arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5"/></svg><span class="chip v" id="to"></span></div>
-    <div class="np gl"><div class="nh"><span id="nh">What is new</span><em id="nc"></em></div><ul class="notes" id="notes"></ul></div>
+    <div class="np gl"><div class="nh"><span id="nh">What's new</span><em id="nc"></em></div><ul class="notes" id="notes"></ul></div>
     <div class="row">
       <div class="lft"><div class="meta" id="m1"></div><span id="m2"></span></div>
       <button class="lnk gl" id="later">Later</button>
@@ -626,6 +852,12 @@
       <div class="cv"><span class="chip" id="dfrom"></span><svg class="arrow" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h9m-3.5-3.5L12 8l-3.5 3.5"/></svg><span class="chip v" id="dto"></span></div></div></div>
   <div class="rail" id="rail"><div class="rl"><i id="rfill"></i></div><span class="on">Install</span><span>Swap in</span><span>Restart</span></div>
   <i class="flash"></i><i class="ana"></i><i class="pt"></i></div>
+<script src="sounds.js"></script>
+<script src="glide.js"></script>
+<script>
+// 4.5: the flow fill on the buttons grows from where the pointer came in, and leaves where it went out
+for (const ev of ['pointerover', 'pointerout']) document.addEventListener(ev, e => { const b = e.target.closest && e.target.closest('.btn, .row .lnk'); if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
+</script>
 <script>
 const $ = s => document.querySelector(s), api = window.lumenUpdate
 const fmt = b => (b / 1048576).toFixed(1) + ' MB', secs = s => s >= 90 ? Math.round(s / 60) + ' min' : Math.max(1, Math.round(s)) + ' s'
@@ -693,7 +925,11 @@ function curtainTimeline(u) {
     outT = setTimeout(() => $('#curtain').classList.add('out'), Math.max(0, left - 430))
   } else { arc.style.transition = 'stroke-dashoffset 1s cubic-bezier(.4,0,.2,1)'; arc.style.strokeDashoffset = '0' }
 }
+// 4.6.1: interface sounds on the card's buttons (Settings, Appearance, Interface sounds)
+let SOUNDS = false
+if (window.LumenSounds) LumenSounds.init({ enabled: () => SOUNDS, hover: '.btn, .row .lnk', press: '.btn, .row .lnk, button' })
 function paint(u) {
+  if (u && 'sounds' in u) SOUNDS = !!u.sounds
   U = u
   if (/^#[0-9a-f]{6}$/i.test(u.accent || '')) document.documentElement.style.setProperty('--accent', u.accent)
   if (u.status === 'ready' && lastStatus && lastStatus !== 'ready') { setTimeout(() => { card.classList.add('ready-now'); burst(); setTimeout(() => card.classList.remove('ready-now'), 1200) }, 30) }
@@ -734,18 +970,28 @@ function paint(u) {
   $('#fill').style.width = pct + '%'; $('#edge').style.width = (u.status === 'uptodate' ? 0 : pct) + '%'
   $('#m1').textContent = u.status === 'downloading' && u.size ? `${fmt(u.bytes || 0)} of ${fmt(u.size)}  ·  ${u.progress || 0}%` : u.status === 'checking' ? 'Asking GitHub' : u.status === 'verifying' ? 'Checking the fingerprint' : u.status === 'unpacking' ? 'Unpacking' : ''
   $('#m2').textContent = u.lastCheck ? `Checked ${new Date(u.lastCheck).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''
-  $('#nh').textContent = u.latest && u.status !== 'uptodate' ? `What is new in ${v(u.latest)}` : 'What is new'
+  $('#nh').textContent = u.latest && u.status !== 'uptodate' ? `What\'s new in ${v(u.latest)}` : 'What\'s new'
   $('#nc').textContent = notes.length ? `${notes.length} ${notes.length === 1 ? 'change' : 'changes'}` : ''
   const key = v(u.latest) + notes.join('|')
   if (key !== notesKey) { notesKey = key; $('#notes').innerHTML = notes.map((n, i) => `<li style="animation-delay:${.15 + i * .06}s" title="${esc(n)}">${esc(n)}</li>`).join('') }
+  if (window.LumenGlide) LumenGlide.track($('#notes'), 'li', { cls: 'nt' })
+  // 4.6: where the update is, step by step, and the percent while it downloads
+  const stage = { available: 0, downloading: 0, verifying: 1, unpacking: 2, ready: 3, installing: 4, error: -1 }[u.status]
+  document.querySelectorAll('#stp li').forEach((li, i) => { li.classList.toggle('done', stage !== undefined && stage > i); li.classList.toggle('now', stage !== undefined && stage === i && u.status !== 'available') })
+  $('#ppct').textContent = u.status === 'downloading' && u.size ? `${Math.max(0, Math.min(100, Math.round(u.progress || 0)))}%` : ''
+  const hint = { available: 'update', ready: 'restart', error: 'try again', uptodate: 'close' }[u.status]
+  // the ready row has the longer When I quit button, so it only shows the Return hint there
+  if (hint && u.status !== 'uptodate') $('#m2').innerHTML = `<span class="hint"><kbd>Return</kbd>${hint}${u.status === 'ready' ? '' : '<kbd>Esc</kbd>later'}</span>`
   const b = $('#go'); b.disabled = false
   if (u.status === 'ready') b.textContent = 'Restart now'
-  else if (busy && u.status !== 'checking') b.textContent = 'Cancel'
+  else if (busy && u.status !== 'checking') b.textContent = 'Cancel download'
   else if (u.status === 'error') b.textContent = 'Try again'
   else if (u.status === 'checking') { b.textContent = 'Checking'; b.disabled = true }
   else if (u.status === 'uptodate') b.textContent = 'Done'
   else b.textContent = 'Update now'
   $('#later').textContent = u.status === 'ready' ? 'When I quit' : 'Later'
+  // 4.6.1: while it downloads, Later is the filled button and Cancel download a quiet one (audit L-04)
+  document.body.classList.toggle('dl-busy', !!busy && u.status !== 'checking' && u.status !== 'ready')
   $('#later').style.display = u.status === 'uptodate' ? 'none' : ''
   $('#skip').style.display = (u.status === 'available' || u.status === 'ready') ? '' : 'none'
 }
@@ -761,9 +1007,16 @@ addEventListener('mousemove', e => {
   if (U.status === 'installing') return
   const r = card.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
   glint(x, y)
-  if (!still) card.style.transform = `perspective(1000px) rotateX(${(-(y - .5) * 2).toFixed(2)}deg) rotateY(${((x - .5) * 2.6).toFixed(2)}deg)`
 })
 addEventListener('mouseleave', () => { card.style.transform = '' })
-addEventListener('keydown', e => { if (e.key === 'Escape' && U.status !== 'installing') api.action('later') })
+addEventListener('keydown', e => {
+  if (e.key === 'Escape' && U.status !== 'installing') api.action('later')
+  // 4.6: Return does the main thing, but never cancels a download that is already running
+  else if (e.key === 'Enter' && ['available', 'ready', 'error', 'uptodate'].includes(U.status) && !$('#go').disabled) { e.preventDefault(); $('#go').click() }
+})
 ;(async () => { const s = await api.action('state') || {}; if (s.appIcon) $('#icon').src = $('#dicon').src = `../pages/icon-${s.appIcon}.png`; paint(s); api.on(paint) })()
+
+// 4.6.4: the theme changed while the card is up: cross-fade to it (see .retheme)
+{ const mq = matchMedia('(prefers-color-scheme: dark)'); let rt = 0
+  mq.addEventListener('change', () => { document.documentElement.classList.add('retheme'); clearTimeout(rt); rt = setTimeout(() => document.documentElement.classList.remove('retheme'), 560) }) }
 </script></body></html>

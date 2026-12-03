@@ -6,13 +6,20 @@ const {
 const fs = require('fs')
 const path = require('path')
 const D = require('./data')
+const Perms = require('./perms').create(D.permissions, { blockNotifications: () => D.settings.get('blockNotifications') })
+try { Perms.migrate() } catch {}
 const Sync = require('./sync')
 const Importer = require('./importer')
 const Updater = require('./updater')
-const Passkeys = require('./passkeys')
+const IS_MAS = require('./mas')   // Mac App Store build: no self-updater, no links to apps from outside the store
+const Fido = require('./fido')
+const ICloudPw = require('./icloudpw')   // 4.7.2: iCloud Passwords, built in and on (src/nativemsg.js talks to macOS)
+const NativeMsg = require('./nativemsg')
 const Translate = require('./translate')
 const Groups = require('./groups')
 const Nova = require('./nova')
+const LiveUI = require('./liveui')     // 4.7.0: live UI updates (ui/ and pages/ between releases)
+const BgSound = require('./bgsound')   // 4.6.14: sound only from the tab you are on
 const { Store: WStore } = require('./store')
 let wallpaperStore
 app.whenReady().then(() => { wallpaperStore = new WStore('wallpaper', { image: '' }) })
@@ -28,7 +35,6 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 // Clean, plain-Chrome user agent so sites (and Google sign-in) treat Lumen like Chrome.
-const ARRIVE_BG = '#05060d'   // the restart screen's ink (ui/update.html and Intro.arrive in ui/intro.js)
 // what a window or a view paints before its page does: the Nova porcelain or ink (docs/NOVA.md), never flat grey.
 // Private windows are always deep violet ink; Lumen's own pages paint porcelain or ink, web pages white or ink.
 const NOVA_BG = { light: '#f5f6fb', dark: '#0a0c15', private: '#0c081a' }
@@ -264,13 +270,15 @@ function setupSession(ses, { incognito = false } = {}) {
     cb({ requestHeaders: h })
   })
   ses.setPermissionRequestHandler(onPermissionRequest)
-  ses.setPermissionCheckHandler((wc, permission, origin) => {
-    if (['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'background-sync'].includes(permission)) return true
-    try { return (D.permissions.get()[new URL(origin).origin] || {})[permission] === 'allow' } catch { return false }
-  })
-  ses.setDisplayMediaRequestHandler((req, cb) => {
-    desktopCapturer.getSources({ types: ['screen', 'window'] }).then(src => cb(src[0] ? { video: src[0], audio: isMac ? undefined : 'loopback' } : {})).catch(() => cb({}))
-  }, { useSystemPicker: true })
+  // 4.6.11: the check reads exactly what the request writes (src/perms.js)
+  ses.setPermissionCheckHandler((wc, permission, origin, details) => Perms.check(permission, origin || (details && details.requestingUrl) || '', details || {}))
+  // screen sharing: macOS 15 and later show the system picker (the handler is not called); everywhere else Lumen's
+  // own picker of screens and windows, never a silent share of the first screen
+  ses.setDisplayMediaRequestHandler((req, cb) => { onDisplayMedia(req, cb) }, { useSystemPicker: true })
+  // HID, serial, USB and Bluetooth: a chooser card instead of failing silently (or, for Bluetooth, taking the first device)
+  ses.on('select-hid-device', (e, d, cb) => { e.preventDefault(); chooseDevice(d.frame ? webContents.fromFrame(d.frame) : null, 'hid', (d.deviceList || []).map(x => ({ id: x.deviceId, name: x.name || x.productName || 'HID device' })), cb) })
+  ses.on('select-usb-device', (e, d, cb) => { e.preventDefault(); chooseDevice(d.frame ? webContents.fromFrame(d.frame) : null, 'usb', (d.deviceList || []).map(x => ({ id: x.deviceId, name: x.productName || x.manufacturerName || 'USB device' })), cb) })
+  ses.on('select-serial-port', (e, list, wc, cb) => { e.preventDefault(); chooseDevice(wc, 'serial', (list || []).map(x => ({ id: x.portId, name: x.displayName || x.portName || 'Serial port' })), id => cb(id || '')) })
   ses.on('will-download', onDownload)
   ses.setSpellCheckerEnabled(true)
   if (blocker && D.settings.get('adblock')) { try { blocker.enableBlockingInSession(ses) } catch {} }
@@ -397,6 +405,41 @@ function setAdblock(on) {
   }
 }
 
+// 4.6.9: an extension's toolbar popup stays inside the window. The library anchors it at the button's left edge (the
+// action list is aligned "bottom right"), so a popup from a button near the right end of the toolbar ran off the
+// window. Like Chrome: the popup sizes to its content (25 x 25 to 800 x 600), and when it would overflow it lines up
+// its right edge with the button's right edge, then it is clamped 8 px inside the window's content and inside the
+// screen's work area. It is fitted again every time the popup resizes or moves (popups often grow after they load).
+const EXT_POPUP = { min: 25, maxW: 800, maxH: 600, margin: 8 }
+function fitExtensionPopupBounds(b, anchor, content, work) {
+  const M = EXT_POPUP.margin
+  const area = { x: Math.max(content.x, work.x), y: Math.max(content.y, work.y) }
+  area.r = Math.min(content.x + content.width, work.x + work.width); area.b = Math.min(content.y + content.height, work.y + work.height)
+  const width = Math.max(EXT_POPUP.min, Math.min(b.width, EXT_POPUP.maxW, area.r - area.x - 2 * M))
+  const height = Math.max(EXT_POPUP.min, Math.min(b.height, EXT_POPUP.maxH, area.b - area.y - 2 * M))
+  let x = b.x, y = b.y
+  if (anchor && x + width > area.r - M) x = anchor.x + anchor.width - width   // right-aligned under the button
+  x = Math.max(area.x + M, Math.min(x, area.r - M - width))
+  y = Math.max(area.y + M, Math.min(y, area.b - M - height))
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) }
+}
+function fitExtensionPopup(popup) {
+  const fit = () => {
+    try {
+      const bw = popup.browserWindow, parent = popup.parent
+      if (!bw || bw.isDestroyed() || !parent || parent.isDestroyed()) return
+      const wb = parent.getBounds(), cb = parent.getContentBounds(), a = popup.anchorRect || null
+      const anchor = a ? { x: wb.x + a.x, y: wb.y + (wb.height - cb.height) + a.y, width: a.width, height: a.height } : null
+      const work = screen.getDisplayMatching(wb).workArea
+      const b = bw.getBounds(), n = fitExtensionPopupBounds(b, anchor, cb, work)
+      if (n.x !== b.x || n.y !== b.y || n.width !== b.width || n.height !== b.height) bw.setBounds(n)
+    } catch (e) { log('extension popup fit failed: ' + e.message) }
+  }
+  popup.on('moved', fit); popup.on('resized', fit)
+  try { popup.browserWindow.once('show', fit) } catch {}
+  fit()
+}
+
 async function setupExtensions() {
   try {
     const { ElectronChromeExtensions } = require('electron-chrome-extensions')
@@ -417,9 +460,18 @@ async function setupExtensions() {
       removeWindow(win) { const w = windows.find(x => x.win === win); if (w) w.win.close() },
     })
     ElectronChromeExtensions.handleCRXProtocol(session.defaultSession)
+    // 4.6.12: where the extension layer differs from Chrome (src/extcompat.js)
+    try { require('./extcompat').install(extensions, { log }) } catch (e) { log('extension compat failed', e.message) }
+    // 4.7.2: native messaging (allowlisted hosts only) and iCloud Passwords
+    try { NativeMsg.install(extensions, { log, isOn: id => !extOff()[id] }) } catch (e) { log('native messaging failed', e.message) }
+    try { watchExtensionIcons() } catch {}
+    ICloudPw.install({ session: mainSession, extensionsPath: EXT_DIR(), settings: D.settings, log, onChange: s => sendLumenPages('lumen:icloud', s),
+      onBlocked: () => { if (!D.settings.get('icloudBlockedShown')) { D.settings.set({ icloudBlockedShown: true }); const w = lastFocused(); if (w) w.send('toast', 'iCloud Passwords could not connect. Settings, Passwords says why.') } } })
     extensions.on('url-overrides-updated', () => {})
+    extensions.on('browser-action-popup-created', popup => fitExtensionPopup(popup))
     await installChromeWebStore({
       session: mainSession,
+      loadExtensions: false,   // 4.7.2: loaded below, skipping the ones turned off
       async beforeInstall(d) {
         const r = await novaDialog(lastFocused(), {
           type: 'question', buttons: ['Add extension', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'extension', title: 'Extension',
@@ -430,7 +482,53 @@ async function setupExtensions() {
         return { action: r.response === 0 ? 'allow' : 'deny' }
       },
     })
+    await loadExtensionsOn()
+    ICloudPw.ensure().catch(() => {})   // first run, or missing: from the Web Store, in the background
   } catch (e) { console.error('extensions unavailable:', e.message) }
+}
+// 4.7.2: extensions can be turned off (and stay off). extOff: { id: { path, name, version, description, icon } }
+const EXT_DIR = () => path.join(app.getPath('userData'), 'Extensions')
+function extOff() {
+  const o = { ...(D.settings.get('extOff') || {}) }
+  if (D.settings.get('icloudPasswords') === false) o[ICloudPw.ID] = o[ICloudPw.ID] || { icloud: true }
+  return o
+}
+async function loadExtensionsOn() {
+  const { loadAllExtensions } = require('electron-chrome-web-store')
+  const real = mainSession.extensions || mainSession, off = extOff()
+  const ses = { extensions: { getExtension: id => real.getExtension(id), loadExtension: (p, o) => off[path.basename(path.dirname(p))] ? null : real.loadExtension(p, o) }, serviceWorkers: mainSession.serviceWorkers }
+  await loadAllExtensions(ses, EXT_DIR(), { allowUnpacked: false })
+}
+async function setExtensionOn(id, on) {
+  if (typeof id !== 'string' || !/^[a-p]{32}$/.test(id)) return false
+  if (id === ICloudPw.ID) { await ICloudPw.setEnabled(!!on); return true }
+  const real = mainSession.extensions || mainSession
+  const off = { ...(D.settings.get('extOff') || {}) }
+  if (!on) {
+    const x = real.getExtension(id); if (!x) return false
+    off[id] = { path: x.path, name: x.name, version: x.version, description: (x.manifest && x.manifest.description) || '', icon: iconFor(x) }
+    D.settings.set({ extOff: off })
+    NativeMsg.stopExtension(id)
+    real.removeExtension(id)
+  } else {
+    const o = off[id]; if (!o) return false
+    delete off[id]; D.settings.set({ extOff: off })
+    if (!real.getExtension(id) && o.path && fs.existsSync(path.join(o.path, 'manifest.json'))) {
+      const x = await real.loadExtension(o.path, { allowFileAccess: true })
+      if (x && x.manifest && x.manifest.background && x.manifest.background.service_worker) mainSession.serviceWorkers.startWorkerForScope('chrome-extension://' + x.id).catch(() => {})
+    }
+  }
+  return true
+}
+// iCloud Passwords' toolbar icon says whether it is paired with the Mac
+function watchExtensionIcons() {
+  const router = extensions && extensions.ctx && extensions.ctx.router; if (!router || !router.handlers) return
+  const h = router.handlers.get('browserAction.setIcon'); if (!h) return
+  const cb = h.callback
+  h.callback = (event, details, ...rest) => { try { ICloudPw.noteIcon(event.extension && event.extension.id, details) } catch {} return cb(event, details, ...rest) }
+}
+function sendLumenPages(ch, v) {
+  for (const w of windows) for (const t of w.tabs.values()) { try { if (t.view && (t.url || '').startsWith('lumen://')) t.view.webContents.send(ch, v) } catch {} }
 }
 
 // ---------------------------------------------------------------- internal pages (lumen://)
@@ -441,8 +539,12 @@ const SET_SPARE_URL = /^lumen:\/\/(settings\/?(general|appearance|apps|ai|privac
 async function serveInternal(req) {
   const u = new URL(req.url)
   let file
+  // 4.7.0: a page that starts loading takes the newest verified UI bundle (src/liveui.js); its files then come from there
+  const ROOT = u.host === 'assets' ? LiveUI.root() : LiveUI.adopt()
   if (u.host === 'assets' && u.pathname === '/themes.js') { const f = path.join(ROOT, 'ui', 'themes.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets' && u.pathname === '/jelly.js') { const f = path.join(ROOT, 'ui', 'jelly.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
+  if (u.host === 'assets' && u.pathname === '/sounds.js') { const f = path.join(ROOT, 'ui', 'sounds.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
+  if (u.host === 'assets' && u.pathname === '/glide.js') { const f = path.join(ROOT, 'ui', 'glide.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets' && u.pathname === '/icons.js') { const f = path.join(ROOT, 'ui', 'icons.js'); let b = INTERNAL_CACHE.get(f); if (!b) INTERNAL_CACHE.set(f, b = await fs.promises.readFile(f)); return new Response(b, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }) }
   if (u.host === 'assets') file = path.join(ROOT, 'pages', path.normalize(u.pathname).replace(/^(\.\.[/\\])+/, ''))
   else if (PAGES.includes(u.host)) file = path.join(ROOT, 'pages', 'app.html')
@@ -457,6 +559,9 @@ async function serveInternal(req) {
     const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }[ext] || 'application/octet-stream'
     const headers = { 'content-type': type + (ext === '.html' || ext === '.css' || ext === '.js' ? '; charset=utf-8' : '') }
     if (ext === '.html') { headers['content-security-policy'] = "frame-ancestors 'none'"; headers['x-frame-options'] = 'DENY' }
+    // 4.7.5: once a live UI bundle is in play, lumen://assets/... can mean other bytes than a page in the same renderer
+    // already holds: ask again every time (it comes from INTERNAL_CACHE in memory, so this costs no disk read)
+    if (LiveUI.isLive(LiveUI.latest()) || LiveUI.isLive(ROOT)) headers['cache-control'] = 'no-cache'
     return new Response(body, { headers })
   } catch { return new Response('Not found', { status: 404 }) }
 }
@@ -468,9 +573,46 @@ const PERM_LABEL = {
   'display-capture': 'see your screen', 'idle-detection': 'know when you are away', 'window-management': 'manage windows on your screens',
   hid: 'use HID devices', serial: 'use serial ports', usb: 'use USB devices', 'storage-access': 'use cookies across sites', 'top-level-storage-access': 'use cookies across sites',
 }
-const AUTO_ALLOW = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'openExternal', 'fileSystem', 'speaker-selection']
+const AUTO_ALLOW = ['fullscreen', 'clipboard-sanitized-write', 'pointerLock', 'keyboardLock', 'openExternal', 'fileSystem', 'speaker-selection', 'background-sync']
 let promptSeq = 0
 const pendingPrompts = new Map()
+
+// 4.6.11: macOS can block Lumen itself (System Settings, Privacy and Security). Then the site gets nothing even after
+// you allowed it, so Lumen says so plainly, with a button that opens the right pane. Stubbed in test/perms4611.js.
+let macMedia = {
+  isMac,
+  status: dev => systemPreferences.getMediaAccessStatus(dev),
+  ask: dev => systemPreferences.askForMediaAccess(dev),
+  open: url => shell.openExternal(url),
+}
+const MAC_PANE = { camera: 'Privacy_Camera', microphone: 'Privacy_Microphone', screen: 'Privacy_ScreenCapture' }
+const MAC_WHAT = { camera: 'camera', microphone: 'microphone', screen: 'screen recording' }
+const macBlockedShown = new Map()
+function macBlockedCard(w, dev) {
+  const url = 'x-apple.systempreferences:com.apple.preference.security?' + MAC_PANE[dev]
+  // one card at a time per device: a site that retries in a loop does not stack them up
+  if (macBlockedShown.get(dev) > Date.now() - 8000) return Promise.resolve(false)
+  macBlockedShown.set(dev, Date.now())
+  log('permissions: macOS blocks ' + dev)
+  return novaDialog(w, {
+    type: 'warning', kind: 'macblocked', icon: dev === 'screen' ? 'screen' : dev === 'camera' ? 'camera' : 'mic', buttons: ['Open System Settings', 'Not now'], defaultId: 0, cancelId: 1,
+    message: `macOS is blocking Lumen's ${MAC_WHAT[dev]}`,
+    detail: `The site is allowed, but macOS has turned ${MAC_WHAT[dev]} off for Lumen. Turn Lumen on in System Settings, Privacy and Security, ${dev === 'screen' ? 'Screen and System Audio Recording' : dev === 'camera' ? 'Camera' : 'Microphone'}, then reload the page.`,
+  }).then(r => { if (r.response === 0) { try { macMedia.open(url) } catch {} return true } return false }, () => false)
+}
+// after the site is allowed: make sure macOS lets Lumen use the devices too
+async function macMediaOK(w, devs) {
+  if (!macMedia.isMac) return true
+  let ok = true
+  for (const dev of devs) {
+    let st = 'granted'; try { st = macMedia.status(dev) } catch {}
+    if (st === 'granted') continue
+    if (st === 'not-determined' && dev !== 'screen') { let yes = false; try { yes = await macMedia.ask(dev) } catch {} if (yes) continue }
+    else if (st === 'not-determined') continue   // macOS asks by itself the first time Lumen captures the screen
+    ok = false; macBlockedCard(w, dev)
+  }
+  return ok
+}
 
 function onPermissionRequest(wc, permission, callback, details) {
   if (AUTO_ALLOW.includes(permission)) {
@@ -481,44 +623,205 @@ function onPermissionRequest(wc, permission, callback, details) {
     }
     return callback(true)
   }
+  // getDisplayMedia: Lumen's screen picker (or the macOS one) is where you choose, so no second question here
+  if (permission === 'display-capture') return callback(true)
   let origin
   try { origin = new URL(details.requestingUrl || wc.getURL()).origin } catch { return callback(false) }
-  const key = permission === 'media' ? 'media-' + ((details.mediaTypes || []).sort().join('+') || 'av') : permission
   if (permission === 'notifications' && D.settings.get('blockNotifications')) return callback(false)
-  const saved = (D.permissions.get()[origin] || {})[key]
-  const finish = async ok => {
-    if (ok && permission === 'media' && isMac) {
-      try {
-        for (const t of details.mediaTypes || []) {
-          const dev = t === 'video' ? 'camera' : 'microphone'
-          if (systemPreferences.getMediaAccessStatus(dev) !== 'granted') ok = ok && await systemPreferences.askForMediaAccess(dev)
-        }
-      } catch {}
-    }
-    callback(!!ok)
-  }
-  if (saved) return finish(saved === 'allow')
+  const keys = Perms.keysFor(permission, details)
+  const types = permission === 'media' ? Perms.typesOf(details) : []
   const w = winForWc(wc.id)
+  const finish = async ok => {
+    if (ok && permission === 'media') ok = await macMediaOK(w, types.map(t => t === 'video' ? 'camera' : 'microphone'))
+    try { callback(!!ok) } catch {}
+  }
+  const st = Perms.stateOfKeys(origin, keys)
+  if (st !== 'ask') return finish(st === 'allow')
   if (!w) return callback(false)
   let label = PERM_LABEL[permission] || ('use ' + permission)
-  if (permission === 'media') {
-    const t = details.mediaTypes || []
-    label = t.includes('video') && t.includes('audio') ? 'use your camera and microphone' : t.includes('video') ? 'use your camera' : 'use your microphone'
-  }
+  if (permission === 'media') label = types.includes('video') && types.includes('audio') ? 'use your camera and microphone' : types.includes('video') ? 'use your camera' : 'use your microphone'
   const id = ++promptSeq
-  pendingPrompts.set(id, ans => {
-    if (ans.remember) {
-      const all = D.permissions.get(); all[origin] = { ...(all[origin] || {}), [key]: ans.allow ? 'allow' : 'deny' }; D.permissions.set(all)
-    }
-    finish(ans.allow)
-  })
+  pendingPrompts.set(id, ans => { Perms.remember(origin, keys, !!ans.allow, !!ans.remember); finish(ans.allow) })
   const tab = w.tabByWc(wc.id)
-  w.send('prompt', { id, kind: 'permission', tabId: tab && tab.id, host: new URL(origin).host, text: label })
+  w.send('prompt', { id, kind: 'permission', tabId: tab && tab.id, host: new URL(origin).host, text: label, keys })
 }
+
+// ---------------------------------------------------------------- screen sharing and device choosers (4.6.11)
+async function onDisplayMedia(req, cb) {
+  const done = v => { try { cb(v) } catch {} }
+  const wc = (() => { try { return req.frame ? webContents.fromFrame(req.frame) : null } catch { return null } })()
+  const w = (wc && winForWc(wc.id)) || lastFocused()
+  if (!w) return done({})
+  if (!(await macMediaOK(w, ['screen']))) return done({})
+  let src = []
+  // screens and windows; if listing the windows fails (some window managers), the screens alone
+  for (const types of [['screen', 'window'], ['screen']]) {
+    try { src = await desktopCapturer.getSources({ types, thumbnailSize: { width: 320, height: 200 } }) } catch (e) { log('screen sources failed', types.join('+'), e.message) }
+    if (src.length) break
+  }
+  src = src.filter(s => !s.id.startsWith('window:') || !windows.some(x => { try { return s.id === x.win.getMediaSourceId() } catch { return false } }))   // not Lumen's own windows
+  if (!src.length) return done({})
+  let host = ''; try { host = new URL(req.securityOrigin || (req.frame && req.frame.url) || '').host } catch {}
+  const items = src.map(s => ({ id: s.id, name: s.name || (s.id.startsWith('screen') ? 'Entire screen' : 'Window'), screen: s.id.startsWith('screen'), thumb: (() => { try { return s.thumbnail && !s.thumbnail.isEmpty() ? s.thumbnail.toDataURL() : '' } catch { return '' } })() }))
+  const ans = await askChooser(w, wc, { kind: 'screen', host, text: 'Choose what to share', items, audio: !isMac && !!req.audioRequested })
+  const pick = ans && src.find(s => s.id === ans.id)
+  if (!pick) return done({})
+  done({ video: pick, audio: ans.audio && !isMac && pick.id.startsWith('screen') ? 'loopback' : undefined })
+}
+// one chooser card in the chrome (ui/ui.js, kind 'chooser'); answers { id } or null when cancelled
+function askChooser(w, wc, o) {
+  return new Promise(resolve => {
+    const id = ++promptSeq
+    pendingPrompts.set(id, ans => resolve(ans && ans.allow ? ans : null))
+    const tab = wc ? w.tabByWc(wc.id) : null
+    const { kind, ...rest } = o
+    w.send('prompt', { ...rest, id, kind: 'chooser', kind2: kind, tabId: tab && tab.id })
+  })
+}
+const DEVICE_TEXT = { hid: 'Connect a HID device', usb: 'Connect a USB device', serial: 'Connect a serial port', bluetooth: 'Pair a Bluetooth device' }
+function chooseDevice(wc, kind, items, cb) {
+  const w = (wc && winForWc(wc.id)) || lastFocused()
+  if (!w) return cb()
+  let host = ''; try { host = new URL(wc.getURL()).host } catch {}
+  askChooser(w, wc, { kind, host, text: DEVICE_TEXT[kind], items }).then(a => { try { a ? cb(a.id) : cb() } catch {} })
+}
+// Bluetooth: devices keep turning up while the chooser is open, so the card's list is refreshed in place
+const btPick = new Map()   // wc id -> { id, w, cb }
+function onBluetoothSelect(e, list, cb, wc) {
+  e.preventDefault()   // without this Electron takes the first device it finds, without asking
+  const items = (list || []).map(d => ({ id: d.deviceId, name: d.deviceName || 'Unknown device' }))
+  const cur = btPick.get(wc.id)
+  if (cur) { cur.cb = cb; cur.w.send('prompt-items', { id: cur.id, items }); return }
+  const w = winForWc(wc.id); if (!w) return cb('')
+  const id = ++promptSeq, entry = { id, w, cb }
+  btPick.set(wc.id, entry)
+  pendingPrompts.set(id, ans => { btPick.delete(wc.id); try { entry.cb(ans && ans.allow ? ans.id : '') } catch {} })
+  let host = ''; try { host = new URL(wc.getURL()).host } catch {}
+  const tab = w.tabByWc(wc.id)
+  w.send('prompt', { id, kind: 'chooser', tabId: tab && tab.id, host, text: DEVICE_TEXT.bluetooth, items, kind2: 'bluetooth', waiting: true })
+}
+
+// ---------------------------------------------------------------- the camera, microphone and screen in use (4.6.11)
+// every page reports its live capture tracks (src/preload-tab.js); the toolbar shows a dot while any are running
+const captureByWc = new Map()   // wc id -> Map(frame key -> { video, audio, screen })
+function captureOf(wcId) {
+  const m = captureByWc.get(wcId); const r = { video: 0, audio: 0, screen: 0 }
+  if (m) for (const v of m.values()) { r.video += v.video || 0; r.audio += v.audio || 0; r.screen += v.screen || 0 }
+  return r.video || r.audio || r.screen ? r : null
+}
+ipcMain.on('lumen:capture', (e, st) => {
+  const wc = e.sender, key = (e.senderFrame && (e.senderFrame.processId + ':' + e.senderFrame.routingId)) || 'top'
+  let m = captureByWc.get(wc.id)
+  if (!m) { m = new Map(); captureByWc.set(wc.id, m); wc.once('destroyed', () => captureByWc.delete(wc.id)); wc.on('did-start-navigation', ev => { if (ev.isMainFrame && !ev.isSameDocument) { m.clear(); const ww = winForWc(wc.id); if (ww) ww.pushState() } }) }
+  const v = { video: +st.video || 0, audio: +st.audio || 0, screen: +st.screen || 0 }
+  if (v.video || v.audio || v.screen) m.set(key, v); else m.delete(key)
+  const w = winForWc(wc.id); if (w) w.pushState()
+})
+// ---------------------------------------------------------------- 4.6.14: sound only from the tab you are on
+// the rules live here; the Window class (bgSweep, bgLeave, bgReturn) and src/bgsound.js do the pausing
+const bgOn = () => D.settings.get('bgSoundPause') !== false
+const bgSites = () => { const v = D.settings.get('bgSoundSites'); return Array.isArray(v) ? v : [] }
+function bgHost(t) { try { return BgSound.hostOf(t.view && !t.view.webContents.isDestroyed() ? t.view.webContents.getURL() : t.url) } catch { return '' } }
+// why a tab may keep playing when you leave it: you said so for this tab, the site is on your list, or it is on a call
+function bgExempt(t) {
+  if (t.keepBg) return 'keep'
+  if (BgSound.listed(bgSites(), bgHost(t))) return 'site'
+  if (t.view && !t.view.webContents.isDestroyed() && captureOf(t.view.webContents.id)) return 'call'
+  return ''
+}
+// after a change of the rules: tabs that may now play (setting off, site allowed, Keep playing) pick up in the
+// background; with the setting back on, tabs playing off screen are paused
+function bgRecheck() {
+  for (const w of windows) for (const t of w.tabs.values()) {
+    if (t.bgOn) continue
+    if (t.bgAway && (!bgOn() || bgExempt(t))) w.bgReturn(t)
+    else if (!t.bgAway && bgOn() && !bgExempt(t) && (t.playing || t.audible)) w.bgLeave(t)
+  }
+  for (const w of windows) w.pushStateSoon()
+}
+// the first time Lumen pauses a music site, it offers to keep that site playing (once per site)
+function bgSuggest(w, t) {
+  const h = bgHost(t)
+  if (w.incognito || !BgSound.isMusic(h)) return
+  const asked = D.settings.get('bgSoundAsked') || []
+  if (asked.includes(h)) return
+  D.settings.set({ bgSoundAsked: [...asked, h].slice(-200) })
+  w.send('bg-suggest', { id: t.id, host: h })
+}
+function bgAllowSite(host, on) {
+  const h = BgSound.cleanSite(host); if (!h) return false
+  const list = bgSites().filter(x => x !== h)
+  setSetting('bgSoundSites', on ? [...list, h] : list)
+  return true
+}
+function bgKeep(w, t, on) { t.keepBg = !!on; if (!t.bgOn) bgRecheck(); w.pushState() }
+// the speaker on a tab: mute, keep playing in the background, always allow the site
+function soundMenu(w, id, at) {
+  const t = w.tabs.get(id); if (!t) return
+  const h = bgHost(t), allowed = BgSound.listed(bgSites(), h), call = t.view && !t.view.webContents.isDestroyed() && captureOf(t.view.webContents.id)
+  Nova.popupMenu(w, [
+    { label: t.muted ? 'Unmute Tab' : 'Mute Tab', enabled: !!t.view, click: () => { if (!t.view) return; t.muted = !t.muted; t.autoMuted = false; t.view.webContents.setAudioMuted(t.muted); w.pushState() } },
+    { type: 'separator' },
+    { label: 'Keep Playing in the Background', type: 'checkbox', checked: !!t.keepBg || !!call, enabled: !call, click: () => bgKeep(w, t, !t.keepBg) },
+    ...(h ? [{ label: `Always Allow Sound on ${h}`, type: 'checkbox', checked: allowed, enabled: !w.incognito, click: () => bgAllowSite(h, !allowed) }] : []),
+    { type: 'separator' },
+    { label: 'Sound Settings', click: () => w.createTab('lumen://settings/general#' + encodeURIComponent("play sound only from the tab you're on")) },
+  ], { kind: 'tab', ...(at && isFinite(at.x) && isFinite(at.y) ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) })
+}
+
+// what the page's Permissions API and Notification.permission say when Electron has no "ask" state (see perms.js)
+ipcMain.on('lumen:perm-query', (e, name) => {
+  let o = ''; try { o = e.senderFrame ? e.senderFrame.origin || new URL(e.senderFrame.url).origin : '' } catch {}
+  try { e.returnValue = o ? Perms.query(o, String(name)) : null } catch { e.returnValue = null }
+})
 
 // ---------------------------------------------------------------- downloads
 const downloads = []
 let dlSeq = 0
+// 4.6.10: the Downloads list survives a restart ("when you update all your downloads go away"). It is kept in
+// userData/downloads.json (at most 200 entries), written about 500 ms after a change and flushed synchronously when
+// Lumen quits (flushAll, which the quit watchdog and the install-on-quit update both run first), always as a temp file
+// renamed over the old one. A download still running when Lumen closed comes back as interrupted, with what Retry needs
+// to pick it up where it stopped. No file means an empty list; a broken file is skipped with a log line.
+const DL_MAX = 200
+const dlFile = () => path.join(app.getPath('userData'), 'downloads.json')
+const DL_KEEP = ['id', 'url', 'name', 'path', 'state', 'total', 'received', 'started', 'ended', 'mime', 'urlChain', 'etag', 'lastModified', 'offset']
+function dlRecord(d) {
+  const o = {}
+  for (const k of DL_KEEP) if (d[k] !== undefined && d[k] !== null && d[k] !== '') o[k] = d[k]
+  if (o.state !== 'interrupted' && o.state !== 'progressing') { delete o.urlChain; delete o.etag; delete o.lastModified; delete o.offset }
+  return o
+}
+let dlSaveT = null
+function flushDownloads() {
+  clearTimeout(dlSaveT); dlSaveT = null
+  try {
+    const f = dlFile(), tmp = f + '.tmp'
+    fs.mkdirSync(path.dirname(f), { recursive: true })
+    // a private window's downloads are never written to disk
+    fs.writeFileSync(tmp, JSON.stringify(downloads.filter(d => !d.priv).slice(0, DL_MAX).map(dlRecord)))
+    fs.renameSync(tmp, f)
+  } catch (e) { log('downloads save failed', e.message) }
+}
+function saveDownloadsSoon() { if (!dlSaveT) dlSaveT = setTimeout(flushDownloads, 500) }
+function loadDownloads() {
+  let list = []
+  try { const f = dlFile(); if (fs.existsSync(f)) { const j = JSON.parse(fs.readFileSync(f, 'utf8')); if (Array.isArray(j)) list = j; else log('downloads.json is not a list, ignored') } }
+  catch (e) { log('downloads.json could not be read, ignored:', e.message); list = [] }
+  const seen = new Set()
+  for (const r of list.slice(0, DL_MAX)) {
+    if (!r || typeof r !== 'object' || typeof r.url !== 'string' || !Number.isFinite(+r.id) || seen.has(+r.id)) continue
+    seen.add(+r.id)
+    const d = { ...dlRecord(r), id: +r.id, name: String(r.name || ''), received: +r.received || 0, total: +r.total || 0, paused: false, speed: 0 }
+    // still running when Lumen closed: it stopped there, so it can be resumed from what it had
+    if (d.state === 'progressing') { d.state = 'interrupted'; d.offset = d.received; d.ended = d.ended || Date.now() }
+    if (!['completed', 'cancelled', 'interrupted'].includes(d.state)) d.state = 'interrupted'
+    downloads.push(d)
+  }
+  dlSeq = Math.max(dlSeq, ...downloads.map(d => d.id), 0)
+  if (downloads.length) log('downloads restored:', downloads.length)
+}
+loadDownloads()
 function uniquePath(dir, name) {
   let p = path.join(dir, name), i = 1
   const ext = path.extname(name), base = path.basename(name, ext)
@@ -527,17 +830,24 @@ function uniquePath(dir, name) {
 }
 function onDownload(e, item, wc) {
   const d = { id: ++dlSeq, name: item.getFilename(), url: item.getURL(), received: 0, total: item.getTotalBytes(), state: 'progressing', path: '', started: Date.now(), paused: false, speed: 0 }
-  if (!D.settings.get('askWhereToSave')) {
+  // 4.6.10: a download picked up from where it stopped (Retry after a restart) already has its file
+  const resumed = (() => { try { return item.getState() === 'interrupted' && !!item.getSavePath() } catch { return false } })()
+  if (resumed) { d.path = item.getSavePath(); d.name = path.basename(d.path); d.received = item.getReceivedBytes() }
+  else if (!D.settings.get('askWhereToSave')) {
     const p = uniquePath(app.getPath('downloads'), item.getFilename())
     item.setSavePath(p); d.path = p; d.name = path.basename(p)
   }
+  try { const ww = winForWc(wc && wc.id); if (ww && ww.incognito) d.priv = true } catch {}
   downloads.unshift(d)
   spareChanged()
   d._item = item
+  dlResumeInfo(d, item); saveDownloadsSoon()
+  if (resumed) { try { if (item.canResume()) item.resume(); else log('download cannot resume', d.url) } catch (e) { log('download resume failed', e.message) } }
   const push = () => broadcast('downloads', listDownloads())
   item.on('updated', (ev, state) => {
     d.received = item.getReceivedBytes(); d.total = item.getTotalBytes(); d.state = state === 'interrupted' ? 'interrupted' : 'progressing'
     d.paused = item.isPaused(); if (!d.path) { d.path = item.getSavePath(); d.name = path.basename(d.path) || d.name }
+    dlResumeInfo(d, item); saveDownloadsSoon()
     // 4.4.22: the speed, smoothed over the last second or so, for the Downloads page (speed and time left)
     const now = Date.now(), dt = now - (d._t || d.started)
     if (d.paused || d.state !== 'progressing') { d.speed = 0; d._t = now; d._r = d.received }
@@ -547,14 +857,52 @@ function onDownload(e, item, wc) {
   item.once('done', (ev, state) => {
     d.state = state; d.received = item.getReceivedBytes(); d.path = item.getSavePath(); d.name = path.basename(d.path) || d.name; d.speed = 0; d.ended = Date.now()
     dlExists.delete(d.path)
+    dlResumeInfo(d, item); if (state === 'interrupted') d.offset = d.received
     delete d._item
+    saveDownloadsSoon()
     if (state === 'completed' && isMac) app.dock && app.dock.downloadFinished(d.path)
     push()
   })
   let t; const pushSoon = () => { if (!t) t = setTimeout(() => { t = null; push() }, 200) }
   push()
   const w = winForWc(wc && wc.id) || lastFocused()
-  if (w) w.send('download-started', d.id)
+  // 4.6.5: the chrome opens the Downloads popover by itself (quietly: no keyboard focus) unless the setting is off
+  if (wc && w) leaveNoBlank(w, wc)
+  if (w) w.send('download-started', { id: d.id, show: D.settings.get('dlAutoShow') !== false, busy: (() => { try { const n = Nova.state(w); return n.menuOpen || n.dialogOpen } catch { return false } })() })
+}
+// 4.6.6: a navigation that turns into a download (a typed file address, a link that opens a new tab) leaves a tab
+// with nothing committed in it: a blank white page with only the site name. Once the download has taken over, such a
+// tab goes back if it has somewhere to go, or else shows the New Tab. A tab that already shows a page is left alone.
+function leaveNoBlank(w, wc) {
+  const t = w.tabByWc(wc.id); if (!t) return
+  setTimeout(() => {
+    try {
+      if (wc.isDestroyed() || !w.tabs.has(t.id) || !t.view || t.view.webContents !== wc) return
+      const u = wc.getURL() || ''
+      if (u && u !== 'about:blank') return
+      const nh = wc.navigationHistory
+      if (nh && nh.canGoBack()) nh.goBack()
+      else { t.url = 'lumen://newtab'; t.title = ''; wc.loadURL('lumen://newtab').catch(() => {}) }
+    } catch (e) { log('blank tab after download', e.message) }
+  }, 350)
+}
+function dlResumeInfo(d, item) {
+  try { const c = item.getURLChain(); if (c && c.length) d.urlChain = c } catch {}
+  try { const m = item.getMimeType(); if (m) d.mime = m } catch {}
+  try { const e = item.getETag(); if (e) d.etag = e } catch {}
+  try { const l = item.getLastModifiedTime(); if (l) d.lastModified = l } catch {}
+}
+// Retry: a download that stopped part way resumes from its offset when it can; otherwise it starts again from its url
+function retryDownload(d) {
+  const w = lastFocused(); if (!w) return false
+  const ses = w.incognito ? mainSession : w.ses
+  if (d.urlChain && d.urlChain.length && d.offset > 0 && d.path && fs.existsSync(d.path)) {
+    try {
+      ses.createInterruptedDownload({ path: d.path, urlChain: d.urlChain, mimeType: d.mime || '', offset: d.offset, length: d.total || 0, lastModified: d.lastModified || '', eTag: d.etag || '', startTime: (d.started || Date.now()) / 1000 })
+      return true
+    } catch (e) { log('resume failed, starting again', e.message) }
+  }
+  ses.downloadURL(d.url); return true
 }
 // whether each file is still on disk: looked up at most every few seconds per file (the list goes to the chrome five
 // times a second while something downloads, and it was a synchronous disk check for each of up to 100 files)
@@ -632,6 +980,109 @@ function winForWc(wcId) {
 }
 function broadcast(ch, data) { for (const w of windows) w.send(ch, data) }
 
+// ---- 4.7.5: a live UI bundle lands in what is already open, not only in the next window. When a bundle becomes ready,
+// every open window's chrome and every open lumen:// page (and the warm spares) is due. A chrome reloads in place onto
+// the bundle (the same view, so view order and stacking never change; tabs live here, so it just redraws from
+// pushState) once its window is in the back, or has had no input for 60 s, and nothing is open in it: no menu, dialog
+// or toast of Nova's, no overlay, popover, command bar, find bar, prompt, toast, drag or text being typed in the chrome
+// (window.__liveBusy() in ui/ui.js). The guard in loadChrome() still applies. A lumen:// page reloads once it is not the
+// page in front of the user (not the visible tab of the focused window) and has no text being typed; it gets a guard
+// too: a page from the bundle that does not draw is reloaded from the built-in UI and the bundle is marked bad.
+// Retried every 15 s while something is due, and when a window goes to the back; nothing runs once all is applied.
+const LIVE_IDLE = () => +(process.env.LUMEN_LIVEUI_IDLE_S || 60)
+const livePages = new Set()   // webContents ids of lumen:// pages still showing the UI from before the newest bundle
+let liveT = null, liveRunning = false
+const liveIdleS = () => { try { return process.env.LUMEN_FAKE_IDLE_S != null && !app.isPackaged ? +process.env.LUMEN_FAKE_IDLE_S : powerMonitor.getSystemIdleTime() } catch { return 0 } }
+function liveReady() {
+  for (const w of windows) {
+    for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed() && /^lumen:\/\//.test(t.url || '')) livePages.add(t.view.webContents.id)
+    w._liveSpares = true
+  }
+  liveSoon(300)
+}
+function livePending() {
+  const want = LiveUI.latest()
+  return LiveUI.isLive(want) && process.env.LUMEN_LIVEUI_INPLACE !== '0' && windows.some(w => (w.uiRoot !== want && !w.uiFallback) || w._liveSpares || [...w.tabs.values()].some(t => t.view && !t.view.webContents.isDestroyed() && livePages.has(t.view.webContents.id)))
+}
+function liveSoon(ms) { if (liveT) clearTimeout(liveT); liveT = setTimeout(() => { liveT = null; liveApply().catch(e => log('live ui: apply failed', e && e.message)) }, ms); liveT.unref?.() }
+async function chromeBusy(w) {
+  if (w.closing || w.win.isDestroyed() || w.ui.webContents.isDestroyed() || w.ui.webContents.isLoading()) return 'loading'
+  if (w.win.isFocused() && liveIdleS() < LIVE_IDLE()) return 'in use'
+  const nv = Nova.state(w)
+  if (nv.menuOpen || nv.dialogOpen || nv.toastOpen) return 'a menu, dialog or toast is open'
+  if (w.overlay || w.peek || w.fullscreenTab) return 'something is open over the page'
+  const busy = await Promise.race([w.ui.webContents.executeJavaScript(`typeof window.__liveBusy === 'function' ? window.__liveBusy() : !!document.querySelector('#findbar.open, #prompts .prompt, .dragging')`, true).catch(() => 'no answer'), new Promise(r => setTimeout(() => r('no answer'), 1500))])
+  return busy || ''
+}
+async function pageBusy(w, t) {
+  const wc = t.view && t.view.webContents
+  if (!wc || wc.isDestroyed() || wc.isLoading()) return 'loading'
+  if (w.win.isFocused() && w.win.isVisible() && !w.win.isMinimized() && (w.activeId === t.id || w.splitId === t.id)) return 'in front'
+  const typing = await wc.executeJavaScript(`(() => { const a = document.activeElement; return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) && String(a.value || a.textContent || '').length) })()`, true).catch(() => false)
+  return typing ? 'typing' : ''
+}
+// a lumen:// page reloaded onto a bundle must draw; if not, the bundle is bad and the page comes back from the built-in UI
+function guardPage(wc, root) {
+  if (!LiveUI.isLive(root)) return
+  let done = false
+  const fail = why => { if (done || wc.isDestroyed()) return; done = true; clearTimeout(t); LiveUI.markBad(path.basename(root), 'a page did not come up: ' + why); wc.reloadIgnoringCache() }
+  const t = setTimeout(() => fail('nothing drawn in time'), +(process.env.LUMEN_LIVEUI_GUARD_MS || 9000))
+  wc.once('render-process-gone', () => fail('the renderer went away'))
+  wc.once('did-fail-load', (e, code, desc, url, isMain) => { if (isMain !== false && code !== -3) fail('load failed: ' + desc) })
+  wc.once('did-finish-load', () => setTimeout(() => {
+    if (done || wc.isDestroyed()) return
+    wc.executeJavaScript(`(() => { const r = document.getElementById('root'); return !!(r && r.childElementCount) })()`, true).then(ok => { if (ok) { done = true; clearTimeout(t) } else fail('nothing drawn') }, () => fail('no answer'))
+  }, 1200))
+}
+async function liveApply() {
+  if (liveRunning) return liveSoon(2000)
+  const want = LiveUI.latest()
+  if (!LiveUI.isLive(want) || process.env.LUMEN_LIVEUI_INPLACE === '0') { livePages.clear(); for (const w of windows) w._liveSpares = false; return }
+  liveRunning = true
+  try {
+    for (const w of [...windows]) {
+      if (w.closing || w.win.isDestroyed()) continue
+      // the chrome
+      if (w.uiRoot !== want && !w.uiFallback) {
+        const why = await chromeBusy(w)
+        if (!why && LiveUI.latest() === want && !w.win.isDestroyed()) {
+          try { Nova.reset(w) } catch {}
+          w.uiTries = 0
+          w.loadChrome(LiveUI.adopt())
+          w.liveApplied = (w.liveApplied || 0) + 1
+          setTimeout(() => { if (!w.win.isDestroyed()) Nova.prewarm(w) }, 1500)
+          log('live ui: window chrome reloaded in place onto', path.basename(want))
+        }
+      }
+      // the warm spares: they are never on screen, so they are made again from the bundle right away
+      if (w._liveSpares) {
+        w._liveSpares = false
+        if (w.spare) { w.dropSpare(); clearTimeout(w._spareT); w._spareT = setTimeout(() => w.warmSpare(), 800) }
+        if (w.setSpare) { w.dropSetSpare(); clearTimeout(w._setT); w._setT = setTimeout(() => w.warmSetSpare(), 2500) }
+      }
+      // open lumen:// pages
+      for (const t of [...w.tabs.values()]) {
+        const wc = t.view && t.view.webContents
+        if (!wc || wc.isDestroyed()) continue
+        if (!livePages.has(wc.id)) continue
+        if (!/^lumen:\/\//.test(t.url || '')) { livePages.delete(wc.id); continue }
+        if (await pageBusy(w, t)) continue
+        livePages.delete(wc.id)
+        const root = LiveUI.adopt()
+        guardPage(wc, root)
+        // ignoring the cache: lumen://assets/... is the same address in every bundle, and a plain reload would keep the
+        // scripts and styles the page already has
+        wc.reloadIgnoringCache()
+        log('live ui: page', (t.url || '').slice(0, 40), 'reloaded onto', path.basename(root))
+      }
+    }
+    // pages that are gone are no longer due
+    const alive = new Set(); for (const w of windows) for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) alive.add(t.view.webContents.id)
+    for (const id of livePages) if (!alive.has(id)) livePages.delete(id)
+  } finally { liveRunning = false }
+  if (livePending()) liveSoon(+(process.env.LUMEN_LIVEUI_RETRY || 15000))
+}
+
 class BrowserWin {
   constructor({ incognito = false, bounds } = {}) {
     this.incognito = incognito
@@ -643,8 +1094,8 @@ class BrowserWin {
       titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
       trafficLightPosition: { x: 16, y: 18 },
       // solid window: macOS vibrancy behind WebContentsViews breaks video layers (YouTube showed a blank player)
-      // right after an update it opens in the same ink the restart screen ended on, never grey
-      backgroundColor: Updater.arriving() ? ARRIVE_BG : winBg(incognito),
+      // 4.6.13: no arrival screen after an update any more (the owner removed the intro): always the normal background
+      backgroundColor: winBg(incognito),
       transparent: false, icon: ICON,
     })
     this.tabs = new Map()
@@ -661,17 +1112,20 @@ class BrowserWin {
     })
     this.ui.setBackgroundColor('#00000000')
     this.win.contentView.addChildView(this.ui)
-    this.arrived = !incognito && Updater.arriving()
-    const arrive = !incognito && Updater.arriving() ? { arrive: app.getVersion(), aicon: String(D.settings.get('appIcon') || 'default'), aacc: String(D.settings.get('accent') || '') } : {}
-    this.ui.webContents.loadFile(path.join(ROOT, 'ui', 'index.html'), { query: { incognito: incognito ? '1' : '0', platform: process.platform, ...arrive } })
+    this.loadChrome(LiveUI.adopt())
     const fit = () => { const [w, h] = this.win.getContentSize(); this.ui.setBounds({ x: 0, y: 0, width: w, height: h }); if (this.fullscreenTab) this.layout() }
     fit()
     this.win.on('resize', fit)
     this.win.on('enter-full-screen', () => { this.send('fullscreen', true); this.pushStateSoon() })
     this.win.on('leave-full-screen', () => { this.send('fullscreen', false); if (this.fullscreenTab) { this.fullscreenTab = false; this.layout() } })
-    this.win.on('focus', () => { const t = this.active(); if (t && t.view && !this.overlay) t.view.webContents.focus(); if (t && t.view) setAway(t.view.webContents, false) })
-    this.win.on('blur', () => { const t = this.active(); if (t && t.view) setAway(t.view.webContents, true) })
+    this.win.on('focus', () => { const t = this.active(); if (t && t.view && !this.overlay) t.view.webContents.focus(); if (t && t.view) setAway(t.view.webContents, false); LiveUI.nudge() })
+    this.win.on('blur', () => { const t = this.active(); if (t && t.view) setAway(t.view.webContents, true); if (livePending()) liveSoon(1200) })
     this.win.on('close', () => {
+      // 4.6.7: a closing window takes its helpers with it (its right-click menu and dialog views), and a page in it
+      // can no longer hold it open with a "Leave this page?" prompt
+      this.closing = true
+      try { Nova.closeMenu(this, 'close') } catch {}
+      try { Nova.closeDialog(this) } catch {}
       saveSessionNow()
       // 4.4.15: a closed window can come back, every tab in its place (Reopen Closed Tab, or Reopen Closed Window)
       try {
@@ -685,12 +1139,14 @@ class BrowserWin {
       } catch {}
     })
     this.win.on('closed', () => {
-      if (this.peek && !this.peek.webContents.isDestroyed()) this.peek.webContents.close()   // a peeked video must not keep playing
+      if (this.peek && !this.peek.webContents.isDestroyed()) { try { this.peek.webContents.setAudioMuted(true) } catch {} this.peek.webContents.close() }   // a peeked video must not keep playing
       for (const t of this.tabs.values()) this.destroyView(t)
       this.dropSpare(); this.dropSetSpare(); clearTimeout(this._setT); clearTimeout(this._pst)
       if (!this.ui.webContents.isDestroyed()) this.ui.webContents.close()
       windows.splice(windows.indexOf(this), 1)
       saveSession()
+      // 4.6.7: the last Lumen window is gone: the update card goes too (it comes back with the next window if needed)
+      if (!windows.length) Updater.closeCard()
     })
     // shown as soon as the chrome's document is ready (its scripts have run), not when every image in it has loaded:
     // restored tabs' and bookmarks' favicons come over the network and held the window back for seconds. Until the
@@ -703,6 +1159,43 @@ class BrowserWin {
     this.ui.webContents.on('render-process-gone', () => { this._lastState = null; setTimeout(() => { if (!this.ui.webContents.isDestroyed()) this.ui.webContents.reload() }, 300) })
     this.ui.webContents.on('before-input-event', (e, input) => this.handleKeys(e, input))
     windows.push(this)
+  }
+
+  // ---- 4.7.0: the chrome comes from the built-in UI or a live UI bundle (src/liveui.js). From a bundle it must come up:
+  // load, keep its renderer, and draw its tabs within a few seconds. If not, it is loaded once more; a second failure
+  // marks the bundle bad and the window (its menus too) goes back to the built-in UI.
+  loadChrome(root) {
+    this.uiRoot = root
+    const wc = this.ui.webContents
+    const q = { query: { incognito: this.incognito ? '1' : '0', platform: process.platform } }
+    // a chrome loaded again (a retry, or the built-in UI after a bundle failed) gets the whole state once it is up
+    // (4.7.5: and what it is only told when it changes: full screen and Focus mode)
+    if ((this._chromeLoads = (this._chromeLoads || 0) + 1) > 1) wc.once('did-finish-load', () => { this._lastState = null; setTimeout(() => { if (this.win.isDestroyed()) return; this.pushState(); if (this.win.isFullScreen()) this.send('fullscreen', true); if (this.focusMode) this.send('focus-mode', true) }, 60) })
+    if (!LiveUI.isLive(root)) { wc.loadFile(path.join(root, 'ui', 'index.html'), q).catch(() => {}); return }
+    this.uiTries = (this.uiTries || 0) + 1
+    LiveUI.loading(root)
+    const gen = this._uiGen = (this._uiGen || 0) + 1
+    let settled = false
+    const fail = why => {
+      if (settled || gen !== this._uiGen || wc.isDestroyed() || this.win.isDestroyed()) return
+      settled = true; clearTimeout(t); clearInterval(probe)
+      LiveUI.failed(root, why)
+      if (this.uiTries < 2) return this.loadChrome(root)   // once more
+      LiveUI.markBad(path.basename(root), why)
+      this.uiFallback = true
+      try { Nova.reset(this) } catch {}
+      this._lastState = null
+      this.loadChrome(LiveUI.BUILTIN)
+    }
+    const good = () => { if (settled || gen !== this._uiGen) return; settled = true; clearTimeout(t); clearInterval(probe); LiveUI.loaded(root) }
+    const t = setTimeout(() => fail('no tabs drawn in time'), +(process.env.LUMEN_LIVEUI_GUARD_MS || 9000))
+    const probe = setInterval(() => {
+      if (wc.isDestroyed() || settled) { clearInterval(probe); return }
+      wc.executeJavaScript(`document.querySelectorAll('.tab, .pin').length > 0 && typeof api === 'object'`).then(ok => { if (ok) good() }, () => {})
+    }, 400)
+    wc.once('did-fail-load', (e, code, desc, url, isMain) => { if (isMain !== false && code !== -3) fail('load failed: ' + desc) })
+    wc.once('render-process-gone', () => fail('the renderer went away'))
+    wc.loadFile(path.join(root, 'ui', 'index.html'), q).catch(() => {})
   }
 
   send(ch, data) { if (!this.ui.webContents.isDestroyed()) this.ui.webContents.send(ch, data) }
@@ -863,7 +1356,7 @@ class BrowserWin {
 
   makeView(t) {
     const view = new WebContentsView({
-      webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, plugins: true, spellcheck: true, scrollBounce: false, autoplayPolicy: 'no-user-gesture-required' },
+      webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true, plugins: true, spellcheck: true, scrollBounce: false, autoplayPolicy: 'no-user-gesture-required' },
     })
     view.setBorderRadius(this.fullscreenTab ? 0 : 10)
     view.setBackgroundColor(tabBg(t.url, this.incognito))
@@ -895,6 +1388,7 @@ class BrowserWin {
       if (e.url.startsWith('lumen://') && !(wc.getURL() || '').startsWith('lumen://')) e.preventDefault()
     })
     wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) blockedByWc.set(wc.id, 0) })
+    wc.on('select-bluetooth-device', (e, list, cb) => onBluetoothSelect(e, list, cb, wc))
     // clean tracking parameters out of links, and upgrade to HTTPS when asked: on clicks and on redirects
     const fixNav = e => {
       if (e.isMainFrame === false) return
@@ -932,8 +1426,8 @@ class BrowserWin {
     })
     wc.on('unresponsive', () => { t.hung = true; upd() })
     wc.on('responsive', () => { t.hung = false; upd() })
-    wc.on('audio-state-changed', e => { t.audible = e.audible; upd() })
-    wc.on('media-started-playing', () => { t.playing = true; t.mediaAt = Date.now(); upd() })
+    wc.on('audio-state-changed', e => { t.audible = e.audible; upd(); if (e.audible) this.bgStarted(t) })
+    wc.on('media-started-playing', () => { t.playing = true; t.mediaAt = Date.now(); upd(); this.bgStarted(t) })
     wc.on('media-paused', () => { t.playing = false; t.mediaAt = Date.now(); upd() })
     wc.on('update-target-url', (e, url) => { if (this.activeId === t.id) this.hoverURL(url) })
     wc.on('found-in-page', (e, r) => this.send('find-result', { active: r.activeMatchOrdinal, total: r.matches }))
@@ -941,7 +1435,11 @@ class BrowserWin {
     wc.on('enter-html-full-screen', () => { this.fullscreenTab = true; if (!this.win.isFullScreen()) this.win.setFullScreen(true); this.layout() })
     wc.on('leave-html-full-screen', () => { this.fullscreenTab = false; this.layout() })
     wc.on('context-menu', (e, params) => this.contextMenu(t, params))
-    wc.on('before-input-event', (e, input) => this.handleKeys(e, input))
+    wc.on('before-input-event', (e, input) => {
+      // 4.6.5: the Downloads popover opened by a new download leaves the keyboard with the page, so Esc there closes it
+      if (input.type === 'keyDown' && input.key === 'Escape' && this.overlay && this.quietOverlay) this.send('quiet-esc')
+      this.handleKeys(e, input)
+    })
     // a site's popup window gets the same rule as its tab: it can never open Lumen's internal pages
     wc.on('did-create-window', win => {
       const guard = (e, u) => { if (String(u).startsWith('lumen://')) e.preventDefault() }
@@ -951,7 +1449,7 @@ class BrowserWin {
     wc.setWindowOpenHandler(d => {
       if (d.url.startsWith('lumen://') && !wc.getURL().startsWith('lumen://')) return { action: 'deny' }
       if (d.disposition === 'new-window' && d.features) {
-        return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 680, autoHideMenuBar: true, backgroundColor: winBg(this.incognito), webPreferences: { session: this.ses } } }
+        return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 680, autoHideMenuBar: true, backgroundColor: winBg(this.incognito), webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true } } }
       }
       const bg = d.disposition === 'background-tab' || (D.settings.get('linksBackground') && d.disposition === 'foreground-tab')
       this.createTab(d.url, { active: !bg, openerId: t.id })
@@ -971,6 +1469,7 @@ class BrowserWin {
       try { nh[fn] = (...a) => { t.intent = { at: Date.now(), redo: () => orig(...a) }; return orig(...a) } } catch {}
     }
     wc.on('will-prevent-unload', e => {
+      if (quitting || this.closing) { e.preventDefault(); return }   // 4.6.7: never a modal prompt on a closing window
       if (t.leaveOK && Date.now() - t.leaveOK < 5000) { t.leaveOK = 0; e.preventDefault(); return }
       const it = t.intent && Date.now() - t.intent.at < 2000 ? t.intent : null
       t.intent = null
@@ -988,6 +1487,9 @@ class BrowserWin {
 
   destroyView(t) {
     if (!t.view) return
+    // 4.6.14: silent at once (closing a page takes a moment, and its sound must not run on into the next tab)
+    try { if (!t.view.webContents.isDestroyed()) t.view.webContents.setAudioMuted(true) } catch {}
+    t.bgAway = t.bgSent = t.bgPaused = t.autoMuted = false
     try { this.win.contentView.removeChildView(t.view) } catch {}
     try { if (!t.view.webContents.isDestroyed()) t.view.webContents.close({ waitForBeforeUnload: false }) } catch {}
     t.view = null
@@ -1006,8 +1508,9 @@ class BrowserWin {
     if (!t) return
     const prev = this.active()
     if (prev && prev.id !== id && prev.view && prev.audible && D.settings.get('autoPip') && id !== this.splitId) {
-      prev.view.webContents.executeJavaScript(`(() => { const v = [...document.querySelectorAll('video')].find(v => !v.paused && v.readyState > 2 && !v.disablePictureInPicture); if (v && !document.pictureInPictureElement) return v.requestPictureInPicture().then(() => true, () => false); return false })()`, true).catch(() => {})
+      prev.pipTry = prev.view.webContents.executeJavaScript(`(() => { const v = [...document.querySelectorAll('video')].find(v => !v.paused && v.readyState > 2 && !v.disablePictureInPicture); if (v && !document.pictureInPictureElement) return v.requestPictureInPicture().then(() => true, () => false); return false })()`, true).catch(() => {})
     }
+    t.everShown = true
     const fresh = t.adopted; t.adopted = false   // a just-taken New Tab: nothing to undo in it, and the rest can wait a frame
     if (t.view && !t.asleep && !fresh) t.view.webContents.executeJavaScript('document.pictureInPictureElement && document.exitPictureInPicture()', true).catch(() => {})
     if (this.splitId) {
@@ -1019,8 +1522,6 @@ class BrowserWin {
     t.lastActive = Date.now()
     if (t.offerLater) { t.offerLater = false; setTimeout(() => offerTranslate(this, t).catch(() => {}), 400) }
     if (t.readDue) { t.readDue = false; setTimeout(() => { if (this.tabs.has(t.id)) readingTime(this, t) }, 250) }
-    if (D.settings.get('soundActiveOnly')) for (const o of this.tabs.values()) if (o.view && o.id !== id && o.id !== this.splitId) { o.view.webContents.setAudioMuted(true); o.autoMuted = true }
-    if (t.autoMuted && t.view) { t.view.webContents.setAudioMuted(!!t.muted); t.autoMuted = false }
     if (!t.view) this.makeView(t)
     this.layout()
     if (!this.overlay) t.view.webContents.focus()
@@ -1028,6 +1529,64 @@ class BrowserWin {
     if (fresh) setImmediate(() => this.hoverURL('')); else this.hoverURL('')
     this.pushState()
     saveSession()
+  }
+
+  // ---- 4.6.14: sound only from the tab you are on (src/bgsound.js has the page scripts and the rules)
+  // The tabs on screen (the one in front and its split partner) may play; a tab that leaves the screen while it plays
+  // is paused, and played again when it comes back. layout() runs on every change of what is on screen, so it calls this.
+  bgSweep() {
+    if (this.win.isDestroyed()) return
+    for (const t of this.tabs.values()) {
+      const on = t.id === this.activeId || (!!this.splitId && t.id === this.splitId)
+      if (on === !!t.bgOn) continue
+      t.bgOn = on
+      if (on) this.bgReturn(t); else this.bgLeave(t)
+    }
+  }
+  bgIsAway(t, gen) { return this.tabs.get(t.id) === t && !t.bgOn && t.bgGen === gen && !!t.view && !t.view.webContents.isDestroyed() }
+  async bgLeave(t, { again = false } = {}) {
+    if (!bgOn() || !t.view || t.asleep || t.view.webContents.isDestroyed() || !this.tabs.has(t.id)) return
+    if (!again && !(t.playing || t.audible)) return
+    if (bgExempt(t)) return
+    const wc = t.view.webContents
+    const gen = t.bgGen = (t.bgGen || 0) + 1
+    t.bgAway = true
+    // picture in picture (Lumen opens it for a playing video when you switch, if that setting is on) keeps playing
+    if (t.pipTry) { await Promise.race([t.pipTry, new Promise(r => setTimeout(r, 900))]).catch(() => {}); t.pipTry = null }
+    if (!this.bgIsAway(t, gen)) return
+    if ((await BgSound.runAll(wc, BgSound.PIP_JS)).some(x => x === true)) { t.bgPip = true; return }
+    t.bgPip = false
+    if (!this.bgIsAway(t, gen) || bgExempt(t)) return
+    t.bgSent = true
+    const r = await BgSound.runAll(wc, BgSound.PAUSE_JS)
+    if (!this.bgIsAway(t, gen)) return   // back already: bgReturn has sent the resume, which runs after this pause
+    const n = r.reduce((a, b) => a + (b > 0 ? b : 0), 0)
+    if (n) { t.bgPaused = true; t.bgAt = Date.now() }
+    // anything still sounding (Web Audio, a player that will not pause) is muted until you come back
+    const muteIfLoud = () => { if (this.bgIsAway(t, gen) && t.audible && !t.muted && !t.autoMuted && !bgExempt(t) && !t.bgPip) { wc.setAudioMuted(true); t.autoMuted = true; this.pushStateSoon() } }
+    if (!n) muteIfLoud(); else setTimeout(muteIfLoud, 900)
+    this.pushStateSoon()
+    if (n || t.autoMuted) bgSuggest(this, t)
+  }
+  bgReturn(t) {
+    t.bgGen = (t.bgGen || 0) + 1
+    const wasAway = t.bgAway
+    t.bgAway = false; t.bgPip = false
+    if (!t.view || t.view.webContents.isDestroyed()) { t.bgSent = t.bgPaused = t.autoMuted = false; return }
+    const wc = t.view.webContents
+    if (t.bgSent || t.bgPaused) BgSound.runAll(wc, BgSound.RESUME_JS)
+    t.bgSent = false; t.bgPaused = false
+    if (t.autoMuted) { wc.setAudioMuted(!!t.muted); t.autoMuted = false }
+    if (wasAway) this.pushStateSoon()
+  }
+  // a tab off screen started to sound: one Lumen paused that plays again by itself, or a page opened behind and never
+  // looked at that starts playing on its own. A short sound (a notification chime) is over before this looks again.
+  bgStarted(t) {
+    if (!bgOn() || t.bgOn || !this.tabs.has(t.id) || t.spare || !(t.bgAway || !t.everShown) || t.bgStartT) return
+    t.bgStartT = setTimeout(() => {
+      t.bgStartT = null
+      if (!t.bgOn && this.tabs.has(t.id) && (t.playing || t.audible) && !t.autoMuted && !t.bgPip) this.bgLeave(t, { again: true })
+    }, 1500)
   }
 
   layout() {
@@ -1056,13 +1615,12 @@ class BrowserWin {
         shown.add(a)
       }
     }
-    // while the first-run intro plays, nothing renders behind it
-    if (this.introOn) shown.clear()
     for (const t of this.tabs.values()) {
       if (!t.view) continue
       if (shown.has(t)) { if (!this.win.contentView.children.includes(t.view)) this.win.contentView.addChildView(t.view); t.view.setVisible(true) }
       else if (this.win.contentView.children.includes(t.view)) { t.view.setVisible(false); this.win.contentView.removeChildView(t.view) }
     }
+    this.bgSweep()
     if (this.overlay) this.win.contentView.addChildView(this.ui) // keep UI on top while an overlay is open
     if (this.peek) { this.win.contentView.addChildView(this.peek); this.peek.setBounds(this.peekRect()) }
     this.placeSpare()
@@ -1077,7 +1635,7 @@ class BrowserWin {
   }
   openPeek(url) {
     this.closePeek()
-    const v = new WebContentsView({ webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, plugins: true } })
+    const v = new WebContentsView({ webPreferences: { session: this.ses, sandbox: true, contextIsolation: true, nodeIntegrationInSubFrames: true, plugins: true } })
     v.setBorderRadius(14)
     v.setBackgroundColor(tabBg(url, this.incognito))
     this.peek = v
@@ -1097,6 +1655,7 @@ class BrowserWin {
     const v = this.peek; if (!v) return
     const url = v.webContents.getURL()
     this.peek = null
+    try { if (action !== 'tab' && action !== 'split') v.webContents.setAudioMuted(true) } catch {}   // 4.6.14: a closed Peek is silent at once
     try { this.win.contentView.removeChildView(v) } catch {}
     try { v.webContents.close() } catch {}
     this.send('peek', { open: false })
@@ -1218,13 +1777,14 @@ class BrowserWin {
     return {
       tabs: this.order.map(id => {
         const t = this.tabs.get(id)
-        return { id: t.id, title: t.title, url: t.url, favicon: t.favicon, pinned: t.pinned, loading: t.loading, audible: t.audible, muted: t.muted, asleep: t.asleep, crashed: t.crashed, hung: !!t.hung, playing: !!t.playing, mediaAt: t.mediaAt || 0, group: t.group || null }
+        return { id: t.id, title: t.title, url: t.url, favicon: t.favicon, pinned: t.pinned, loading: t.loading, audible: t.audible, muted: t.muted, asleep: t.asleep, crashed: t.crashed, hung: !!t.hung, playing: !!t.playing, mediaAt: t.mediaAt || 0, group: t.group || null, bgPaused: !!(t.bgPaused && t.bgAway), bgMuted: !!(t.autoMuted && t.bgAway), keepBg: !!t.keepBg }
       }),
       activeId: this.activeId, splitId: this.splitId, incognito: this.incognito, groups: [...this.groups.values()],
       canBack: !!(awc && awc.navigationHistory.canGoBack()), canForward: !!(awc && awc.navigationHistory.canGoForward()),
       winFull: this.win.isFullScreen(), url: a ? a.url : '', zoom: a ? Math.round(Math.pow(1.2, a.zoom || 0) * 100) : 100,
       bookmarked: a ? D.isBookmarked(a.url) : false,
       blocked: awc ? (blockedByWc.get(awc.id) || 0) : 0,
+      capture: awc ? captureOf(awc.id) : null,
       translated: !!(a && a.translated),
       readMin: (a && a.readMin) || 0,
       reloadEvery: (a && a.reloadEvery) || 0,
@@ -1300,7 +1860,7 @@ class BrowserWin {
       items.push({ label: 'Copy', role: 'copy' })
       if (Parcels.looksLikeTracking(p.selectionText.trim()) && p.selectionText.trim().length < 40) items.push({ label: `Track Parcel ${Parcels.clean(p.selectionText)} (${Parcels.carrierName(Parcels.detect(p.selectionText))})`, click: () => trackNumber(this, p.selectionText.trim(), wc.getURL()) })
       if (web) items.push({ label: 'Highlight', submenu: Object.keys(HL.COLORS).map(c => ({ label: c[0].toUpperCase() + c.slice(1), click: () => addHighlight(this, t, c) })) })
-      if (/^https?:/.test(wc.getURL()) && p.selectionText.trim().length < 300) items.push({ label: 'Copy Link to Highlight', click: () => { const u = cleanURL(wc.getURL()).split('#')[0]; const txt = p.selectionText.trim().replace(/\s+/g, ' '); const words = txt.split(' '); const frag = words.length > 8 ? encodeURIComponent(words.slice(0, 4).join(' ')).replace(/-/g, '%2D') + ',' + encodeURIComponent(words.slice(-4).join(' ')).replace(/-/g, '%2D') : encodeURIComponent(txt).replace(/-/g, '%2D'); clipboard.writeText(u + '#:~:text=' + frag); this.send('toast', 'Link to highlight copied') } })
+      if (/^https?:/.test(wc.getURL()) && p.selectionText.trim().length < 300) items.push({ label: 'Copy link to highlight', click: () => { const u = cleanURL(wc.getURL()).split('#')[0]; const txt = p.selectionText.trim().replace(/\s+/g, ' '); const words = txt.split(' '); const frag = words.length > 8 ? encodeURIComponent(words.slice(0, 4).join(' ')).replace(/-/g, '%2D') + ',' + encodeURIComponent(words.slice(-4).join(' ')).replace(/-/g, '%2D') : encodeURIComponent(txt).replace(/-/g, '%2D'); clipboard.writeText(u + '#:~:text=' + frag); this.send('toast', 'Link to highlight copied') } })
       { const st = p.selectionText.slice(0, 6000), ai = mode => () => this.send('command', { ai: mode, text: st, tabId: t.id }), words = st.trim().split(/\s+/).length
         items.push({ label: 'Lumen AI', submenu: [{ label: 'Explain', click: ai('explain') }, ...(words <= 4 ? [{ label: 'Define', click: ai('define') }] : []), ...(words >= 25 ? [{ label: 'Summarize', click: ai('summarize') }] : []), { label: 'Rewrite More Clearly', click: ai('rewrite') }, { label: `Translate to ${Translate.langName(Translate.target(D.settings))}`, click: ai('translate') }, { type: 'separator' }, { label: 'Ask About This...', click: ai('ask') }] }) }
       items.push({ label: `Translate to ${Translate.langName(Translate.target(D.settings))}`, click: () => Translate.bubble(wc, p.selectionText.slice(0, 4000), Translate.target(D.settings), { accent: D.settings.get('accent'), dark: nativeTheme.shouldUseDarkColors, motion: D.settings.get('motion') }).catch(e => this.send('toast', 'Translation failed')) })
@@ -1472,11 +2032,12 @@ async function offerTranslate(w, t) {
 // Lumen 4.0 is just the browser: Surge and Koi no longer run inside it. People who had them get one card, once, with
 // the links to the standalone apps; Settings keeps a "Get Surge and Koi" card for later. Nothing is downloaded or
 // written anywhere for them: the links open on GitHub and the person installs the apps as usual.
+// 4.6.2: Surge is retired, so only Koi is offered (an old Surge data folder still counts as having had the apps).
+// 4.7.5: YourperDock is no longer offered, so Koi is the only app Settings links to.
 const SEPARATE_APPS = {
-  surge: { name: 'Surge', url: 'https://github.com/mabdulhadi0208-afk/surge/releases/latest' },
   koi: { name: 'Koi', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
 }
-function getSeparateApp(id) { const a = SEPARATE_APPS[id]; if (!a) return false; shell.openExternal(a.url).catch(e => log('open ' + id + ' failed', e.message)); return true }
+function getSeparateApp(id) { if (IS_MAS) return false; const a = SEPARATE_APPS[id]; if (!a) return false; shell.openExternal(a.url).catch(e => log('open ' + id + ' failed', e.message)); return true }
 // had Surge or Koi inside Lumen (3.x): their data folders, or settings only they ever wrote
 function hadBuiltInApps() {
   try { if (['surge', 'koi'].some(id => fs.existsSync(path.join(app.getPath('userData'), 'apps', id)))) return true } catch {}
@@ -1493,21 +2054,21 @@ function retireLoginItem() {
 }
 // decided once per install: a fresh user never sees the card, someone with old Surge or Koi data sees it once
 function separateAppsCheck() {
-  if (D.settings.get('separateAppsShown') != null) return
+  if (IS_MAS || D.settings.get('separateAppsShown') != null) return
   const had = hadBuiltInApps()
   retireLoginItem()
   if (!had) { D.settings.set({ separateAppsShown: false }); return }
   let tries = 0
   const wait = () => {
     const w = windows.find(x => !x.incognito && !x.win.isDestroyed())
-    // never over the intro or the restart arrival, and only once a window is up; give up quietly after a few minutes
-    if (!w || w.introOn || w.overlay || !w.win.isVisible()) { if (++tries < 120) setTimeout(wait, 1500); return }
+    // never over a sheet or menu of the chrome, and only once a window is up; give up quietly after a few minutes
+    if (!w || w.overlay || !w.win.isVisible()) { if (++tries < 120) setTimeout(wait, 1500); return }
     D.settings.set({ separateAppsShown: true }); D.settings.flush()   // stored first: a crash here never brings it back
     novaDialog(w, { type: 'info', kind: 'apps', icon: 'apps', title: 'Lumen 4.0',
-      buttons: ['Get Surge and Koi', 'Not now'], defaultId: 0, cancelId: 1,
-      message: 'Surge and Koi are now their own apps',
-      detail: 'Lumen is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download them as separate apps to keep using them. You can also get them one at a time in Settings.' })
-      .then(r => { if (r.response === 0) { getSeparateApp('surge'); getSeparateApp('koi') } }, () => {})
+      buttons: ['Get Koi', 'Not now'], defaultId: 0, cancelId: 1,
+      message: 'Koi is now its own app',
+      detail: 'Lumen is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download Koi as a separate app to keep using it. You can get it later in Settings.' })
+      .then(r => { if (r.response === 0) getSeparateApp('koi') }, () => {})
   }
   setTimeout(wait, 3500)
 }
@@ -1805,6 +2366,22 @@ ipcMain.on('reader:pos', (e, v) => {
   D.settings.set('readerPos', m)
 })
 ipcMain.on('reader:prefs', (e, p) => { try { D.settings.set('readerPrefs', readerPrefs(p)) } catch {} })
+// 4.6.3: Reader focus mode. The window's own Focus Mode (the page fills the window; the layout only changes the page's
+// bounds, never the order of the views), entered quietly (no toast, no reveal), and left again with Esc, when the page
+// navigates or reloads (leaving Reader), or when another tab comes forward. A window already in Focus Mode stays as it is.
+ipcMain.on('reader:focus', (e, on) => {
+  const w = windows.find(x => !x.win.isDestroyed() && [...x.tabs.values()].some(t => t.view && t.view.webContents === e.sender)); if (!w) return
+  on = !!on
+  if (on) {
+    if (w.focusMode) return
+    const wc = e.sender, id = [...w.tabs.values()].find(t => t.view && t.view.webContents === wc).id
+    w.readerFocus = id
+    setFocusMode(w, true, { quiet: true })
+    const leave = () => { if (w.readerFocus === id) { w.readerFocus = null; if (!w.win.isDestroyed() && w.focusMode) setFocusMode(w, false) } }
+    wc.once('did-navigate', leave)
+    const check = setInterval(() => { if (w.readerFocus !== id || w.win.isDestroyed()) { clearInterval(check); return } if (!w.focusMode || w.activeId !== id || wc.isDestroyed()) { clearInterval(check); leave() } }, 300)
+  } else if (w.readerFocus) { w.readerFocus = null; if (w.focusMode) setFocusMode(w, false) }
+})
 async function screenshot(wc) {
   try {
     const img = await wc.capturePage()
@@ -1956,7 +2533,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
   const wc = t && t.view && t.view.webContents
   try {
     switch (action) {
-      case 'ready': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, update: Updater.getState(), downloads: listDownloads() }
+      case 'ready': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, mas: IS_MAS, update: Updater.getState(), updateButton: updateButton(Updater.getState()), downloads: listDownloads() }
       case 'newTab': return w.createTab(a[0] ? toURL(a[0]) : 'lumen://newtab').id
       case 'newTabAfter': { const ref = w.tabs.get(a[0]); if (!ref) return; const n = w.createTab('lumen://newtab', { active: true, index: w.order.indexOf(ref.id) + 1 }); if (ref.group && !ref.pinned) { n.group = ref.group; w.layout(); w.pushState(); saveSession() } return n.id }
       case 'navigate': {
@@ -1989,10 +2566,14 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'pin': { const x = w.tabs.get(a[0]); if (x) { x.pinned = !x.pinned; const others = w.order.filter(i => i !== x.id); const pinnedCount = others.filter(i => w.tabs.get(i).pinned).length; w.moveTab(x.id, x.pinned ? pinnedCount : pinnedCount) } return }
       // click the tab you are already on: the page glides back to the top (its main scroller, even inside web apps)
       case 'scrollTop': { const x = w.tabs.get(a[0]); if (!x || !x.view || x.view.webContents.isDestroyed()) return false; try { return !!(await x.view.webContents.executeJavaScriptInIsolatedWorld(1014, [{ code: SCROLL_TOP.replace('__STILL__', D.settings.get('motion') === 'off' ? 'true' : 'false') }])) } catch { return false } }
-      case 'mute': { const x = w.tabs.get(a[0]); if (x && x.view) { x.muted = !x.muted; x.view.webContents.setAudioMuted(x.muted); w.pushState() } return }
+      case 'mute': { const x = w.tabs.get(a[0]); if (x && x.view) { x.muted = !x.muted; x.autoMuted = false; x.view.webContents.setAudioMuted(x.muted); w.pushState() } return }
       case 'split': { if (a[0] && a[0] !== w.activeId) { w.splitId = a[0]; w.layout(); w.pushState() } return }
       case 'unsplit': w.splitId = null; w.layout(); w.pushState(); return
       case 'tabMenu': return tabMenu(w, a[0])
+      case 'liveUI': return { ...LiveUI.info(), window: LiveUI.isLive(w.uiRoot) ? path.basename(w.uiRoot) : '', fallback: !!w.uiFallback }
+      case 'soundMenu': return soundMenu(w, a[0], a[1])
+      case 'bgKeep': { const x = w.tabs.get(a[0]); if (x) bgKeep(w, x, a[1]); return !!x }
+      case 'bgAllowSite': return bgAllowSite(a[0], a[1] !== false)
       case 'appMenu': return Menu.getApplicationMenu() && appMenuPopup(w)
       case 'print': return wc && printPage(w, wc)
       case 'autoGroup': return autoGroupWindow(w)
@@ -2022,6 +2603,8 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'media': {
         const x = w.tabs.get(a[0]); if (!x || !x.view) return
         if (a[1] === 'go') return w.activate(x.id)
+        // 4.6.14: a tab Lumen paused or muted when you left it plays again by coming back to it
+        if (x.bgAway && (x.bgPaused || x.autoMuted || x.bgSent)) return w.activate(x.id)
         return x.view.webContents.executeJavaScript(`(() => { const m = [...document.querySelectorAll('video,audio')]; const p = m.filter(v => !v.paused); if (p.length) { p.forEach(v => v.pause()); return 'paused' } const v = m.sort((a, b) => (b.currentTime > 0) - (a.currentTime > 0))[0]; if (v) { v.play(); return 'playing' } return 'none' })()`, true).catch(() => 'none')
       }
       case 'copyAllLinks': return copyAllLinks(w)
@@ -2046,6 +2629,13 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'reopenAt': return reopenAt(w, a[0])
       case 'closeDuplicates': { const urlOf = x => samePage(x.view ? x.view.webContents.getURL() : x.url); const seen = new Set(t ? [urlOf(t)] : []), dup = []; for (const id of [...w.order]) { if (id === w.activeId) continue; const x = w.tabs.get(id); const u = urlOf(x); if (seen.has(u) && !x.pinned) dup.push(id); else seen.add(u) } if (!dup.length) { w.send('toast', 'No duplicate tabs'); return 0 } return closeMany(w, dup, 'duplicates') }
       case 'closeOthers': return closeMany(w, w.order.filter(id => id !== w.activeId && !w.tabs.get(id).pinned))
+      // 4.6.1: every tab in every window, for Search Tabs (Cmd K, Shift Cmd L); a private window only sees itself
+      case 'allTabs': return windows.filter(x => x.incognito === w.incognito).flatMap(x => x.order.map(id => x.tabs.get(id)).filter(Boolean).map(x2 => ({ id: x2.id, win: windows.indexOf(x), here: x === w, active: x.activeId === x2.id, title: x2.title || '', url: (x2.view && !x2.view.webContents.isDestroyed() ? x2.view.webContents.getURL() : x2.url) || '', favicon: x2.favicon || '', asleep: !!x2.asleep, audible: !!x2.audible, pinned: !!x2.pinned })))
+      // 4.6.1: wake every sleeping tab in this window, or put every other tab to sleep (memory saver, now)
+      case 'wakeAll': { let n = 0; for (const id of w.order) { const x = w.tabs.get(id); if (x && !x.view && !x.spare) { w.makeView(x); n++ } } if (n) { w.layout(); w.pushState() } w.send('toast', n ? `Woke ${n} sleeping ${n === 1 ? 'tab' : 'tabs'}` : 'No tabs are sleeping'); return n }
+      case 'sleepOthers': { let n = 0; for (const id of w.order) { const x = w.tabs.get(id); if (x && x.view && !x.asleep && id !== w.activeId && id !== w.splitId && !x.audible) { w.sleep(x); if (x.asleep) n++ } } w.send('toast', n ? `${n} ${n === 1 ? 'tab is' : 'tabs are'} asleep, saving memory` : 'No other tabs to put to sleep'); return n }
+      // 4.6: reload every awake tab in this window (sleeping tabs load fresh when you open them anyway)
+      case 'reloadAll': { let n = 0; for (const x of w.tabs.values()) if (x.view && !x.asleep && !x.view.webContents.isDestroyed()) { try { x.view.webContents.reload(); n++ } catch {} } return n }
       case 'muteOthers': { for (const x of w.tabs.values()) if (x.id !== w.activeId && x.view) { x.muted = true; x.view.webContents.setAudioMuted(true) } w.pushState(); return }
       case 'restart': app.relaunch(); app.quit(); return
       case 'readLater': return toggleReadLater(w, t)
@@ -2055,11 +2645,13 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'copyPageLink': return copyPageLink(w, w.active(), !!a[0])
       case 'showParcel': showParcels(String(a[0] || '')); return true
       case 'focusMode': return setFocusMode(w, a[0] === undefined ? !w.focusMode : a[0])
+      // 4.6.3: a side panel opened beside the page: the page dims a touch (a style in the page itself, so no view moves)
+      case 'pageDim': return pageDim(t, !!a[0])
       case 'archiveNow': return archiveIdleTabs()
       case 'readLaterOpen': { const url = String(a[0] || ''); if (!D.isReadLater(url)) return; D.removeReadLater(url); w.createTab(url, { active: true }); return }
       case 'readLaterRemove': return D.removeReadLater(String(a[0] || ''))
-      case 'menuInfo': return { parcels: Parcels.active().length, readLater: readLaterList(6), readLaterCount: D.readLater.get().length, saved: !!t && D.isReadLater(t.view ? t.view.webContents.getURL() : t.url), sessions: (D.settings.get('savedSessions') || []).map(s => ({ id: s.id, name: s.name, count: s.tabs.length })), closed: closedList(5), version: app.getVersion(), update: Updater.getState(), zoom: t ? Math.round(Math.pow(1.2, t.zoom || 0) * 100) : 100, incognito: w.incognito, tabLayout: D.settings.get('tabLayout'), fullscreen: w.win.isFullScreen(), passkeys: Passkeys.list().length, passwords: D.listPasswords().length }
-      case 'zoom': return t && w.zoom(t.id, a[0])
+      case 'menuInfo': return { parcels: Parcels.active().length, readLater: readLaterList(6), readLaterCount: D.readLater.get().length, saved: !!t && D.isReadLater(t.view ? t.view.webContents.getURL() : t.url), sessions: (D.settings.get('savedSessions') || []).map(s => ({ id: s.id, name: s.name, count: s.tabs.length })), closed: closedList(5), version: app.getVersion(), update: Updater.getState(), zoom: t ? Math.round(Math.pow(1.2, t.zoom || 0) * 100) : 100, incognito: w.incognito, tabLayout: D.settings.get('tabLayout'), fullscreen: w.win.isFullScreen(), passwords: D.listPasswords().length }
+      case 'zoom': { if (!t) return; w.zoom(t.id, a[0]); const z = t.view ? t.view.webContents.getZoomLevel() : 0; return Math.round(Math.pow(1.2, z) * 100) }
       // a Settings section goes to the open Settings tab (switched in place) when there is one
       case 'openPage': { const pg = String(a[0] || ''); if (/^settings(\/|$)/.test(pg)) { openSettings(w, pg.replace(/^settings\/?/, '')); return } return w.createTab('lumen://' + pg) }
       case 'reader': return wc && readerMode(wc)
@@ -2088,12 +2680,17 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'bmRemove': D.removeBookmark(String(a[0])); w.pushState(); return
       case 'siteDark': return toggleSiteDark(w, !!a[0])
       case 'siteAdblock': return toggleSiteAdblock(w, !!a[0])
-      case 'resetSite': { if (!t) return; try { const o = new URL(t.url).origin; const all = D.permissions.get(); delete all[o]; D.permissions.set(all) } catch {} return }
-      case 'update': if (a[0] === 'check') return Updater.check(true); if (a[0] === 'install') return Updater.install(true); return Updater.getState()
+      case 'resetSite': { if (!t) return; try { Perms.reset(new URL(t.view ? t.view.webContents.getURL() : t.url).origin) } catch {} return }
+      case 'update':
+        if (a[0] === 'check') return Updater.check(true)
+        if (a[0] === 'install') return Updater.install(true)
+        if (a[0] === 'whatsnew') return Updater.whatsNew()
+        if (a[0] === 'later') return Updater.dismiss()
+        if (a[0] === 'menu') return updateMenu(w, a[1])
+        return Updater.getState()
       case 'trafficLights': if (isMac) { w.win.setWindowButtonVisibility(!!a[0]); if (a[1] && w.win.setWindowButtonPosition) { try { w.win.setWindowButtonPosition(a[1]) } catch {} } } return
       case 'focusUI': w.ui.webContents.focus(); return
       case 'toastView': return w.win.isDestroyed() ? false : Nova.toast(w, a[0] && typeof a[0] === 'object' ? a[0] : null)
-      case 'intro': w.introOn = !!a[0]; w.layout(); return
       case 'focusTab': if (wc && !w.overlay) wc.focus(); return
       case 'devtools': return wc && wc.toggleDevTools()
       case 'windowControl': {
@@ -2106,7 +2703,9 @@ ipcMain.handle('ui', async (e, action, ...a) => {
 
 function siteInfo(w) {
   const t = w.active(); if (!t) return null
+  // 4.6: data:, file: and blob: pages have the opaque origin "null", which used to throw here and leave the site panel empty
   let origin = ''; try { origin = new URL(t.url).origin } catch {}
+  if (origin === 'null') origin = ''
   return { url: t.url, host: origin ? new URL(origin).host : '', secure: /^https:/.test(t.url), forceDark: !!D.settings.get('forceDark'), darkOff: siteDarkOff(t.view ? t.view.webContents.getURL() : t.url), permissions: D.permissions.get()[origin] || {}, blocked: t.view ? (blockedByWc.get(t.view.webContents.id) || 0) : 0, adblock: !!D.settings.get('adblock'), adOff: adAllowed(t.view ? t.view.webContents.getURL() : t.url) }
 }
 
@@ -2170,6 +2769,19 @@ function closeMany(w, ids, what = 'tabs') {
 // the same page: trackers and the part after # do not make a tab different
 const samePage = u => { try { const c = cleanLink(String(u || '')).url, x = new URL(c); x.hash = ''; return x.toString() } catch { return String(u || '') } }
 
+// 4.6.8: the Update button's menu (right-click, or its chevron): restart now, the card with what is new, or later
+function updateMenu(w, at) {
+  const st = Updater.getState(); if (st.status !== 'ready') return
+  const v = String(st.latest || '').replace(/^v/, '')
+  Nova.popupMenu(w, [
+    { label: 'Restart now', click: () => Updater.install(true) },
+    { label: `What's new in ${v}`, click: () => Updater.whatsNew() },
+    { type: 'separator' },
+    { label: 'Later', click: () => Updater.dismiss() },
+  ], { kind: 'update', ...(at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) })
+}
+// what the browser chrome's Update button shows: only a staged update that was not put off with Later
+function updateButton(s) { return { show: !!(s && s.status === 'ready' && s.staged && !s.hidden), version: String((s && s.latest) || '').replace(/^v/, '') } }
 function tabMenu(w, id) {
   const t = w.tabs.get(id); if (!t) return
   const others = w.order.filter(i => i !== id)
@@ -2178,6 +2790,7 @@ function tabMenu(w, id) {
     { label: 'Duplicate', click: () => w.createTab(t.view ? t.view.webContents.getURL() : t.url, { index: w.order.indexOf(id) + 1 }) },
     { label: t.pinned ? 'Unpin' : 'Pin', click: () => { t.pinned = !t.pinned; const pc = w.order.filter(i => i !== id && w.tabs.get(i).pinned).length; w.moveTab(id, pc) } },
     { label: t.muted ? 'Unmute' : 'Mute', enabled: !!t.view, click: () => { t.muted = !t.muted; t.view.webContents.setAudioMuted(t.muted); w.pushState() } },
+    { label: 'Keep Playing in the Background', type: 'checkbox', checked: !!t.keepBg, click: () => bgKeep(w, t, !t.keepBg) },
     { label: id === w.splitId || id === w.activeId && w.splitId ? 'Exit Split View' : 'Open in Split View', enabled: w.order.length > 1, click: () => {
       if (w.splitId) { w.splitId = null; w.layout(); w.pushState(); return }
       if (id === w.activeId) { const other = others[others.length - 1]; if (other) { w.splitId = other; w.layout(); w.pushState() } }
@@ -2234,23 +2847,26 @@ function openSettings(w, sub = '') {
   if (ex) { w.activate(ex.id); if (sub && ex.view) ex.view.webContents.executeJavaScript(`!!(window.__lumenGo && window.__lumenGo(${JSON.stringify(url)}))`, true).then(ok => { if (!ok) ex.view.webContents.loadURL(url) }, () => ex.view.webContents.loadURL(url)) } else w.createTab(url)
 }
 function downloadAction(id, what) {
-  if (what === 'clear') { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1); broadcast('downloads', listDownloads()); return }
+  if (what === 'clear') { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1); saveDownloadsSoon(); broadcast('downloads', listDownloads()); return }
   const d = downloads.find(x => x.id === id); if (!d) return
   if (what === 'open') shell.openPath(d.path)
   else if (what === 'show') shell.showItemInFolder(d.path)
   else if (what === 'cancel' && d._item) d._item.cancel()
   else if (what === 'pause' && d._item) d._item.isPaused() ? d._item.resume() : d._item.pause()
-  else if (what === 'retry') { const w = lastFocused(); if (w) w.ses.downloadURL(d.url); downloads.splice(downloads.indexOf(d), 1) }
+  else if (what === 'retry') { if (retryDownload(d)) downloads.splice(downloads.indexOf(d), 1) }
   else if (what === 'remove') downloads.splice(downloads.indexOf(d), 1)
   else if (what === 'clear') { for (let i = downloads.length - 1; i >= 0; i--) if (downloads[i].state !== 'progressing') downloads.splice(i, 1) }
+  saveDownloadsSoon()
   broadcast('downloads', listDownloads())
 }
 
-const PUBLIC_SETTINGS = ['googleSignInMode', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
+const PUBLIC_SETTINGS = ['googleSignInMode', 'aiWebSearch', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'bgSoundPause', 'bgSoundSites', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'dlAutoShow', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
 function publicSettings() { const s = D.settings.get(); return Object.fromEntries(PUBLIC_SETTINGS.map(k => [k, s[k]])) }
 function setSetting(k, v) {
   if (!PUBLIC_SETTINGS.includes(k)) return
   if (k === 'tabLayout' && !['side', 'top'].includes(v)) return
+  if (k === 'bgSoundSites') { v = BgSound.cleanList(v); if (!v) return }
+  if (k === 'bgSoundPause') v = !!v
   if (k === 'adblockAllow') { if (!Array.isArray(v)) return; v = v.filter(x => typeof x === 'string' && /^[a-z0-9.-]+$/i.test(x)).slice(0, 500) }
   if (k === 'ntpOrder' || k === 'ntpHide') { if (!Array.isArray(v)) return; v = [...new Set(v.filter(x => typeof x === 'string' && /^[a-z]{1,20}$/.test(x)))].slice(0, 30) }
   if (k === 'ntpNote') v = String(v || '').slice(0, 4000)
@@ -2262,7 +2878,7 @@ function setSetting(k, v) {
   if (k === 'adblock') setAdblock(!!v)
   if (k === 'darkStyle' && !DARK_STYLES[v]) return
   if (k === 'forceDark' || k === 'darkOffSites' || k === 'darkStyle') setTimeout(darkAll, 0)
-  if (k === 'soundActiveOnly' && !v) for (const w of windows) for (const t of w.tabs.values()) if (t.autoMuted && t.view) { t.view.webContents.setAudioMuted(!!t.muted); t.autoMuted = false }
+  if (k === 'bgSoundPause' || k === 'bgSoundSites') setImmediate(bgRecheck)   // off, or a site now allowed: those tabs play on
   if (k === 'hideCookieBanners') setupAdblock().then(() => { setAdblock(!!D.settings.get('adblock')); refreshAdblock().catch(() => {}) })
   if (k === 'theme') nativeTheme.themeSource = v
   if (k === 'autoUpdate') Updater.setEnabled(!!v)
@@ -2272,19 +2888,58 @@ function setSetting(k, v) {
   for (const w of windows) for (const t of w.tabs.values()) if (t.view && (t.url || '').startsWith('lumen://')) t.view.webContents.send('lumen:settings', publicSettings())
 }
 
+// ---------------------------------------------------------------- 4.6: export and import your settings
+// A small JSON file with the public settings only (look, layout, New Tab, privacy switches): never passwords,
+// passkeys, keys, history, bookmarks or sync data. Import runs every value through setSetting, so it is checked the
+// same way a click in Settings is, and the settings it changed can be put back with Undo.
+const SETTINGS_KIND = 'lumen-settings'
+const NO_EXPORT = new Set(['introSeen', 'whatsNewSeen', 'ntpFocus', 'sidebarWidth'])
+let settingsUndo = null
+function exportSettingsTo(file) {
+  const s = publicSettings()
+  for (const k of Object.keys(s)) if (NO_EXPORT.has(k) || s[k] === undefined) delete s[k]
+  fs.writeFileSync(file, JSON.stringify({ kind: SETTINGS_KIND, app: 'Lumen', version: app.getVersion(), at: new Date().toISOString(), settings: s }, null, 2))
+  return { ok: true, count: Object.keys(s).length, file }
+}
+function importSettingsFrom(file) {
+  let j = null
+  try { const st = fs.statSync(file); if (st.size > 2e6) throw new Error('big'); j = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return { ok: false, error: 'That file could not be read as a Lumen settings file.' } }
+  if (!j || j.kind !== SETTINGS_KIND || !j.settings || typeof j.settings !== 'object' || Array.isArray(j.settings)) return { ok: false, error: 'That file is not a Lumen settings file.' }
+  const cur = D.settings.get(), before = {}
+  let n = 0
+  for (const [k, v] of Object.entries(j.settings)) {
+    if (!PUBLIC_SETTINGS.includes(k) || NO_EXPORT.has(k) || v === undefined) continue
+    const c = cur[k]
+    if (c !== undefined && c !== null && v !== null && typeof c !== typeof v) continue
+    if (JSON.stringify(c) === JSON.stringify(v)) continue
+    setSetting(k, v)
+    if (JSON.stringify(D.settings.get(k)) !== JSON.stringify(c)) { before[k] = c === undefined ? null : c; n++ }
+  }
+  settingsUndo = n ? before : null
+  return { ok: true, count: n, undo: !!n }
+}
+function undoImportSettings() {
+  if (!settingsUndo) return { ok: false }
+  const b = settingsUndo; settingsUndo = null
+  for (const [k, v] of Object.entries(b)) setSetting(k, v)
+  return { ok: true, count: Object.keys(b).length }
+}
+
 // ---------------------------------------------------------------- IPC: web pages (password manager)
 function frameOrigin(e) { try { return new URL(e.senderFrame.url).origin } catch { return null } }
+// 4.7.4: while iCloud Passwords fills the sign-in fields (ICloudPw.fillsLogins()), Lumen's own vault stands by: it
+// hands the page nothing to fill and offers nothing to save, so there is never a second popup on the same field
+ipcMain.handle('pw:owner', () => ICloudPw.fillsLogins() ? 'apple' : 'lumen')
 ipcMain.handle('pw:get', e => {
   const origin = frameOrigin(e)
-  if (!origin || !/^https?:/.test(origin)) return []
-  const w = winForWc(e.sender.id)
-  if (w && w.incognito) return D.credentialsFor(origin) // read is fine in private mode
-  return D.credentialsFor(origin)
+  if (!origin || !/^https?:/.test(origin) || ICloudPw.fillsLogins()) return []
+  return D.credentialsFor(origin)   // private windows read too
 })
 const neverSave = new Set()
 ipcMain.on('pw:submit', (e, { username, password }) => {
   const origin = frameOrigin(e)
   if (!origin || !/^https?:/.test(origin) || !password || neverSave.has(origin)) return
+  if (ICloudPw.fillsLogins()) return
   if (D.hasPassword(origin, username || '', password)) return
   const w = winForWc(e.sender.id)
   if (!w || w.incognito) return
@@ -2321,107 +2976,28 @@ ipcMain.on('peek:open', (e, url) => { const w = winForWc(e.sender.id); if (w && 
 ipcMain.handle('lumen:qol', e => {
   const a = String(D.settings.get('accent') || '#5b8cff')
   let pw = false
-  try { const o = frameOrigin(e); pw = !!o && /^https?:/.test(o) && D.passwords.get().some(p => !p.deleted && p.origin === o) } catch {}
-  return { swipe: !!D.settings.get('swipeNav'), speed: !!D.settings.get('videoSpeedKeys'), accent: /^#[0-9a-f]{3,8}$/i.test(a) ? a : '#5b8cff', motion: D.settings.get('motion') || 'jelly', pw, ai: AI.ready() && D.settings.get('aiSelBubble') !== false }
+  try { const o = frameOrigin(e); pw = !!o && /^https?:/.test(o) && D.passwords.get().some(p => !p.deleted && p.origin === o) && !ICloudPw.fillsLogins() } catch {}
+  return { maison: require('./maison-inpage.js').CSS, swipe: !!D.settings.get('swipeNav'), speed: !!D.settings.get('videoSpeedKeys'), accent: /^#[0-9a-f]{3,8}$/i.test(a) ? a : '#5b8cff', motion: D.settings.get('motion') || 'jelly', pw, ai: AI.ready() && D.settings.get('aiSelBubble') !== false }
 })
 ipcMain.on('lumen:auth-ua', e => { e.returnValue = googleCompat() && isGoogleSignIn(e.senderFrame && e.senderFrame.url) ? firefoxUA() : '' })
 
-// ---------------------------------------------------------------- passkeys
-function passkeyFrame(e) {
-  const f = e.senderFrame
-  if (!f) return null
-  let origin; try { origin = new URL(f.url).origin } catch { return null }
-  // only the top page, or a same-origin frame, may use passkeys
-  try { if (f.top && f.top !== f && new URL(f.top.url).origin !== origin) return null } catch { return null }
-  return origin
-}
-async function verifyUser(reason) {
-  if (isMac && systemPreferences.canPromptTouchID && systemPreferences.canPromptTouchID()) {
-    try { await systemPreferences.promptTouchID(reason); return true } catch { return false }
-  }
-  return true
-}
-function passkeyAsk(e) {
-  const w = winForWc(e.sender.id) || lastFocused()
-  return {
-    async create({ rp, user }) {
-      if (w && w.incognito) {
-        const r = await novaDialog(w, { type: 'question', buttons: ['Save passkey', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'passkey', icon: 'key', title: 'Passkey', message: `Save a passkey for ${rp}?`, detail: 'You are in a private window. The passkey is still saved in Lumen.' })
-        if (r.response !== 0) return false
-      } else if (!(isMac && systemPreferences.canPromptTouchID && systemPreferences.canPromptTouchID())) {
-        const r = await novaDialog(w, { type: 'question', buttons: ['Save passkey', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'passkey', icon: 'key', title: 'Passkey', message: `Save a passkey for ${rp}?`, detail: `Account: ${user || 'this account'}. Lumen keeps it with your passwords and syncs it if Sync is on.` })
-        return r.response === 0
-      }
-      return verifyUser(`save a passkey for ${user || 'your account'} on ${rp}`)
-    },
-    async choose({ rp, accounts }) {
-      let i = 0
-      if (accounts.length > 1) {
-        const r = await novaDialog(w, { type: 'question', buttons: [...accounts.slice(0, 6), 'Cancel'], defaultId: 0, cancelId: Math.min(accounts.length, 6), list: true, kind: 'passkey-choose', icon: 'key', title: 'Passkey', message: `Sign in to ${rp} with a passkey`, detail: 'Choose an account.' })
-        if (r.response >= Math.min(accounts.length, 6)) return -1
-        i = r.response
-      } else if (!(isMac && systemPreferences.canPromptTouchID && systemPreferences.canPromptTouchID())) {
-        const r = await novaDialog(w, { type: 'question', buttons: ['Sign in', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'passkey', icon: 'key', title: 'Passkey', message: `Sign in to ${rp} as ${accounts[0]}?`, detail: 'Using a passkey saved in Lumen.' })
-        return r.response === 0 ? 0 : -1
-      }
-      return (await verifyUser(`sign in to ${rp} as ${accounts[i]}`)) ? i : -1
-    },
-    // 4.4.3: say plainly why there is no passkey and offer a way through: your password, or (on a Mac) the site in Safari,
-    // where passkeys saved in iCloud Keychain and on your iPhone live. Lumen cannot use those yet.
-    async none(rp) {
-      if (!isMac) { if (w) w.send('toast', `No Lumen passkey for ${rp}`); return }
-      const url = (() => { try { return e.sender.getURL() } catch { return '' } })()
-      const r = await novaDialog(w, { type: 'question', buttons: ['Use my password', 'Open in Safari', 'Cancel'], defaultId: 0, cancelId: 2, kind: 'passkey', icon: 'key', title: 'Passkey',
-        message: `No passkey for ${rp} is saved in Lumen`,
-        detail: 'Passkeys saved in Safari, iCloud Keychain or on your iPhone cannot be used in Lumen yet. Sign in with your password here, or open this page in Safari to use that passkey. Once you are signed in, you can add a passkey in this site\'s security settings while in Lumen, and it will work here every time.' })
-      if (r.response === 1 && /^https:/.test(url)) require('child_process').execFile('open', ['-a', 'Safari', url], () => {})
-    },
-    async locked(rp, user) {
-      await novaDialog(w, { type: 'warning', buttons: ['OK'], defaultId: 0, kind: 'passkey', icon: 'key', title: 'Passkey',
-        message: `Lumen could not unlock your passkey for ${rp}`,
-        detail: `macOS did not let this version of Lumen open the key it saved${user ? ' for ' + user : ''}. This can happen after an update. Sign in with your password, then remove the old passkey in Settings, Passwords and add a new one on the site.` })
-    },
-    // on Windows, a site with no Lumen passkey goes to Windows Hello (phones, security keys, Windows passkeys)
-    fallback: () => process.platform === 'win32',
-  }
-}
-// passkey autofill: a site waits (mediation: 'conditional') until the user picks an account in its sign-in field
-const pkPending = new Map()
-function pkCancel(id, why) { const p = pkPending.get(id); if (p) { pkPending.delete(id); p.resolve({ error: 'AbortError', message: why || 'The request was aborted.' }) } }
-ipcMain.handle('pk:cond', (e, req) => {
-  const origin = passkeyFrame(e); if (!origin) return { error: 'NotAllowedError', message: 'Not allowed in this frame.' }
-  const id = e.sender.id
-  pkCancel(id, 'Replaced by a newer request.')
-  if (!pkPending.size || ![...pkPending.values()].some(p => p.wc === e.sender)) e.sender.once('destroyed', () => pkPending.delete(id))
-  return new Promise(resolve => pkPending.set(id, { resolve, origin, req: req || {}, wc: e.sender }))
+// ---------------------------------------------------------------- WebAuthn (4.7.4: no passkeys in Lumen)
+// The owner (2026-12-02): "LUMEN DOES NOT NEED ANY PASSKEYS IT WILL USE APPLE PASSWORDS". Lumen creates, stores and
+// offers no passkeys and draws no WebAuthn UI of its own. The page side (installWebAuthn in src/preload-tab.js) tells
+// sites there is no platform authenticator, leaves passkey autofill (mediation: 'conditional') quietly pending, and on
+// a Mac or Linux asks here what a get() or create() should do: 'reject' (Chrome's NotAllowedError at once, so the
+// site shows its password form, which iCloud Passwords fills), or how many ms to hand it to Electron's own WebAuthn
+// for a FIDO security key: when one is attached (src/fido.js) or the hidden setting passkeySecurityKeyWait is on.
+// Windows never asks: requests go on to Windows Hello as before.
+// Passkeys saved by Lumen 4.4 to 4.7.3 (userData/passkeys.json, and the copy in the sync file) are deliberately left
+// where they are, untouched: nothing reads, offers, migrates or deletes them any more.
+ipcMain.handle('webauthn:route', async () => {
+  if (process.platform === 'win32') return 0
+  if (D.settings.get('passkeySecurityKeyWait') === true) return 30000
+  return (await Fido.attached()) ? 30000 : 'reject'
 })
-ipcMain.handle('pk:cond-cancel', e => pkCancel(e.sender.id))
-ipcMain.handle('pk:accounts', e => {
-  const p = pkPending.get(e.sender.id), origin = passkeyFrame(e)
-  if (!p || p.origin !== origin) return []
-  return Passkeys.accounts(origin, p.req)
-})
-ipcMain.handle('pk:pick', async (e, credId) => {
-  const p = pkPending.get(e.sender.id), origin = passkeyFrame(e)
-  if (!p || p.origin !== origin || typeof credId !== 'string') return false
-  const ask = passkeyAsk(e)
-  try {
-    const r = await Passkeys.get(origin, { ...p.req, pick: credId }, { ...ask, fallback: null, async none() {}, async choose({ rp, accounts }) { return (await verifyUser(`sign in to ${rp} as ${accounts[0]}`)) ? 0 : -1 } })
-    if (r.error || pkPending.get(e.sender.id) !== p) return false
-    pkPending.delete(e.sender.id); p.resolve(r); return true
-  } catch (err) { log('passkey autofill failed', err.message); return false }
-})
-ipcMain.handle('pk:create', async (e, req) => {
-  const origin = passkeyFrame(e); if (!origin) return { error: 'NotAllowedError', message: 'Not allowed in this frame.' }
-  try { const r = await Passkeys.create(origin, req || {}, passkeyAsk(e)); if (!r.error) { const w = winForWc(e.sender.id); if (w) w.send('toast', 'Passkey saved in Lumen'); Sync.syncNow().catch(() => {}) } return r }
-  catch (err) { log('passkey create failed', err.message); return { error: 'UnknownError', message: 'Lumen could not create the passkey.' } }
-})
-ipcMain.handle('pk:get', async (e, req) => {
-  const origin = passkeyFrame(e); if (!origin) return { error: 'NotAllowedError', message: 'Not allowed in this frame.' }
-  pkCancel(e.sender.id, 'A sign-in button started a new passkey request.')
-  try { return await Passkeys.get(origin, req || {}, passkeyAsk(e)) }
-  catch (err) { log('passkey sign-in failed', err.message); return { error: 'UnknownError', message: 'Lumen could not use the passkey.' } }
-})
+// a site set up passkey autofill: start the security key scan now, so its sign-in button gets an instant answer
+ipcMain.on('webauthn:warm', () => Fido.warm())
 
 // ---------------------------------------------------------------- IPC: lumen:// pages
 function internal(e) { try { const f = e.senderFrame; return !!f && f.url.startsWith('lumen://') && (!f.top || f.top.url.startsWith('lumen://')) } catch { return false } }
@@ -2432,7 +3008,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
     switch (action) {
       case 'aiSetKey': { const k = String(a[0] || '').trim(); if (!k) return { ok: true, ready: AI.setKey('') }; const v = await AI.validate(k); if (v.ok || (a[1] && v.kind === 'offline')) AI.setKey(k); return { ...v, ready: AI.ready() } }
       case 'aiStatus': return { ready: AI.ready(), tier: AI.tier() }
-      case 'settings': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform }
+      case 'settings': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, mas: IS_MAS }
       case 'setSetting': return setSetting(a[0], a[1])
       case 'topSites': return D.topSites(8)
       case 'siteIcons': return w && w.incognito ? {} : D.iconsFor(a[0])
@@ -2456,7 +3032,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'history': return D.listHistory(a[0] || '', 500)
       case 'readLater': return readLaterList(a[0] || 300)
       case 'archive': return D.archive.get().slice(0, 500)
-      case 'getApp': return getSeparateApp(String(a[0] || ''))   // the Get Surge and Koi card in Settings
+      case 'getApp': return getSeparateApp(String(a[0] || ''))   // the Get Koi card in Settings
       case 'parcels': Parcels.prune(); return Parcels.list().map(parcelView)
       case 'parcelCarriers': return Object.entries(Parcels.CARRIERS).map(([k, c]) => ({ id: k, name: c.name, region: c.region }))
       case 'parcelDetect': return Parcels.detect(a[0])
@@ -2491,7 +3067,6 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'editBookmark': return D.editBookmark(a[0], a[1])
       case 'addBookmark': return D.addBookmark(a[0], a[1])
       case 'passwords': return D.listPasswords()
-      case 'passkeys': return Passkeys.list()
       case 'passwordHealth': {
         const all = D.listPasswords().map(p => ({ id: p.id, pw: D.revealPassword(p.id) }))
         const counts = {}; for (const p of all) counts[p.pw] = (counts[p.pw] || 0) + 1
@@ -2499,7 +3074,6 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         const out = {}; for (const p of all) out[p.id] = { weak: weak(p.pw), reused: counts[p.pw] > 1 }
         return out
       }
-      case 'deletePasskey': return Passkeys.remove(a[0])
       case 'revealPassword': {
         if (isMac && systemPreferences.canPromptTouchID && systemPreferences.canPromptTouchID()) {
           try { await systemPreferences.promptTouchID('show a saved password') } catch { return null }
@@ -2515,6 +3089,17 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         if (r.canceled || !r.filePaths[0]) return { ok: false }
         return Importer.importPasswordsCSV(r.filePaths[0])
       }
+      case 'exportSettings': {
+        const r = await dialog.showSaveDialog(w ? w.win : undefined, { defaultPath: path.join(app.getPath('documents'), 'Lumen Settings.json'), filters: [{ name: 'Lumen settings', extensions: ['json'] }] })
+        if (r.canceled || !r.filePath) return { ok: false, canceled: true }
+        return exportSettingsTo(r.filePath)
+      }
+      case 'importSettings': {
+        const r = await dialog.showOpenDialog(w ? w.win : undefined, { properties: ['openFile'], filters: [{ name: 'Lumen settings', extensions: ['json'] }] })
+        if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true }
+        return importSettingsFrom(r.filePaths[0])
+      }
+      case 'undoImportSettings': return undoImportSettings()
       case 'exportPasswords': {
         const r = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath('documents'), 'Lumen Passwords.csv') })
         if (r.canceled || !r.filePath) return { ok: false }
@@ -2535,9 +3120,18 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'download': return downloadAction(a[0], a[1])
       case 'extensions': {
         const ses = mainSession.extensions || mainSession
-        return ses.getAllExtensions().filter(x => x.manifest && !x.manifest.theme).map(x => ({ id: x.id, name: x.name, version: x.version, description: x.manifest.description || '', icon: iconFor(x) }))
+        const on = ses.getAllExtensions().filter(x => x.manifest && !x.manifest.theme).map(x => ({ id: x.id, name: x.name, version: x.version, description: x.manifest.description || '', icon: iconFor(x), on: true, builtin: x.id === ICloudPw.ID }))
+        const offList = Object.entries(D.settings.get('extOff') || {}).filter(([id]) => !on.some(x => x.id === id)).map(([id, o]) => ({ id, name: o.name || id, version: o.version || '', description: o.description || '', icon: o.icon || '', on: false }))
+        // iCloud Passwords stays listed when it is off, so it can be turned back on here
+        if (ICloudPw.supported() && !on.some(x => x.id === ICloudPw.ID) && !offList.some(x => x.id === ICloudPw.ID)) offList.push({ id: ICloudPw.ID, name: 'iCloud Passwords', version: '', description: 'Use your iCloud Keychain passwords and verification codes in Lumen. From Apple, built in.', icon: '', on: false, builtin: true })
+        return [...on, ...offList]
       }
+      case 'setExtensionOn': return setExtensionOn(a[0], !!a[1])
+      case 'icloudPw': return ICloudPw.status()
+      case 'setIcloudPw': return ICloudPw.setEnabled(!!a[0])
       case 'removeExtension': {
+        if (a[0] === ICloudPw.ID) { await ICloudPw.setEnabled(false) }   // removing it turns it off for good, until turned back on
+        { const off = { ...(D.settings.get('extOff') || {}) }; if (off[a[0]]) { delete off[a[0]]; D.settings.set({ extOff: off }) } }
         const { uninstallExtension } = require('electron-chrome-web-store')
         try { await uninstallExtension(a[0], { session: mainSession }) } catch { (mainSession.extensions || mainSession).removeExtension(a[0]) }
         return true
@@ -2548,7 +3142,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         await (mainSession.extensions || mainSession).loadExtension(r.filePaths[0], { allowFileAccess: true }); return true
       }
       case 'permissions': return D.permissions.get()
-      case 'setPermission': { const all = D.permissions.get(); all[a[0]] = { ...(all[a[0]] || {}) }; if (a[2] == null) delete all[a[0]][a[1]]; else all[a[0]][a[1]] = a[2]; if (!Object.keys(all[a[0]]).length) delete all[a[0]]; D.permissions.set(all); return }
+      case 'setPermission': { if (typeof a[0] !== 'string' || typeof a[1] !== 'string' || ![null, undefined, 'allow', 'deny', 'ask'].includes(a[2])) return; Perms.set(a[0], a[1], a[2]); return }
       case 'sync': {
         if (a[0] === 'status') return Sync.status()
         if (a[0] === 'enable') return Sync.enable(a[1], a[2])
@@ -2558,12 +3152,15 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         return null
       }
       case 'update': if (a[0] === 'check') return Updater.check(true); if (a[0] === 'install') return Updater.install(true); return Updater.getState()
+      case 'liveUI': return LiveUI.info()
+      case 'liveUICheck': return LiveUI.check().then(r => ({ result: r, ...LiveUI.info() }))
       case 'defaultBrowser': {
         if (a[0] === 'set') { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https') }
         return app.isDefaultProtocolClient('https')
       }
       case 'restart': app.relaunch(); app.quit(); return
-      case 'replayIntro': { if (w) { w.win.focus(); w.send('command', 'intro') } return }
+      // 4.6.13: What's new, on demand (Settings > About): the calm sheet in the browser chrome, never a film
+      case 'whatsNew': { if (w) { w.win.focus(); w.send('command', 'whatsnew') } return }
       case 'retry': { const u = String(a[0] || ''); if (/^(https?|lumen):\/\//i.test(u)) e.sender.loadURL(u); return }
     }
   } catch (err) { console.error('lumen action failed', action, err); return { ok: false, error: String(err.message || err) } }
@@ -2584,7 +3181,7 @@ function buildMenu() {
   const tpl = [
     ...(isMac ? [{ label: 'Lumen', submenu: [
       { label: 'About Lumen', click: focused(w => w.createTab('lumen://settings/about')) },
-      { label: 'Check for Updates...', click: () => { Updater.check(true) } },
+      ...(IS_MAS ? [] : [{ label: 'Check for Updates...', click: () => { Updater.check(true) } }]),
       { type: 'separator' },
       { label: 'Settings...', accelerator: 'Cmd+,', click: focused(w => openSettings(w)) },
       { label: 'Set as Default Browser', click: () => { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https') } },
@@ -2635,6 +3232,7 @@ function buildMenu() {
       { label: 'Send Page to Phone', accelerator: 'CmdOrCtrl+Shift+Y', click: focused(w => w.send('command', 'qr')) },
       { label: 'Bookmarks Bar', accelerator: 'CmdOrCtrl+Shift+B', click: () => setSetting('bookmarksBar', D.settings.get('bookmarksBar') === false) },
       { label: 'Tab Overview', accelerator: 'CmdOrCtrl+Shift+O', click: focused(w => w.send('command', 'tabgrid')) },
+      { label: 'Search Tabs', accelerator: 'CmdOrCtrl+Shift+L', click: focused(w => w.send('command', 'searchtabs')) },
       { label: 'Lumen AI', accelerator: 'CmdOrCtrl+Shift+A', click: focused(w => w.send('command', 'ai')) },
       { label: 'Switch Ask / Do it for Me', accelerator: 'CmdOrCtrl+Alt+A', click: focused(w => w.send('command', 'aimode')) },
       { label: 'Sort Tabs into Groups', accelerator: 'CmdOrCtrl+Alt+G', click: focused(w => autoGroupWindow(w)) },
@@ -2877,7 +3475,7 @@ setInterval(() => {
   const mins = D.settings.get('sleepTabsAfterMin')
   if (!mins) return
   const cutoff = Date.now() - mins * 60000
-  for (const w of windows) for (const t of w.tabs.values()) if (t.view && t.lastActive < cutoff) w.sleep(t)
+  for (const w of windows) for (const t of w.tabs.values()) if (t.view && t.lastActive < cutoff && !t.bgPaused) w.sleep(t)   // a paused video waits for you
 }, 60000)
 
 // ---------------------------------------------------------------- tab archive
@@ -2903,15 +3501,30 @@ function archiveIdleTabs(now = Date.now()) {
 }
 setInterval(() => { try { archiveIdleTabs() } catch (e) { log('archive failed', e.message) } }, 5 * 60000)
 
+// ---------------------------------------------------------------- 4.6.3: the page dims a touch beside a side panel
+// One fixed, click-through layer drawn in the page by insertCSS (an ::after on the root), so it needs no view of its own
+// and the views keep their order. It fades in over .32 s, and it is taken out again when the panel closes or another
+// tab comes forward (pageDim on the new tab clears the old one). It is a colour, not motion, so it stays with Motion off.
+const PAGE_DIM_CSS = `html::after{content:"";position:fixed;inset:0;z-index:2147483646;pointer-events:none;background:rgba(13,12,10,.07);animation:lumen-dim-in .32s cubic-bezier(.2,.8,.2,1) both}@keyframes lumen-dim-in{from{opacity:0}to{opacity:1}}@media (prefers-color-scheme:dark){html::after{background:rgba(0,0,0,.18)}}`
+async function pageDim(t, on) {
+  for (const w of windows) for (const x of w.tabs.values()) if (x.dimKey && (x !== t || !on)) { const k = x.dimKey; x.dimKey = null; if (x.view && !x.view.webContents.isDestroyed()) x.view.webContents.removeInsertedCSS(k).catch(() => {}) }
+  if (!on || !t || !t.view || t.dimKey) return !!(t && t.dimKey)
+  const wc = t.view.webContents
+  try { const k = await wc.insertCSS(PAGE_DIM_CSS, { cssOrigin: 'user' }); if (t.dimKey || !t.view || t.view.webContents !== wc) wc.removeInsertedCSS(k).catch(() => {}); else t.dimKey = k } catch {}
+  if (t.view) t.view.webContents.once('did-navigate', () => { t.dimKey = null })
+  return !!t.dimKey
+}
+
 // ---------------------------------------------------------------- focus mode
 // The page fills the whole window. Touch the top edge with the mouse and the tabs and toolbar come back.
-function setFocusMode(w, on) {
-  w.focusMode = !!on; w.focusPeek = !!on   // start revealed for a moment so you can see what happened
+function setFocusMode(w, on, { quiet = false } = {}) {
+  w.focusMode = !!on; w.focusPeek = !!on && !quiet   // start revealed for a moment so you can see what happened
+  if (!on) w.readerFocus = null
   clearInterval(w.focusTimer); w.focusTimer = null
   w.layout(); w.send('focus-mode', w.focusMode)
   if (!on) return
-  w.send('toast', `Focus mode. Point at the top edge for tabs. ${isMac ? 'Shift Cmd' : 'Shift Ctrl'} F to leave.`)
-  let hideAt = Date.now() + 2200
+  if (!quiet) w.send('toast', `Focus mode. Point at the top edge for tabs. ${isMac ? 'Shift Cmd' : 'Shift Ctrl'} F to leave.`)
+  let hideAt = Date.now() + (quiet ? 0 : 2200)
   w.focusTimer = setInterval(() => {
     if (w.win.isDestroyed() || !w.focusMode) { clearInterval(w.focusTimer); return }
     if (!w.win.isFocused() && !w.focusPeek) return
@@ -2999,17 +3612,40 @@ function setupDockAndJumpList() {
 let quitting = false
 function flushAll() {
   saveSessionNow()
-  for (const s of [D.settings, D.bookmarks, D.passwords, D.permissions, D.session, D.readLater, D.archive, D.highlights, Parcels.store, Passkeys.store]) s.flush()
+  for (const s of [D.settings, D.bookmarks, D.passwords, D.permissions, D.session, D.readLater, D.archive, D.highlights, Parcels.store]) s.flush()
   try { if (closedStore) { saveClosed(); closedStore.flush() } } catch {}
+  flushDownloads()
   D.historyStore.replace([...D.historyMap.values()].sort((a, b) => b.t - a.t)); D.historyStore.flush()
+}
+// 4.6.7: quitting is bounded. Once Lumen starts to quit, every window and helper leaves the screen at once (so nothing
+// can linger on screen without its buttons while the rest shuts down), and if quitting has not finished after 3 s
+// Lumen exits anyway; if even that hangs, the process is ended.
+let quitWatch = null
+function quitWatchdog() {
+  if (quitWatch) return
+  quitWatch = setTimeout(() => {
+    log('quit did not finish in 3 s, exiting')
+    setTimeout(() => { try { process.kill(process.pid, 'SIGKILL') } catch {} }, 2500)
+    app.exit(0)
+  }, 3000)
+}
+function clearScreen() {
+  try { Updater.closeCard() } catch {}
+  for (const w of windows) {
+    try { Nova.closeMenu(w, 'quit') } catch {}
+    try { Nova.closeDialog(w) } catch {}
+    try { if (!w.win.isDestroyed()) w.win.hide() } catch {}
+  }
 }
 app.on('before-quit', () => {
   quitting = true
+  quitWatchdog()
   // a background parcel check may be half way through loading a carrier's page: end it now, so quitting is clean
   try { if (parcelWin && !parcelWin.isDestroyed()) { parcelWin.webContents.stop(); parcelWin.destroy() } } catch {}
   flushAll()
   // a downloaded update is applied when you quit, so the next launch is already new
   if (Updater.isReady()) Updater.install(false, { fromQuit: true })
+  clearScreen()
 })
 ipcMain.handle('update:action', (e, name) => {
   switch (name) {
@@ -3023,13 +3659,15 @@ ipcMain.handle('update:action', (e, name) => {
   }
 })
 app.on('window-all-closed', () => { if (isMac || quitting) return; app.quit() })
-app.on('activate', () => { if (!windows.length && app.isReady() && mainSession) comeBack() })
+app.on('activate', () => { if (!windows.length && app.isReady() && mainSession) comeBack(); LiveUI.nudge() })
 process.on('uncaughtException', err => { console.error('uncaught', err); log('UNCAUGHT', err && err.stack || err) })
 process.on('unhandledRejection', err => { console.error('unhandled', err); log('UNHANDLED', err && err.stack || err) })
 
 app.whenReady().then(async () => {
   nativeTheme.themeSource = D.settings.get('theme') || 'system'
-  Nova.configure({ accent: () => D.settings.get('accent'), motion: () => D.settings.get('motion'), dark: () => nativeTheme.shouldUseDarkColors, log })
+  Nova.configure({ accent: () => D.settings.get('accent'), motion: () => D.settings.get('motion'), sounds: () => D.settings.get('uiSounds') !== false, dark: () => nativeTheme.shouldUseDarkColors, log })
+  // 4.7.0: live UI updates, before the first window so a verified bundle from last time serves it
+  LiveUI.start({ helpers: Updater.helpers, log, enabled: () => !IS_MAS && !Updater.MAS && D.settings.get('autoUpdate') !== false, onReady: () => liveReady() })
   app.userAgentFallback = chromeUA(app.userAgentFallback)
   mainSession = session.fromPartition('persist:lumen')
   setupSession(mainSession)
@@ -3049,7 +3687,7 @@ app.whenReady().then(async () => {
   handleArgs(process.argv)
   setupDockAndJumpList()
   applyAppIcon()
-  Updater.onState(s => broadcast('update', s))
+  Updater.onState(s => { broadcast('update', s); broadcast('update-button', updateButton(s)) })
   Updater.start({
     autoUpdate: () => D.settings.get('autoUpdate'),
     autoDownload: () => D.settings.get('autoUpdate'),
@@ -3060,15 +3698,19 @@ app.whenReady().then(async () => {
     toast: msg => broadcast('toast', msg),
     appIcon: () => D.settings.get('appIcon'),
     accent: () => D.settings.get('accent'),
+    sounds: () => D.settings.get('uiSounds') !== false,
     notify: (title, body) => { try { const { Notification } = require('electron'); if (Notification.isSupported()) new Notification({ title, body, silent: true }).show() } catch {} },
   })
-  // the windows opened in the restart screen's ink: back to the normal background once the arrival has played
-  if (windows.some(w => w.arrived)) setTimeout(() => { for (const w of windows) { try { w.win.setBackgroundColor(winBg(w.incognito)) } catch {} } }, 6000)
   log('boot ' + app.getVersion())
   separateAppsCheck()
+  // 4.4.23: passwords move into Lumen's key vault while their old key still opens (just after boot, so the first
+  // window is not held up). Anything that does not open is kept and tried again next time.
+  setTimeout(() => {
+    try { const pw = D.migrateSecrets(); if (pw) log(`vault: ${pw} passwords moved`) } catch (e) { log('vault migration failed', e.message) }
+  }, 1500)
   Sync.start()
-  nativeTheme.on('updated', () => { broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
+  nativeTheme.on('updated', () => { broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

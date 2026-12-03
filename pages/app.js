@@ -63,6 +63,13 @@ function flash(msg) {
   clearTimeout(flash.t); flash.t = setTimeout(() => el.classList.remove('show'), 2600)
 }
 const $$ = s => [...document.querySelectorAll(s)]
+// 4.6: an empty search result says what was searched and offers to clear it
+const noMatch = q => `Nothing matches${q ? ` <b>${esc(q)}</b>` : ''}. <button class="btn sm" data-clearq>Clear the search</button>`
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-clearq]'); if (!b) return
+  const q = document.querySelector('.toolbar input[type=search]'); if (!q) return
+  q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); q.focus()
+})
 function novaConfirm({ title, text, ok = 'OK', cancel = 'Cancel', danger = false, icon }) {
   return new Promise(res => {
     const d = document.createElement('div'); d.className = 'dialog-wrap nv-wrap'
@@ -77,12 +84,13 @@ function novaConfirm({ title, text, ok = 'OK', cancel = 'Cancel', danger = false
   })
 }
 
+const MAS = () => document.documentElement.dataset.mas === '1'
 let S = {}, ENGINES = {}, VERSION = '', PLATFORM = ''
 const page = location.host
 let sub = location.pathname.replace(/^\/+|\/+$/g, '')
 
 function applyLook(s) {
-  document.documentElement.style.setProperty('--accent', s.accent || '#5b8cff')
+  document.documentElement.style.setProperty('--accent', s.accent || '#1f6b52')
   document.body.dataset.motion = s.motion
   Jelly.setMode(s.motion === 'lively' ? 'jelly' : s.motion)
   const was = window.Glass && Glass.on
@@ -104,8 +112,8 @@ Jelly.smoothScroll(window)
 // The New Tab (home) lives in pages/home.js and pages/home.css. It defines newTab() and buildClock().
 
 // ======================================================================= settings shell
-const SECTIONS = [
-  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Surge and Koi', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
+let SECTIONS = [
+  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
   ['passwords', 'Passwords', 'key'], ['sync', 'Sync', 'reload'], ['import', 'Move from Chrome', 'arrowRight'],
   ['extensions', 'Extensions', 'puzzle'], ['history', 'History', 'clock'], ['bookmarks', 'Bookmarks', 'star'], ['readlater', 'Read later', 'book'],
   ['parcels', 'Parcels', 'box'], ['downloads', 'Downloads', 'download'], ['about', 'About Lumen', 'info'],
@@ -131,14 +139,29 @@ function shell(active) {
     const old = $('#main'), m = document.createElement('main'); m.className = 'main rise'; m.id = 'main'
     old.replaceWith(m)
     document.title = active === 'general' ? 'Settings' : (SECTIONS.find(s => s[0] === active) || [, 'Settings'])[1]
-    stagger(m); hashGlow()
+    stagger(m); hashGlow(); navGlide(keep)
     return m
   }
   root.innerHTML = `<div class="shell"><nav class="nav"><div class="navhead"><img class="navlogo" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><h1>Lumen</h1></div><div class="navsearch">${ICONS.search}<input type="search" id="setq" placeholder="Search settings" spellcheck="false" autocomplete="off"><kbd>/</kbd></div>${SECTIONS.map(([id, label, icon]) => `${NAV_GROUPS[id] ? `<div class="navgrp">${NAV_GROUPS[id]}</div>` : ''}<a data-sec="${id}" title="${label}" href="${id === 'history' || id === 'bookmarks' || id === 'readlater' || id === 'downloads' || id === 'passwords' || id === 'extensions' || id === 'parcels' ? 'lumen://' + id : 'lumen://settings/' + id}" class="${id === active ? 'on' : ''}" style="--ic:${SEC_HUE[id] || 'var(--accent)'}">${ICONS[icon]}${label}</a>`).join('')}<div class="navfoot"><b>Lumen ${esc(VERSION || '')}</b></div></nav><main class="main rise" id="main"></main></div>`
   document.title = active === 'general' ? 'Settings' : (SECTIONS.find(s => s[0] === active) || [, 'Settings'])[1]
   bindSettingsSearch(active)
-  stagger($('#main')); hashGlow()
+  stagger($('#main')); hashGlow(); navGlide(root.querySelector('.shell > .nav'), true)
   return $('#main')
+}
+// 4.6.1: the Settings sidebar's selection glides from section to section: one card under the links moves with a
+// transform (pages/maison46.css, .nav-hl), the links stay still. Motion Off and reduced motion: it jumps.
+function navGlide(nav, instant) {
+  if (!nav) return
+  let hl = nav.querySelector(':scope > .nav-hl')
+  if (!hl) { hl = document.createElement('i'); hl.className = 'nav-hl'; hl.setAttribute('aria-hidden', 'true'); nav.prepend(hl); instant = true }
+  const a = nav.querySelector('a[data-sec].on'); if (!a) { hl.style.opacity = '0'; return }
+  const nb = nav.getBoundingClientRect(), ab = a.getBoundingClientRect()
+  const x = ab.left - nb.left + nav.scrollLeft - nav.clientLeft, y = ab.top - nb.top + nav.scrollTop - nav.clientTop
+  const still = instant || document.body.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  hl.classList.toggle('still', still)
+  hl.style.width = ab.width + 'px'; hl.style.height = ab.height + 'px'
+  hl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`; hl.style.opacity = '1'
+  if (still) { void hl.offsetWidth; requestAnimationFrame(() => hl.classList.remove('still')) }
 }
 // arriving from a search result: scroll to that setting and make it glow
 function hashGlow() {
@@ -232,7 +255,8 @@ const vchoice = (key, opts, val) => `<div class="vch" data-seg="${key}" role="gr
 const HB_ART = '<span class="hb-w"><i class="d"></i><i class="g"></i><i class="s"></i><span class="hb-ch"><i class="p"></i><i></i><i></i></span></span><span class="hb-c"><b>9:41</b><i></i></span>'
 const vrow = (t, d, body) => `<div class="row stack"><div class="grow"><div class="t">${t}</div>${d ? `<div class="d">${d}</div>` : ''}</div>${body}</div>`
 const chip = (txt, cls = '') => `<span class="fa-chip ${cls}">${txt}</span>`
-const K = (...k) => k.map(x => `<kbd>${x}</kbd>`).join('')
+// 4.6.2: every shortcut through LKeys (ui/icons.js): one order, each key its own cap
+const K = (...k) => LKeys.caps(k.map(x => x === '&gt;' ? '>' : x === '&lt;' ? '<' : x))
 const faIc = (icon, x) => `<span class="fa-ic ${x ? 'x' : ''}">${ICONS[icon] || ''}</span>`
 const ARR = `<span class="fa-arr">${ICONS.arrowRight}</span>`
 const MOD = () => PLATFORM === 'darwin' ? 'Cmd' : 'Ctrl'
@@ -258,6 +282,31 @@ function bindTiles(m) {
   })
 }
 
+// 4.6.14: sound only from the tab you are on, and the sites that may always play in the background
+function soundCard() {
+  const sites = S.bgSoundSites || []
+  return `<div class="card fcard" id="sound"><h3>SOUND</h3>
+    <div class="ftiles">
+      ${ft('bgSoundPause', S.bgSoundPause !== false, "Play sound only from the tab you're on", 'Leave a tab and its video or music pauses. Come back and it picks up where it stopped. A pause of your own stays paused, and calls and picture in picture keep going.', 'speaker', 240, `<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>${faIc('speakerPause')}${ARR}${faIc('speaker')}`, { wide: true })}
+    </div>
+    ${row('Always allow background sound', sites.length ? 'These sites keep playing when you switch tabs. Music sites are a good fit. Any tab can also keep playing from its speaker icon.' : 'None yet. Add music sites here, like open.spotify.com or music.youtube.com, and they keep playing when you switch tabs. Any tab can also keep playing from its speaker icon.', `<form class="bgs-add" id="bgsadd"><input id="bgsin" type="text" placeholder="open.spotify.com" aria-label="Site to allow" spellcheck="false" autocomplete="off"><button class="btn sm" type="submit">${ICONS.plus || ''}Add</button></form>`)}
+    ${sites.length ? `<div class="allowchips">${sites.map(h => `<span class="allowchip">${letterFav(h)}${esc(h)}<button class="btn sm" data-bgsdel="${esc(h)}">Remove</button></span>`).join('')}</div>` : ''}
+    <div class="setmsg" id="bgsmsg" role="status" aria-live="polite"></div>
+  </div>`
+}
+function bindSound(m) {
+  const card = m.querySelector('#sound'); if (!card) return
+  const redraw = () => { card.outerHTML = soundCard(); const c = m.querySelector('#sound'); bindSettings(c); bindSound(m) }
+  const f = card.querySelector('#bgsadd'), inp = card.querySelector('#bgsin'), msg = card.querySelector('#bgsmsg')
+  if (f) f.onsubmit = async e => {
+    e.preventDefault()
+    let h = String(inp.value || '').trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/^www\./, '')
+    if (!/^[a-z0-9.-]+\.[a-z0-9-]{2,}$/.test(h)) { msg.textContent = 'Type a site like open.spotify.com'; msg.classList.add('on'); inp.focus(); return }
+    S.bgSoundSites = [...new Set([...(S.bgSoundSites || []), h])]
+    await L.invoke('setSetting', 'bgSoundSites', S.bgSoundSites); redraw()
+  }
+  card.querySelectorAll('[data-bgsdel]').forEach(b => b.onclick = async () => { S.bgSoundSites = (S.bgSoundSites || []).filter(x => x !== b.dataset.bgsdel); await L.invoke('setSetting', 'bgSoundSites', S.bgSoundSites); redraw() })
+}
 async function general(m) {
   const isDefault = await L.invoke('defaultBrowser')
   const eng = ENGINES[S.searchEngine] || 'Google'
@@ -272,7 +321,7 @@ async function general(m) {
   </div>
   ${ftCard('EVERYDAY', [
     ft('restoreSession', !!S.restoreSession, 'Open where you left off', 'Bring back your tabs when Lumen starts. Pinned tabs always come back.', 'reload', 0, `<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>${ARR}<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>`),
-    ft('showSuggestions', !!S.showSuggestions, 'Search suggestions', 'Show suggestions from your search engine as you type.', 'search', 30, '<span class="fa-list"><i>lofi be</i><i>lofi beats</i><i>lofi beats to study</i></span>'),
+    ft('showSuggestions', !!S.showSuggestions, 'Search suggestions', 'Show suggestions from your search engine as you type.', 'search', 30, `<span class="fa-list"><i class="q">${ICONS.search}<span>lofi be</span><b class="caret"></b></i><i><em>lofi be</em>ats</i><i><em>lofi be</em>ats to study</i></span>`),
     ft('homeTiles', !!S.homeTiles, 'Show frequently visited on new tab', 'The sites you open most, one click away on every new tab.', 'star', 60, `${faIc('globe')}${faIc('star')}${faIc('book')}${faIc('plus')}`),
     ft('searchShortcuts', on('searchShortcuts'), 'Search shortcuts', 'Type yt, gh, w, amz, noon, maps, img, r, x, sp, tr, so, npm, news or ai, then a space and your search. Example: yt lofi beats.', 'bolt', 90, `${chip('yt', 'ac')}${chip('lofi beats')}${ARR}${faIc('play')}`),
     ft('cleanLinks', on('cleanLinks'), 'Clean links', 'Removes tracking junk like utm_source and fbclid from links before they open.', 'link', 120, chip('shop.com/item<s>?utm_source=mail</s>', 'mono')),
@@ -280,18 +329,19 @@ async function general(m) {
   ])}
   ${ftCard('PAGES AND MEDIA', [
     ft('autoPip', S.autoPip !== false, 'Picture in picture when you switch tabs', 'A playing video pops out into a floating window when you leave its tab, and back in when you return.', 'pip', 180, '<span class="fa-page"><span class="vid"></span></span>'),
-    ft('videoSpeedKeys', on('videoSpeedKeys'), 'Video speed keys', 'Shift + &gt; speeds up and Shift + &lt; slows down any video, on any site.', 'play', 210, `${K('Shift', '&gt;')}${chip('1.5x', 'ac')}`),
-    ft('soundActiveOnly', !!S.soundActiveOnly, 'Only play sound from the tab you are on', 'Other tabs are muted while you look at something else.', 'speaker', 240, `${faIc('speaker')}${faIc('muted', true)}${faIc('muted', true)}`),
+    ft('videoSpeedKeys', on('videoSpeedKeys'), 'Video speed keys', 'Shift &gt; speeds up and Shift &lt; slows down any video, on any site.', 'play', 210, `${K('Shift', '&gt;')}${chip('1.5x', 'ac')}`),
     ft('rememberZoom', on('rememberZoom'), 'Remember zoom for each site', 'A site you zoomed stays zoomed next time.', 'search', 270, `${chip('example.com')}${chip('125%', 'ac')}`),
     ft('swipeNav', on('swipeNav'), 'Swipe to go back and forward', 'Two-finger swipe left or right on the trackpad.', 'back', 300, `${faIc('back')}<span class="fa-page"></span>${faIc('forward')}`),
     ft('wheelTabs', on('wheelTabs'), 'Scroll on the tab bar to switch tabs', 'Works when tabs are on top.', 'tabsTop', 330, '<span class="fa-tabs"><i></i><i class="on"></i><i></i><i></i></span>'),
   ])}
+  ${soundCard()}
   ${ftCard('A CALMER WEB', [
     ft('hideCookieBanners', on('hideCookieBanners'), 'Hide cookie pop-ups', 'Blocks cookie consent banners and other annoyances along with ads.', 'shield', 140, `<span class="fa-page"><span class="ban"></span></span>${ARR}<span class="fa-page"></span>`),
     ft('blockNotifications', !!S.blockNotifications, 'Block notification requests', 'Sites never ask to send you notifications.', 'info', 20, `${chip('Allow notifications?')}${faIc('close', true)}`),
-    ft('confirmQuit', on('confirmQuit'), 'Ask before quitting', `Asks before ${MOD()} Q closes a window with several tabs.`, 'winClose', 350, `${K(MOD(), 'Q')}${ARR}${chip('Quit Lumen?', 'ac')}`),
+    ft('confirmQuit', on('confirmQuit'), 'Ask before quitting', `Asks before ${LKeys.text('Cmd Q')} closes a window with several tabs.`, 'winClose', 350, `${K(MOD(), 'Q')}${ARR}${chip('Quit Lumen?', 'ac')}`),
     ft('parcelsAuto', S.parcelsAuto === true, 'Save orders to Parcels automatically', 'When you place an order, the order page is saved so you can get back to it in one click, and it stays until it is delivered.', 'box', 100, `${chip('Order placed')}${ARR}${faIc('box')}`),
     ft('askWhereToSave', !!S.askWhereToSave, 'Ask where to save each file', 'Otherwise files go straight to your Downloads folder.', 'download', 200, `${faIc('download')}${ARR}${faIc('folder')}`),
+    ft('dlAutoShow', S.dlAutoShow !== false, 'Show downloads when a download starts', 'The Downloads list opens under its toolbar button, without taking the keyboard from what you are typing.', 'download', 160, `${faIc('download')}${ARR}${chip('Downloads', 'ac')}`),
   ])}
   <div class="card fcard"><h3>TRANSLATE</h3>
     ${row('Translate pages into', 'Lumen offers to translate pages in other languages. Right-click selected text to translate just that.', `<select data-sel="translateTo" aria-label="Translate pages into">${[['', 'System language'], ['en', 'English'], ['ar', 'Arabic'], ['ur', 'Urdu'], ['hi', 'Hindi'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'], ['tr', 'Turkish'], ['zh-CN', 'Chinese'], ['ja', 'Japanese'], ['ko', 'Korean'], ['ru', 'Russian'], ['pt', 'Portuguese'], ['it', 'Italian'], ['id', 'Indonesian']].map(([v, l]) => `<option value="${v}" ${v === (S.translateTo || '') ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -307,17 +357,34 @@ async function general(m) {
   <div class="card vcard" style="--ic:${tint(200)}"><div class="vart" aria-hidden="true"><span class="fa-tabs"><i class="on"></i><i></i><i class="zz"></i><i class="zz"></i><i class="zz"></i><i></i></span><span class="lbl">Tabs that look after themselves</span></div><div class="vrows"><h3>TABS</h3>
     ${row('Sleep inactive tabs', 'Frees memory from tabs you have not looked at in a while. They wake up instantly when you click them.', seg('sleepTabsAfterMin', [[0, 'Never'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [240, '4 hours']], S.sleepTabsAfterMin || 0))}
     ${row('Archive tabs you have not used', 'Tabs you have not opened in this long close themselves. Pinned tabs and tabs playing sound stay. Find them again in History, Archived tabs.', seg('archiveTabsAfterH', [[0, 'Never'], [12, '12 hours'], [24, '1 day'], [168, '1 week']], S.archiveTabsAfterH || 0))}
-  </div></div>`
-  bindSettings(m)
+  </div></div>
+  <div class="card" id="setfile"><h3>YOUR SETTINGS</h3>
+    ${row('Take your settings with you', 'Save your look, tab layout, New Tab and privacy switches to a file, then load it on another Mac or PC. Passwords, keys and history never go in it.', `<div class="setfile-btns"><button class="btn" id="sexp">${ICONS.download}Export</button><button class="btn" id="simp">${ICONS.folder}Import</button></div>`)}
+    <div class="setmsg" id="setmsg" role="status" aria-live="polite"></div>
+  </div>`
+  bindSettings(m); bindSound(m)
   const b = $('#mkdef'); if (b) b.onclick = async () => { await L.invoke('defaultBrowser', 'set'); setTimeout(() => general(m), 1200) }
+  // 4.6: export and import settings, with Undo after an import
+  const say = (html) => { const e = m.querySelector('#setmsg'); if (e) { e.innerHTML = html; e.classList.toggle('on', !!html) } }
+  m.querySelector('#sexp').onclick = async () => {
+    const r = await L.invoke('exportSettings'); if (!r || r.canceled) return
+    say(r.ok ? `Saved ${r.count} settings to <b>${esc(String(r.file || '').split(/[\\/]/).pop())}</b>.` : 'Lumen could not save that file.')
+  }
+  m.querySelector('#simp').onclick = async () => {
+    const r = await L.invoke('importSettings'); if (!r || r.canceled) return
+    if (!r.ok) return say(esc(r.error || 'That file could not be read.'))
+    await general(m); setTimeout(() => m.querySelector('#setfile') && m.querySelector('#setfile').scrollIntoView({ block: 'center' }), 50)
+    say(r.count ? `Imported ${r.count} setting${r.count === 1 ? '' : 's'}. <button class="btn sm" id="sundo">Undo</button>` : 'Everything in that file matches what you have already.')
+    const u = m.querySelector('#sundo'); if (u) u.onclick = async () => { const x = await L.invoke('undoImportSettings'); await general(m); m.querySelector('#setfile').scrollIntoView({ block: 'center' }); m.querySelector('#setmsg').classList.add('on'); m.querySelector('#setmsg').textContent = x && x.ok ? `Put back ${x.count} setting${x.count === 1 ? '' : 's'}.` : 'Nothing to undo.' }
+  }
 }
 
 async function aiPage(m) {
   const st = await L.invoke('aiStatus') || {}
   const q = s => m.querySelector(s)
   const bars = hs => hs.map(h => `<i style="height:${h}px"></i>`).join('')
-  const kb = (...k) => k.map(x => `<kbd>${x}</kbd>`).join('')
-  m.innerHTML = `<h2>Lumen AI</h2><p class="lead">Claude, built into your browser: ask about any page with answers that cite it, compare your tabs, get things done from ${MOD()} K, and fix up anything you write.</p>
+  const kb = (...k) => LKeys.caps(k)
+  m.innerHTML = `<h2>Lumen AI</h2><p class="lead">Claude, built into your browser: ask about any page with answers that cite it, compare your tabs, get things done from ${LKeys.caps('Cmd K')}, and fix up anything you write.</p>
   <div class="card ai4-key ${st.ready ? 'is-on' : ''}" id="ai4key"><h3>CLAUDE API KEY</h3>
     <div class="ai4-status"><span class="ai4-orb">${ICONS.sparkle}</span><div class="grow"><div class="t">${st.ready ? 'Connected to Claude' : 'Set up Lumen AI in three steps'}</div><div class="d">${st.ready ? 'Your key is stored encrypted on this device and only ever sent to Anthropic.' : 'Lumen AI uses your own Claude API key, so you pay Anthropic directly for what you use and nobody else sees your chats.'}</div></div>${st.ready ? '<span class="pill ai4-pill">Working</span><button class="btn sm" id="aikeyrm">Remove</button>' : ''}</div>
     ${st.ready ? '' : `<ol class="ai4-steps"><li><b>1</b><div class="grow"><div class="t">Open the Anthropic Console</div><div class="d">Sign in or create an account.</div></div><button class="btn sm" id="aiconsole">Open Console</button></li><li><b>2</b><div class="grow"><div class="t">Create a key</div><div class="d">Go to API Keys and press Create Key. Copy it.</div></div></li><li><b>3</b><div class="grow"><div class="t">Paste it here</div><div class="d">Lumen checks it with Anthropic before saving.</div></div></li></ol>`}
@@ -328,6 +395,7 @@ async function aiPage(m) {
     ${vrow('Which Claude answers', 'Fast is quick and costs very little. Smart writes deeper answers. Best is the most capable and takes a little longer.', vchoice('aiModel', [['fast', 'Fast', 'mdl', 'Claude Haiku, quick and cheap', `<em>Fast</em>${bars([14, 22, 18, 28])}`], ['smart', 'Smart', 'mdl', 'Claude Sonnet, deeper answers', `<em>Smart</em>${bars([24, 36, 46, 56])}`], ['best', 'Best', 'mdl', 'Claude Opus, the most capable', `<em>Best</em>${bars([34, 48, 60, 72])}`]], st.tier || S.aiModel || 'fast'))}
   </div>
   <div class="card fcard"><h3>OPTIONS</h3><div class="ftiles">
+    ${ft('aiWebSearch', S.aiWebSearch !== false, 'Search the web', 'Lumen AI looks things up on the web when a question needs current facts, like news, prices, scores or game ratings, and shows where each answer came from. Searches are billed to your API key.', 'globe', 200, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}
     ${ft('aiSelBubble', S.aiSelBubble !== false, 'Quick actions on selected text', 'Select text on a page and a small bubble offers Explain, Define, Translate, Rewrite and Ask. Nothing is sent until you press one. Applies to pages opened after you change it.', 'sparkle', 320, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}
     ${ft('aiTabGroups', S.aiTabGroups !== false, 'Use AI to sort tab groups', 'When on, Sort tabs into groups sends your tab titles and links to Claude for smarter groups. When off, Lumen groups tabs on your device.', 'layers', 140, `<span class="fa-tabs"><i class="on"></i><i class="on"></i></span><span class="fa-tabs"><i></i><i></i><i></i></span>`)}
   </div></div>
@@ -378,7 +446,8 @@ function paintPreview() {
   const f = $('#apvf'); if (f) f.innerHTML = [S.tabLayout === 'side' ? 'Tabs in the sidebar' : 'Tabs on top', S.compact ? 'Compact' : 'Roomy', (S.browserTheme === 'custom' ? 'Your colors' : (th ? th.name : 'Default')) + ' theme', { jelly: 'Jelly', lively: 'Jelly', calm: 'Calm', off: 'No' }[S.motion || 'jelly'] + ' motion', { system: 'Follows your computer', light: 'Light', dark: 'Dark' }[S.theme || 'system']].map(x => `<span><i></i>${esc(x)}</span>`).join('')
 }
 function appearance(m) {
-  const colors = ['#5b8cff', '#7c5cff', '#e5487d', '#f0763b', '#e8b22c', '#2fb67c', '#16a3b8', '#7a7d87']
+  // 4.6: calm, deep tones only (emerald is the default); your own colour is still one click away
+  const colors = ['#1f6b52', '#2a5f66', '#2d4a6b', '#4d3b63', '#6b2d3a', '#7a5a26', '#5d574c']
   const own = S.accent && !colors.includes(S.accent)
   m.innerHTML = `<h2>Appearance</h2><p class="lead">Make it yours. The picture below follows every change, and so does all of Lumen.</p>
   <div class="apv-stage"><div class="apv" id="apv" role="img" aria-label="A preview of your browser"><div class="apv-bar"><span class="apv-dots"><i></i><i></i><i></i></span><span class="apv-tabs"><i class="on"></i><i></i><i></i></span></div><div class="apv-url">lumen</div><div class="apv-bm"><i></i><i></i><i></i><i></i></div><div class="apv-body"><div class="apv-side"><i class="on"></i><i></i><i></i><i></i></div><div class="apv-page"><b></b><i></i><i></i><i></i><em></em></div></div></div>
@@ -389,7 +458,7 @@ function appearance(m) {
     <div class="ftiles">
       ${ft('compact', !!S.compact, 'Compact mode', 'Thinner bars and tabs, more room for the page.', 'minus', 40, '<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>')}
       ${ft('bookmarksBar', S.bookmarksBar !== false, 'Bookmarks bar', 'Shows your bookmarks under the address bar when tabs are on top.', 'star', 90, `${chip(ICONS.star + 'Docs')}${chip(ICONS.star + 'Mail')}${chip(ICONS.star + 'News')}`)}
-      ${ft('uiSounds', !!S.uiSounds, 'Interface sounds', 'Soft pops when you open, close and switch tabs.', 'speaker', 140, `${faIc('speaker')}${chip('pop', 'ac')}${chip('tick')}`)}
+      ${ft('uiSounds', !!S.uiSounds, 'Interface sounds', 'Soft ticks when you point at buttons, soft clicks when you press them, and pops when you open, close and switch tabs.', 'speaker', 140, `${faIc('speaker')}${chip('pop', 'ac')}${chip('tick')}`)}
     </div>
   </div>
   <div class="card"><h3>BROWSER THEME</h3>
@@ -406,10 +475,10 @@ function appearance(m) {
   </div>
   <div class="card fcard"><h3>COLORS AND MOTION</h3>
     ${vrow('Theme', 'Follow your computer, or pick one.', vchoice('theme', [['system', 'System', 'th-system', 'Matches your computer'], ['light', 'Light', 'th-light', 'Porcelain and glass'], ['dark', 'Dark', 'th-dark', 'Deep ink and star dust']], S.theme || 'system'))}
-    ${row('Accent color', 'Every glow, gradient and highlight in Lumen comes from this one color.', `<div class="swatches big">${colors.map(c => `<button data-c="${c}" style="background:${c};color:${c}" class="${c === S.accent ? 'on' : ''}" aria-label="Accent ${c}"></button>`).join('')}<label class="accent-custom ${own ? 'on' : ''}" title="Your own color" style="--cc:${own ? esc(S.accent) : '#fff'}"><input type="color" id="accentc" value="${esc(own ? S.accent : '#5b8cff')}" aria-label="Your own accent color"></label></div>`)}
+    ${row('Accent color', 'The one colour Lumen uses, for switches, focus rings and the fill that flows into buttons.', `<div class="swatches big" data-mono-ok>${colors.map(c => `<button data-c="${c}" style="background:${c};color:${c}" class="${c === S.accent ? 'on' : ''}" aria-label="Accent ${c}"></button>`).join('')}<label class="accent-custom ${own ? 'on' : ''}" title="Your own color" style="--cc:${own ? esc(S.accent) : '#fff'}"><input type="color" id="accentc" value="${esc(own ? S.accent : '#5b8cff')}" aria-label="Your own accent color"></label></div>`)}
     ${vrow('Motion', 'Jelly is the default: things overshoot a little and settle with a soft wobble. Calm barely overshoots. Off removes animation. Scrolling always glides straight to a stop. Point at one to feel it.', vchoice('motion', [['jelly', 'Jelly', 'mo mo-jelly', 'Overshoots, then settles'], ['calm', 'Calm', 'mo mo-calm', 'Barely overshoots'], ['off', 'Off', 'mo mo-off', 'No animation at all']], S.motion === 'lively' ? 'jelly' : S.motion || 'jelly'))}
   </div>
-  <p class="note">Tip: hide the sidebar with Shift + ${MOD()} + S and move your mouse to the left edge to peek at it. Switch between sidebar and top tabs with Option + ${MOD()} + S.</p>`
+  <p class="note">Tip: hide the sidebar with ${LKeys.caps('Cmd Shift S')} and move your mouse to the left edge to peek at it. Switch between sidebar and top tabs with ${LKeys.caps('Cmd Option S')}.</p>`
   bindSettings(m)
   m.querySelectorAll('.vc-art.mo').forEach(a => a.style.setProperty('--w', a.offsetWidth + 'px'))
   m.querySelectorAll('[data-th]').forEach(b => b.onclick = () => {
@@ -443,8 +512,8 @@ function appearance(m) {
   paintPreview()
 }
 
-const PERM_NAMES = { 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
-const PERM_ICON = { 'media-audio': ['speaker', 300], 'media-video': ['camera', 0], 'media-audio+video': ['camera', 0], geolocation: ['location', 140], notifications: ['info', 40], 'clipboard-read': ['file', 200], 'display-capture': ['layers', 250], midi: ['keyboard', 80], midiSysex: ['keyboard', 80], 'idle-detection': ['clock', 170], 'window-management': ['tabs', 220] }
+const PERM_NAMES = { 'storage-access': 'Cookies in embedded sign-ins', 'top-level-storage-access': 'Cookies across sites', 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
+const PERM_ICON = { 'storage-access': ['key', 60], 'top-level-storage-access': ['key', 60], 'media-audio': ['speaker', 300], 'media-video': ['camera', 0], 'media-audio+video': ['camera', 0], geolocation: ['location', 140], notifications: ['info', 40], 'clipboard-read': ['file', 200], 'display-capture': ['layers', 250], midi: ['keyboard', 80], midiSysex: ['keyboard', 80], 'idle-detection': ['clock', 170], 'window-management': ['tabs', 220] }
 // the ad blocker's filter lists: how fresh they are, and a button to fetch them now (they refresh every 8 hours anyway)
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute' : ' minutes') + ' ago' : m < 1440 ? Math.round(m / 60) + (Math.round(m / 60) === 1 ? ' hour' : ' hours') + ' ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day' : ' days') + ' ago' }
 async function adblockFreshness(m) {
@@ -490,7 +559,7 @@ async function privacy(m) {
     <div class="row clrfoot"><div class="grow"><div class="t">Time range</div><div class="d">How far back to clear.</div></div><select id="range" aria-label="Time range"><option value="3600000">Last hour</option><option value="86400000">Last 24 hours</option><option value="604800000">Last 7 days</option><option value="0" selected>All time</option></select><button class="btn primary" id="clear">${ICONS.trash}Clear data</button></div>
   </div>
   <div class="card"><h3>SITE PERMISSIONS</h3>
-    ${sites.length ? sites.map(([origin, p]) => `<div class="permsite">${fav(origin)}<div class="grow"><div class="t">${esc(hostOf(origin))}</div>${Object.entries(p).map(([k, v]) => { const [ic, hh] = PERM_ICON[k] || ['info', 0]; return `<div class="permline"><span class="pn" style="--ic:${tint(hh)}">${ICONS[ic] || ''}${esc(PERM_NAMES[k] || k)}</span>${seg('', [['allow', 'Allow'], ['deny', 'Block']], v).replace('data-seg=""', `data-origin="${esc(origin)}" data-perm="${esc(k)}"`)}<button class="ib" data-del-origin="${esc(origin)}" data-del-perm="${esc(k)}" title="Remove">${ICONS.close}</button></div>` }).join('')}</div></div>`).join('') : '<div class="row"><div class="d">Sites you allow or block camera, location, notifications and more will show up here.</div></div>'}
+    ${sites.length ? sites.map(([origin, p]) => `<div class="permsite">${fav(origin)}<div class="grow"><div class="t">${esc(hostOf(origin))}</div>${Object.entries(p).map(([k, v]) => { const [ic, hh] = PERM_ICON[k] || ['info', 0]; return `<div class="permline"><span class="pn" style="--ic:${tint(hh)}">${ICONS[ic] || ''}${esc(PERM_NAMES[k] || k)}</span>${seg('', [['allow', 'Allow'], ['ask', 'Ask'], ['deny', 'Block']], v).replace('data-seg=""', `data-origin="${esc(origin)}" data-perm="${esc(k)}"`)}<button class="ib" data-del-origin="${esc(origin)}" data-del-perm="${esc(k)}" title="Remove">${ICONS.close}</button></div>` }).join('')}</div></div>`).join('') : '<div class="row"><div class="d">Sites you allow or block camera, microphone, location, notifications and more will show up here. Choose Ask to have a site ask again.</div></div>'}
   </div>`
   bindSettings(m); adblockFreshness(m)
   const ab = m.querySelector('[data-set=adblock]'); if (ab) ab.addEventListener('change', () => $('#shbig').classList.toggle('off', !ab.checked))
@@ -504,7 +573,8 @@ async function privacy(m) {
   m.querySelectorAll('[data-origin]').forEach(g => g.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return
     g.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b))
-    L.invoke('setPermission', g.dataset.origin, g.dataset.perm, b.dataset.v)
+    // 4.6.11: Ask puts the choice back: the site asks again next time, and the row goes away
+    L.invoke('setPermission', g.dataset.origin, g.dataset.perm, b.dataset.v).then(() => { if (b.dataset.v === 'ask') setTimeout(() => privacy(m), 420) })
   }))
   m.querySelectorAll('[data-del-origin]').forEach(b => b.onclick = async () => { await L.invoke('setPermission', b.dataset.delOrigin, b.dataset.delPerm, null); privacy(m) })
 }
@@ -521,23 +591,25 @@ function pwScore(v) {
 async function passwords(m) {
   const list = await L.invoke('passwords')
   const health = await L.invoke('passwordHealth') || {}
-  const pks = await L.invoke('passkeys')
+  const ic = await L.invoke('icloudPw') || {}
   const weakN = Object.values(health).filter(h => h.weak).length, reusedN = Object.values(health).filter(h => h.reused).length
   const risky = list.filter(p => health[p.id] && (health[p.id].weak || health[p.id].reused)).length
   const pct = list.length ? Math.round((list.length - risky) / list.length * 100) : 100
-  m.innerHTML = `<h2>Passwords</h2><p class="lead">Passwords and passkeys, saved and filled in for you, encrypted with your ${PLATFORM === 'darwin' ? 'macOS Keychain' : 'system keychain'}. Syncs end-to-end encrypted if you turn on Sync.</p>
-  ${glance([[String(list.length), list.length === 1 ? 'Saved password' : 'Saved passwords', 'key', 0], [String(pks.length), pks.length === 1 ? 'Passkey' : 'Passkeys', 'shield', 300], [String(reusedN), 'Reused', 'reload', 40, reusedN ? 'warn' : 'good'], [String(weakN), 'Weak', 'info', 40, weakN ? 'warn' : 'good']])}
+  // 4.7.4: on a Mac, Apple Passwords leads (iCloud Passwords) and Lumen's own list below is the fallback
+  const vaultLine = `sealed in Lumen's key vault, whose key is kept in your ${PLATFORM === 'darwin' ? 'macOS Keychain' : 'system keychain'} so they survive every update. Syncs end-to-end encrypted if you turn on Sync.`
+  m.innerHTML = `<h2>Passwords</h2><p class="lead">${ic.supported ? 'Apple Passwords is Lumen\'s password manager. Your passwords and verification codes from iCloud Keychain fill in as you sign in.' : 'Passwords, saved and filled in for you, ' + vaultLine}</p>
+  <div class="card icpw" id="icpw" hidden></div>
+  ${ic.supported ? `<div class="pwsec" id="pwsec"><div class="pwsec-top"><h3 class="pwsec-h">Lumen's own passwords</h3><span class="pill" id="pwsec-pill"></span></div><p class="pwsec-d" id="pwsec-d"></p></div>` : ''}
+  ${glance([[String(list.length), list.length === 1 ? 'Saved password' : 'Saved passwords', 'key', 0], [String(reusedN), 'Reused', 'reload', 40, reusedN ? 'warn' : 'good'], [String(weakN), 'Weak', 'info', 40, weakN ? 'warn' : 'good']])}
   ${list.length ? `<div class="card health"><div class="pwhealth"><span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:${risky ? '#ffb15c' : 'var(--accent)'}"/><stop offset="1" style="stop-color:${risky ? '#f0763b' : 'var(--accent3)'}"/></linearGradient></defs><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="${(264 - 264 * pct / 100).toFixed(1)}"/></svg><b>${pct}</b></span><div class="grow"><div class="t">${risky ? 'Some passwords could be stronger' : 'Your passwords look good'}</div><div class="d">${list.length} saved  ·  ${reusedN} reused  ·  ${weakN} weak. ${pct} out of 100 are safe. Checked on this device only.</div></div>${risky ? '<button class="btn sm" id="onlyrisk">Show them</button>' : ''}</div></div>` : ''}
   <div class="toolbar"><input type="search" id="q" placeholder="Search passwords"><button class="btn primary" id="add">${ICONS.plus}Add</button><button class="btn" id="imp">Import CSV</button><button class="btn" id="exp">Export</button></div>
   <div class="card hidden" id="addcard"><h3>ADD PASSWORD</h3><div class="row" style="gap:8px;flex-wrap:wrap"><input type="text" id="a-site" placeholder="Website" style="flex:1" aria-label="Website"><input type="text" id="a-user" placeholder="Username" style="flex:1" aria-label="Username"><input type="text" id="a-pass" placeholder="Password" style="flex:1" aria-label="Password"><button class="btn" id="a-gen">${ICONS.sparkle}Generate</button><button class="btn primary" id="a-save">Save</button></div><div class="pwm" id="pwm" data-s="0"><span></span><b>Type or generate a password</b></div></div>
   <div class="card list" id="list"></div>
-  <div class="card pkcard"><h3>PASSKEYS</h3><div class="list" id="pklist"></div></div>
-  <p class="note">When a site offers to create a passkey, Lumen saves it here and signs you in with Touch ID next time. Passkeys sync with Sync on, end-to-end encrypted.</p>
   <p class="note">In Chrome: Settings, Passwords and autofill, Google Password Manager, Settings, Export passwords. Then import the CSV here.</p>`
   let onlyRisk = false
   const draw = q => {
     const f = list.filter(p => (!q || p.origin.includes(q) || p.username.toLowerCase().includes(q)) && (!onlyRisk || (health[p.id] && (health[p.id].weak || health[p.id].reused))))
-    $('#list').innerHTML = f.length ? f.map(p => `<div class="row" data-id="${p.id}">${fav(p.origin)}<div class="grow"><div class="t">${esc(hostOf(p.origin))} ${health[p.id] && health[p.id].reused ? '<span class="pill warn">Reused</span>' : ''} ${health[p.id] && health[p.id].weak ? '<span class="pill warn">Weak</span>' : ''}</div><div class="d">${esc(p.username || '(no username)')}</div></div><span class="mono pw" style="color:var(--fg3)">••••••••••</span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="copy">Copy</button><button class="ib" data-a="del" title="Delete">${ICONS.close}</button></div>`).join('') : `<div class="empty">${q ? 'No matches' : 'No saved passwords yet. Lumen will offer to save them when you sign in to sites.'}</div>`
+    $('#list').innerHTML = f.length ? f.map(p => `<div class="row" data-id="${p.id}">${fav(p.origin)}<div class="grow"><div class="t">${esc(hostOf(p.origin))} ${health[p.id] && health[p.id].reused ? '<span class="pill warn">Reused</span>' : ''} ${health[p.id] && health[p.id].weak ? '<span class="pill warn">Weak</span>' : ''}</div><div class="d">${esc(p.username || '(no username)')}</div></div><span class="mono pw" style="color:var(--fg3)">••••••••••</span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="copy">Copy</button><button class="ib" data-a="del" title="Delete">${ICONS.close}</button></div>`).join('') : `<div class="empty">${q ? 'No matches' : ic.fills ? 'Nothing saved in Lumen. Apple Passwords keeps your logins.' : 'No saved passwords yet. Lumen will offer to save them when you sign in to sites.'}</div>`
   }
   draw('')
   $('#q').oninput = e => draw(e.target.value.toLowerCase())
@@ -554,8 +626,6 @@ async function passwords(m) {
     if (b.dataset.a === 'copy') { await L.invoke('copyPassword', id); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1400) }
     if (b.dataset.a === 'del') { await L.invoke('deletePassword', id); passwords(m) }
   }
-  $('#pklist').innerHTML = pks.length ? pks.map(p => `<div class="row" data-pk="${p.id}">${fav('https://' + p.rpId)}<div class="grow"><div class="t">${esc(p.rpId)}</div><div class="d">${esc(p.userName || 'Account')}  ·  saved ${new Date(p.createdAt).toLocaleDateString()}${p.lastUsed ? '  ·  last used ' + new Date(p.lastUsed).toLocaleDateString() : ''}</div></div><span class="pill">Passkey</span><button class="ib" data-a="delpk" title="Delete">${ICONS.close}</button></div>`).join('') : '<div class="empty">No passkeys yet. Sites like Google, GitHub, Amazon and PayPal can save one for you.</div>'
-  $('#pklist').onclick = async e => { const b = e.target.closest('[data-a="delpk"]'); if (!b) return; if (!confirmDelete) { confirmDelete = true; b.title = 'Click again to delete'; b.style.color = '#e5484d'; setTimeout(() => { confirmDelete = false }, 3000); return } await L.invoke('deletePasskey', b.closest('[data-pk]').dataset.pk); passwords(m) }
   $('#add').onclick = () => { $('#addcard').classList.toggle('hidden'); if (!$('#addcard').classList.contains('hidden')) $('#a-site').focus() }
   const meter = () => { const v = $('#a-pass').value, sc = pwScore(v), mt = $('#pwm'); mt.style.setProperty('--s', v ? (sc + 1) / 5 : 0); mt.dataset.s = sc; mt.querySelector('b').textContent = v ? ['Very weak', 'Weak', 'Okay', 'Strong', 'Very strong'][sc] : 'Type or generate a password' }
   $('#a-pass').oninput = meter
@@ -563,13 +633,36 @@ async function passwords(m) {
   $('#a-save').onclick = async () => { if (await L.invoke('addPassword', $('#a-site').value, $('#a-user').value, $('#a-pass').value)) passwords(m) }
   $('#imp').onclick = async () => { const r = await L.invoke('importPasswords'); if (r && r.ok) { passwords(m) } else if (r && r.error) alertBox(r.error) }
   $('#exp').onclick = async () => { await L.invoke('exportPasswords') }
+  icloudRow(ic)
 }
+// 4.7.2: iCloud Passwords, built in and on: its state and a switch. 4.7.4: it leads the page, and says what Lumen's
+// own list is doing (standing by while Apple fills, in use when iCloud Passwords is off or not there)
+async function icloudRow(st) {
+  const el = $('#icpw'); if (!el) return
+  st = st || await L.invoke('icloudPw'); if (!st) return
+  const sec = $('#pwsec-d')
+  if (sec) {
+    $('#pwsec').dataset.role = st.fills ? 'standby' : 'fallback'
+    $('#pwsec-pill').textContent = st.fills ? 'Standing by' : 'In use'
+    sec.textContent = st.fills
+      ? 'While iCloud Passwords is on, Lumen does not fill these or offer to save new ones, so a sign-in field only ever shows Apple\'s menu. They stay sealed in Lumen\'s key vault and take over if you turn iCloud Passwords off.'
+      : `iCloud Passwords is ${st.state === 'off' ? 'off' : st.state === 'unavailable' ? 'not available on this Mac' : 'not connected'}, so Lumen fills and saves these for you, sealed in its key vault, whose key is kept in your macOS Keychain.`
+  }
+  el.hidden = !st.supported; if (!st.supported) return   // a Mac thing
+  const dot = { connected: 'good', 'needs-code': 'wait', installing: 'wait', off: 'off', unavailable: 'off', blocked: 'bad', failed: 'bad' }[st.state] || 'off'
+  el.dataset.state = st.state
+  el.innerHTML = `<div class="icpw-h"><span class="icpw-ic">${ICONS.key}</span><div class="grow"><div class="t">iCloud Passwords</div><div class="d">Passwords and verification codes from iCloud Keychain, filled in as you sign in. From Apple, built into Lumen.</div></div><label class="switch"><input type="checkbox" id="icpw-on" ${st.on ? 'checked' : ''} ${st.supported ? '' : 'disabled'} aria-label="iCloud Passwords"><span></span></label></div>
+    <div class="icpw-st"><span class="icpw-dot ${dot}"></span><b id="icpw-label">${esc(st.label)}</b><span class="icpw-detail">${esc(st.detail || '')}</span></div>
+    <p class="icpw-note" id="icpw-note">Passkeys are not used in Lumen; sites offer your password, filled by Apple Passwords.</p>`
+  $('#icpw-on').onchange = async e => { e.target.disabled = true; icloudRow(await L.invoke('setIcloudPw', e.target.checked)) }
+}
+if (L.onIcloud) L.onIcloud(s => icloudRow(s))
 function alertBox(msg) { const n = document.createElement('p'); n.className = 'note errnote'; n.setAttribute('role', 'alert'); n.textContent = msg; const m = $('#main'), h = m.querySelector(':scope > .hero'); if (h) h.after(n); else m.prepend(n); setTimeout(() => { n.style.transition = 'opacity .3s, transform .4s'; n.style.opacity = '0'; n.style.transform = 'translateY(-6px) scale(.98)'; setTimeout(() => n.remove(), 400) }, 4000) }
 
 async function sync(m) {
   const st = await L.invoke('sync', 'status')
   const when = st.lastSync ? new Date(st.lastSync).toLocaleString() : 'Not yet'
-  const what = `<div class="whatsyncs">${[['star', 'Bookmarks'], ['key', 'Passwords'], ['shield', 'Passkeys'], ['gear', 'Settings']].map(([i, l], n) => `<span class="hero-chip" style="--ic:${tint(n * 60)}">${ICONS[i]}${l}</span>`).join('')}</div>`
+  const what = `<div class="whatsyncs">${[['star', 'Bookmarks'], ['key', 'Passwords'], ['gear', 'Settings']].map(([i, l], n) => `<span class="hero-chip" style="--ic:${tint(n * 60)}">${ICONS[i]}${l}</span>`).join('')}</div>`
   const viz = mid => `<div class="syncviz"><span class="dev">${ICONS.globe}</span><span class="link"></span><span class="dev cloud">${mid}</span><span class="link"></span><span class="dev">${ICONS.globe}</span></div>`
   m.innerHTML = `<h2>Sync</h2><p class="lead">Your bookmarks, passwords and settings on every Mac and PC you use. Encrypted on this device with your passphrase before anything leaves it. No account needed.</p>
   ${st.enabled ? `<div class="card syncon">${viz(ICONS.reload)}<div class="synccap"><b>Sync is on</b><span>Last synced ${esc(when)}</span></div>${what}
@@ -621,11 +714,12 @@ async function extensionsPage(m) {
   m.innerHTML = `<h2>Extensions</h2><p class="lead">Lumen runs Chrome extensions. Get them from the Chrome Web Store, same as in Chrome.</p>
   ${glance([[String(list.length), list.length === 1 ? 'Extension installed' : 'Extensions installed', 'puzzle', 0], ['Web Store', 'Where they come from', 'globe', 80], ['Same as Chrome', 'They install and update', 'check', 160, 'good']])}
   <div class="toolbar"><a class="btn primary" href="https://chromewebstore.google.com/" id="store">${ICONS.puzzle}Open Chrome Web Store</a><button class="btn" id="unpacked">${ICONS.folder}Load unpacked</button></div>
-  ${list.length ? `<div class="extgrid">${list.map(x => `<div class="card extcard"><div class="eh">${x.icon ? `<img class="extico" src="${x.icon}" alt="">` : `<span class="extico">${ICONS.puzzle}</span>`}<div class="grow" style="min-width:0"><div class="t">${esc(x.name)}</div><span class="extver">${esc(x.version)}</span></div></div><div class="d">${esc(x.description).slice(0, 200)}</div><div class="ef"><span class="pill">Turned on</span><button class="btn sm danger" data-rm="${x.id}">Remove</button></div></div>`).join('')}</div>` : '<div class="card"><div class="empty">No extensions yet. Add one from the Chrome Web Store.</div></div>'}
+  ${list.length ? `<div class="extgrid">${list.map(x => `<div class="card extcard"><div class="eh">${x.icon ? `<img class="extico" src="${x.icon}" alt="">` : `<span class="extico">${ICONS.puzzle}</span>`}<div class="grow" style="min-width:0"><div class="t">${esc(x.name)}</div><span class="extver">${esc(x.version)}</span></div></div><div class="d">${esc(x.description).slice(0, 200)}</div><div class="ef"><label class="extsw"><span class="switch"><input type="checkbox" data-exton="${x.id}" ${x.on ? 'checked' : ''} aria-label="${esc(x.name)} on"><span></span></span><b>${x.on ? 'On' : 'Off'}</b></label>${x.builtin ? '<span class="pill">Built in</span>' : ''}<button class="btn sm danger" data-rm="${x.id}">Remove</button></div></div>`).join('')}</div>` : '<div class="card"><div class="empty">No extensions yet. Add one from the Chrome Web Store.</div></div>'}
   <p class="note">Some extensions that depend on features only Google Chrome has may not work fully.</p>`
   $('#store').onclick = e => { e.preventDefault(); L.invoke('open', 'https://chromewebstore.google.com/') }
   $('#unpacked').onclick = async () => { if (await L.invoke('loadUnpacked')) extensionsPage(m) }
   m.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { b.disabled = true; await L.invoke('removeExtension', b.dataset.rm); extensionsPage(m) })
+  m.querySelectorAll('[data-exton]').forEach(c => c.onchange = async () => { c.disabled = true; await L.invoke('setExtensionOn', c.dataset.exton, c.checked); extensionsPage(m) })
 }
 
 function dayLabel(t) {
@@ -658,6 +752,23 @@ function weekBars(all) {
 function topHosts(list, n) { const c = new Map(); for (const h of list) { const k = hostOf(h.url); if (k) c.set(k, (c.get(k) || 0) + (h.visits || 1)) } return [...c].sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]) }
 // 4.4.22: one time formatter for every row (toLocaleTimeString made a new one for each of up to 500 rows)
 const HTIME = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })
+// site:github.com before:2026-11-01 after:2026-10-01 today yesterday, in any order, mixed with words
+function histOps(q) {
+  const o = { text: '', site: '', before: null, after: null }, words = []
+  const day = s => { const m = String(s).match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!m) return null; return new Date(+m[1], +m[2] - 1, +m[3]).getTime() }
+  const d0 = new Date().setHours(0, 0, 0, 0)
+  for (const w of String(q).trim().split(/\s+/).filter(Boolean)) {
+    let m
+    if ((m = w.match(/^site:(.+)$/i))) o.site = m[1].toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '')
+    else if ((m = w.match(/^before:(.+)$/i)) && day(m[1]) != null) o.before = day(m[1])
+    else if ((m = w.match(/^after:(.+)$/i)) && day(m[1]) != null) o.after = day(m[1])
+    else if (/^today$/i.test(w)) o.after = d0
+    else if (/^yesterday$/i.test(w)) { o.after = d0 - 864e5; o.before = d0 }
+    else words.push(w)
+  }
+  o.text = words.join(' ')
+  return o
+}
 async function historyPage(m) {
   if (location.hash === '#archive') return archivePage(m)
   if (location.hash === '#highlights') return highlightsPage(m)
@@ -666,11 +777,16 @@ async function historyPage(m) {
   const top = topHosts(all.filter(h => h.t >= day0 - 6 * 864e5), 5)
   m.innerHTML = `<h2>History</h2><p class="lead">Everything you have visited, searchable. It stays on this device.</p>${libTabs('history')}
     ${glance([[String(today), today === 1 ? 'Page today' : 'Pages today', 'clock', 0], [String(week), week === 1 ? 'Page this week' : 'Pages this week', 'layers', 60, 'wkgl', weekBars(all)], [top.length ? esc(top[0].replace(/^www\./, '')) : 'Nothing yet', 'Where you spend time', 'star', 120, '', top.length ? `<span class="favs">${top.map(h => fav('https://' + h)).join('')}</span>` : '']])}
-    <div class="toolbar"><input type="search" id="q" placeholder="Search history"><button class="btn" id="clr">${ICONS.trash}Clear browsing data</button></div><div id="out"></div>`
+    <div class="toolbar"><input type="search" id="q" placeholder="Search history, or try site:github.com, today, before:2026-11-01" title="Operators: site:example.com, before:YYYY-MM-DD, after:YYYY-MM-DD, today, yesterday"><button class="btn" id="clr">${ICONS.trash}Clear browsing data</button></div><div id="out"></div>`
   bindLibTabs(m)
   const draw = async q => {
-    const list = q ? await L.invoke('history', q) : all
-    if (!list.length) { $('#out').innerHTML = `<div class="empty">${q ? 'No matches' : 'Nothing here yet'}</div>`; return }
+    // 4.6.1: search operators. site:host, before:date, after:date, today, yesterday; the rest is the usual search
+    const op = histOps(q || '')
+    let list = op.text ? await L.invoke('history', op.text) : all
+    if (op.site) list = list.filter(h => hostOf(h.url).replace(/^www\./, '').toLowerCase().endsWith(op.site))
+    if (op.before != null) list = list.filter(h => h.t < op.before)
+    if (op.after != null) list = list.filter(h => h.t >= op.after)
+    if (!list.length) { $('#out').innerHTML = `<div class="empty">${q ? noMatch(q) : 'Nothing here yet. Pages you visit show up here, newest first.'}</div>`; return }
     let html = '', cur = null, n = 0, run = null
     const days = new Map(); for (const h of list) { const lab = dayLabel(h.t); days.set(lab, (days.get(lab) || 0) + 1) }
     for (const h of list) {
@@ -777,7 +893,7 @@ async function parcelsPage(m) {
       <button class="btn sm primary" data-act="open">${p.url ? 'Open order' : 'Track'}</button>
       <div class="pmore"><button class="ib" data-act="edit" title="Edit">${ICONS.tune || ICONS.gear}</button>${p.number ? `<button class="ib" data-act="copy" title="Copy tracking number">${ICONS.link || ''}</button>` : ''}${p.url && p.track ? `<button class="ib" data-act="track" title="Carrier page">${ICONS.globe}</button>` : ''}<button class="ib" data-act="${p.status === 'delivered' ? 'undeliver' : 'deliver'}" title="${p.status === 'delivered' ? 'Not delivered yet' : 'Mark delivered'}">${p.status === 'delivered' ? ICONS.reload : ICONS.check || ICONS.starFill}</button><button class="ib" data-act="del" title="Remove">${ICONS.close}</button></div></div>` }
     $('#plist').innerHTML = list.length ? (act.length ? `<div class="daylabel">On the way  <b>${act.length}</b></div><div class="card list">${act.map(row).join('')}</div>` : (q ? '' : `<div class="empty">Nothing on the way right now.</div>`)) + (done.length ? `<div class="daylabel">Delivered</div><div class="card list">${done.map(row).join('')}</div>` : '') + (q && !f.length ? '<div class="empty">No parcels match that.</div>' : '')
-      : `<div class="empty big"><div class="pc-hero">${ICONS.box}</div>Nothing on the way. ${S.parcelsAuto === true ? 'Orders you place will show up here.' : 'Add a tracking number, or turn on saving orders automatically.'}<div class="ptips"><b>Tips</b><span>Right-click a tracking number on any page and pick Track Parcel.</span><span>Paste a tracking number in the address bar or command bar.</span><span>Lumen knows ${'over 160'} carriers and finds most of them by the number alone.</span></div></div>`
+      : `<div class="empty big"><div class="pc-hero">${ICONS.box}</div>Nothing on the way. ${S.parcelsAuto === true ? 'Orders you place will show up here.' : 'Add a tracking number, or turn on saving orders automatically.'}<div class="ptips"><b>Tips</b><span>Right-click a tracking number on any page and pick Track Parcel.</span><span>Paste a tracking number in the address bar or command bar.</span><span>Lumen knows ${'more than 400'} carriers and finds most of them by the number alone.</span></div></div>`
   }
   m.innerHTML = `<h2>Parcels</h2><p class="lead">Everything on its way to you. Parcels stay here until they are delivered.</p>
     <div class="toolbar"><button class="btn primary" id="padd">${ICONS.plus} Track a parcel</button><input type="search" id="pq" placeholder="Search parcels"><button class="btn" id="pref">Check all now</button>
@@ -815,11 +931,11 @@ async function parcelsPage(m) {
 // ======================================================================= Surge and Koi
 // Lumen 4.0 is just the browser. Surge and Koi are their own apps again; this card links to their downloads.
 const GET_APPS = [
-  { id: 'surge', name: 'Surge', tag: 'Your Mac, with superpowers', text: 'Charge glow, keyboard and mouse sounds, click ripples, cursor spotlight, night tint, clipboard history, a focus timer, quick notes and more.', url: 'https://github.com/mabdulhadi0208-afk/surge/releases/latest' },
   { id: 'koi', name: 'Koi', tag: 'Every app, one key away', text: 'Press Option Space and your apps bloom around the cursor in a springy fan. Type a letter and press Return to open one.', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
 ]
 function appsPage(m) {
-  m.innerHTML = `<h2>Get Surge and Koi</h2><p class="lead">Surge and Koi are their own apps now, so Lumen stays a lean, fast browser and your Mac runs smoother when it is closed. Download them to keep using them.</p>
+  if (MAS()) return general(m)   // Mac App Store: no links to apps from outside the store
+  m.innerHTML = `<h2>Get Koi</h2><p class="lead">Koi is its own app, so Lumen stays a lean, fast browser and your Mac runs smoother when it is closed. Download it to keep using it.</p>
   <div class="card getapps">${GET_APPS.map(a => `<div class="appcard getapp" data-app="${a.id}">
     <div class="apphead"><span class="appicon">${appLogo(a.id)}</span><div class="grow"><div class="appname">${esc(a.name)} <span class="appstate">Separate app</span></div><div class="apptag">${esc(a.tag)}</div></div>
     <a class="btn primary" data-get="${a.id}" href="${a.url}" target="_blank" rel="noopener">Get ${esc(a.name)}</a></div>
@@ -828,7 +944,7 @@ function appsPage(m) {
   </div>`
   m.onclick = e => {
     const b = e.target.closest('[data-get]'); if (!b) return
-    e.preventDefault(); L.invoke('getApp', b.dataset.get); flash(`Opening the ${b.dataset.get === 'koi' ? 'Koi' : 'Surge'} download`)
+    e.preventDefault(); L.invoke('getApp', b.dataset.get); const a = GET_APPS.find(x => x.id === b.dataset.get); flash(`Opening the ${a ? a.name : 'app'} download`)
   }
 }
 
@@ -844,7 +960,7 @@ async function highlightsPage(m) {
   const chips = () => { $('#hlf').innerHTML = list.length ? [['', 'All', ''], ...HL_COLORS].map(([k, l, c]) => { const n = k ? list.filter(h => h.color === k).length : list.length; return n || !k ? `<button class="fchip ${color === k ? 'on' : ''}" data-hc="${k}">${c ? `<i style="background:${c};box-shadow:0 0 8px ${c}"></i>` : ''}${l} <b>${n}</b></button>` : '' }).join('') : '' }
   const draw = q => {
     const f = list.filter(h => (!q || (h.text + ' ' + h.title + ' ' + h.url).toLowerCase().includes(q.toLowerCase())) && (!color || h.color === color))
-    if (!f.length) { $('#out').innerHTML = `<div class="empty">${q || color ? 'No matches' : 'No highlights yet.'}</div>`; return }
+    if (!f.length) { $('#out').innerHTML = `<div class="empty">${q || color ? noMatch(q) : 'No highlights yet. Select text on any page and pick Highlight.'}</div>`; return }
     const pages = new Map(); for (const h of f) { if (!pages.has(h.url)) pages.set(h.url, []); pages.get(h.url).push(h) }
     $('#out').innerHTML = [...pages].map(([url, hs]) => `<div class="card hlcard"><a class="hlhead" data-go="${esc(url)}">${fav(url)}<div class="grow"><div class="t">${esc(hs[0].title || hostOf(url))}</div><div class="d">${esc(hostOf(url))}  ·  ${hs.length} highlight${hs.length > 1 ? 's' : ''}</div></div></a>${hs.map(h => `<div class="hl" data-id="${esc(h.id)}" data-url="${esc(url)}" data-text="${esc(h.text.slice(0, 120))}"><span class="hlbar hl-${esc(h.color)}"></span><q>${esc(h.text.length > 420 ? h.text.slice(0, 420) + '...' : h.text)}</q><button class="ib hov" data-copy title="Copy">${ICONS.link || ICONS.close}</button><button class="ib hov" data-del title="Remove">${ICONS.close}</button></div>`).join('')}</div>`).join('')
   }
@@ -876,7 +992,7 @@ async function archivePage(m) {
   const draw = q => {
     const f = list.filter(x => !q || (x.title + ' ' + x.url).toLowerCase().includes(q.toLowerCase()))
     $('#out').innerHTML = f.length ? `<div class="bmgrid">${f.map(x => pageTile(x, '', `<span class="grow">Archived ${shortAgo(x.at)}</span><button class="btn sm primary" data-open>Open</button>`)).join('')}</div>`
-      : `<div class="empty">${q ? 'No matches' : 'No archived tabs yet. Idle tabs land here when tab archiving is on.'}</div>`
+      : `<div class="empty">${q ? noMatch(q) : 'No archived tabs yet. Idle tabs land here when tab archiving is on.'}</div>`
   }
   $('#q').oninput = e => draw(e.target.value)
   if ($('#clrA')) $('#clrA').onclick = async () => { if (!await novaConfirm({ title: 'Clear the archive?', text: `Remove all ${list.length} archived tabs?`, ok: 'Clear', danger: true, icon: ICONS.trash })) return; await L.invoke('archiveRemove'); archivePage(m) }
@@ -893,17 +1009,17 @@ async function archivePage(m) {
 // ======================================================================= read later
 async function readLaterPage(m) {
   let list = (await L.invoke('readLater', 300)) || [], q = '', sort = 'new'
-  m.innerHTML = `<h2>Read later</h2><p class="lead">Pages you saved with ${MOD()} Shift D or from the menu. Open one and it comes off the list, so this stays short.</p>
+  m.innerHTML = `<h2>Read later</h2><p class="lead">Pages you saved with ${LKeys.caps('Cmd Shift D')} or from the menu. Open one and it comes off the list, so this stays short.</p>
     ${libTabs('readlater')}<div id="rlglance"></div>
     <div class="toolbar"><input type="search" id="q" placeholder="Search saved pages"><div class="seg" id="rlsort"><button data-v="new" class="on">Newest</button><button data-v="old">Oldest</button></div><button class="btn" id="rlall">${ICONS.tabs}Open all</button></div><div id="out"></div>`
   bindLibTabs(m)
   const draw = () => {
     const sites = new Set(list.map(x => hostOf(x.url))).size, oldest = list.length ? Math.min(...list.map(x => x.t)) : 0
     $('#rlglance').innerHTML = glance([[String(list.length), list.length === 1 ? 'Page saved' : 'Pages saved', 'book', 70], [String(sites), sites === 1 ? 'Site' : 'Sites', 'globe', 130], [oldest ? shortAgo(oldest) : 'Nothing yet', 'Oldest one saved', 'clock', 200, oldest && Date.now() - oldest > 7 * 864e5 ? 'warn' : '']])
-    $('#rlall').disabled = !list.length
+    $('#rlall').disabled = !list.length; document.querySelectorAll('#rlsort button').forEach(b => { b.disabled = !list.length })
     const f = list.filter(x => !q || (x.title + ' ' + x.url).toLowerCase().includes(q)).sort((a, b) => sort === 'new' ? b.t - a.t : a.t - b.t)
     $('#out').innerHTML = f.length ? `<div class="rlgrid">${f.map(x => pageTile(x, 'rlc' + (Date.now() - x.t > 7 * 864e5 ? ' old' : ''), `<span class="grow">${esc(hostOf(x.url).replace(/^www\./, ''))}</span><button class="btn sm primary" data-open>Read now</button>`, `<span class="rl-age"><i></i>Saved ${shortAgo(x.t)}</span>`).replace('<div class="d">' + esc(hostOf(x.url).replace(/^www\./, '')) + '</div>', '')).join('')}</div>`
-      : `<div class="empty">${q ? 'No matches' : `Nothing saved for later. On any page press ${MOD()} Shift D, and it waits here until you are ready.`}</div>`
+      : `<div class="empty">${q ? noMatch(q) : `Nothing saved for later. On any page press ${LKeys.caps('Cmd Shift D')}, and it waits here until you are ready.`}</div>`
   }
   const done = async (r, how) => {
     const url = r.dataset.url
@@ -954,7 +1070,7 @@ function bookmarkDialog(b, folders, done) {
 async function bookmarksPage(m) {
   let all = await L.invoke('bookmarks'), folder = null, q = ''
   const folders = () => [...new Set(all.map(b => b.folder || ''))].sort((a, b) => a.localeCompare(b))
-  m.innerHTML = `<h2>Bookmarks</h2><p class="lead">Press ${MOD()} + D on any page to save it here. Point at one to edit it.</p>
+  m.innerHTML = `<h2>Bookmarks</h2><p class="lead">Press ${LKeys.caps('Cmd D')} on any page to save it here. Point at one to edit it.</p>
     <div id="bmglance"></div>
     <div class="toolbar"><input type="search" id="q" placeholder="Search bookmarks"><button class="btn primary" id="bmadd">${ICONS.plus}Add bookmark</button></div><div class="fchips" id="bmf"></div><div id="out"></div>`
   const draw = () => {
@@ -963,7 +1079,7 @@ async function bookmarksPage(m) {
     if (folder !== null && !fo.includes(folder)) folder = null
     $('#bmf').innerHTML = fo.length > 1 ? [[null, 'All'], ...fo.map(f => [f, f || 'Unfiled'])].map(([k, l]) => `<button class="fchip ${folder === k ? 'on' : ''}" data-f="${k === null ? '*' : esc(k)}">${k === null ? ICONS.star : ICONS.folder}${esc(l)} <b>${k === null ? all.length : all.filter(b => (b.folder || '') === k).length}</b></button>`).join('') : ''
     const f = all.filter(b => (!q || (b.title || '').toLowerCase().includes(q) || b.url.toLowerCase().includes(q)) && (folder === null || (b.folder || '') === folder))
-    if (!f.length) { $('#out').innerHTML = `<div class="empty">${q ? 'No matches' : 'No bookmarks yet'}</div>`; return }
+    if (!f.length) { $('#out').innerHTML = `<div class="empty">${q ? noMatch(q) : `No bookmarks yet. Press ${LKeys.caps('Cmd D')} on any page to keep it here.`}</div>`; return }
     const groups = {}
     for (const b of f) (groups[b.folder || ''] = groups[b.folder || ''] || []).push(b)
     $('#out').innerHTML = Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0])).map(([fo, items]) => `${fo || Object.keys(groups).length > 1 ? `<div class="daylabel">${esc(fo || 'Unfiled')} <b>${items.length}</b></div>` : ''}<div class="bmgrid">${items.map(b => pageTile(b, '', `<span class="grow">${esc(fo || 'Bookmarks')}</span><button class="ib" data-edit title="Edit">${ICONS.tune}</button>`)).join('')}</div>`).join('')
@@ -1013,13 +1129,14 @@ function dlRow(d, i) {
     + `<button class="ib" data-a="copylink" title="Copy download link" aria-label="Copy download link">${ICONS.link}</button><button class="ib" data-a="remove" title="Remove from list" aria-label="Remove from list">${ICONS.close}</button></span></div>`
 }
 async function downloadsPage(m) {
-  m.innerHTML = `<h2>Downloads</h2><p class="lead">Files you downloaded since Lumen started.</p><div id="dlglance"></div><div class="toolbar dltools"><input type="search" id="dlq" class="lg" placeholder="Search downloads by name or site" aria-label="Search downloads"><button class="btn" id="clr">${ICONS.trash || ''}Clear list</button></div><div id="dlkinds"></div><div id="out"></div>`
+  m.innerHTML = `<h2>Downloads</h2><p class="lead">Your recent downloads, kept when Lumen restarts or updates.</p><div id="dlglance"></div><div class="toolbar dltools"><input type="search" id="dlq" class="lg" placeholder="Search downloads by name or site" aria-label="Search downloads"><button class="btn" id="clr">${ICONS.trash || ''}Clear list</button></div><div id="dlkinds"></div><div id="out"></div>`
   let lastG = '', lastK = '', shape = '', timer = 0, kind = 'all', q = '', list = [], seen = null
   const shown = () => list.filter(d => (kind === 'all' || dlKindOf(d) === kind) && (!q || (d.name + ' ' + hostOf(d.url)).toLowerCase().includes(q)))
   const paint = () => {
     const busy = list.filter(d => d.state === 'progressing'), total = list.filter(d => d.state === 'completed').reduce((s, d) => s + (d.total || d.received || 0), 0)
     const rate = busy.reduce((s, d) => s + (d.paused ? 0 : d.speed || 0), 0)
-    const g = glance([[String(list.length), list.length === 1 ? 'File' : 'Files', 'download', 0], [fmtBytes(total), 'Downloaded', 'box', 70], [String(busy.length), busy.length ? (rate > 0 ? fmtRate(rate) + ' right now' : 'Downloading now') : 'All done', 'reload', 150, busy.length ? 'dlbusy' : 'good']])
+    const g = glance([[String(list.length), list.length === 1 ? 'File' : 'Files', 'download', 0], [fmtBytes(total), 'Downloaded', 'box', 70], [String(busy.length), busy.length ? (rate > 0 ? fmtRate(rate) + ' right now' : 'Downloading now') : list.length ? 'All done' : 'Nothing yet', 'reload', 150, busy.length ? 'dlbusy' : list.length ? 'good' : 'zero']])
+    { const c = $('#clr'); if (c) c.disabled = !list.some(d => d.state !== 'progressing') }
     if (g !== lastG) { lastG = g; $('#dlglance').innerHTML = g }
     // the kind filters: only kinds you have, each with its count (drawn again only when a count changes)
     const counts = {}; for (const d of list) { const k = dlKindOf(d); counts[k] = (counts[k] || 0) + 1 }
@@ -1044,7 +1161,7 @@ async function downloadsPage(m) {
     const groups = [['live', 'In progress', vis.filter(d => d.state === 'progressing')], ['done', 'Finished', vis.filter(d => d.state === 'completed')], ['off', 'Stopped', vis.filter(d => d.state !== 'progressing' && d.state !== 'completed')]]
     let i = 0
     const html = groups.filter(g => g[2].length).map(([k, l, rows]) => `<div class="daylabel dlgroup ${k}">${l} <b>${rows.length}</b></div><div class="card list dllist ${k}">${rows.map(d => dlRow(d, i++)).join('')}</div>`).join('')
-    $('#out').innerHTML = html || (list.length ? `<div class="empty">No downloads match${q ? ` "${esc(q)}"` : ''}</div>` : '<div class="empty dlempty">No downloads yet. Files you download show up here, with their speed while they come in.</div>')
+    $('#out').innerHTML = html || (list.length ? `<div class="empty">No downloads match${q ? ` <b>${esc(q)}</b>` : ''}. <button class="btn sm" data-clearq>Clear the search</button></div>` : '<div class="empty dlempty">No downloads yet. Files you download show up here, with their speed while they come in.</div>')
     // a file that just finished gets its check with a spring (not on the first draw)
     if (seen) $$('.dlrow.ok').forEach(r => { if (seen.get(+r.dataset.id) === 'progressing') r.classList.add('landed') })
     seen = new Map(list.map(d => [d.id, d.state]))
@@ -1075,11 +1192,13 @@ async function about(m) {
   const desc = s => !s ? '' : s.status === 'checking' ? 'Checking for updates...' : s.status === 'downloading' ? `Downloading update... ${Math.round(s.progress || 0)}%` : s.status === 'ready' ? `Version ${esc(s.latest)} is ready. Restart to finish updating.` : s.status === 'available' ? (s.reason || `Version ${esc(s.latest)} is available.`) : s.status === 'uptodate' ? 'Lumen is up to date.' : s.status === 'unpacking' ? 'Unpacking the update...' : s.status === 'installing' ? 'Restarting...' : s.status === 'error' ? 'Could not check for updates. ' + esc(s.error || '') : ''
   const title = s => !s ? 'Updates' : s.status === 'ready' ? 'Ready to restart' : s.status === 'downloading' || s.status === 'unpacking' ? 'Getting the update' : s.status === 'checking' ? 'Checking' : s.status === 'uptodate' ? 'You have the latest Lumen' : s.status === 'available' ? 'An update is available' : s.status === 'error' ? 'Updates' : 'Updates'
   m.innerHTML = `<div class="abouthero rise enter" style="--ic:var(--accent)">${heroBack(ICONS.info || '', 'about')}<img class="ahicon" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><div><h2>Lumen</h2><div class="ahver">Version ${esc(VERSION)}</div><p class="lead">A fast, private browser with Chrome's engine and a calmer feel.</p>
-    <div class="ahbtns"><button class="btn" id="replay">${ICONS.play}Replay the intro</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Lumen website">${ICONS.globe}getlumen.info</a></div></div></div>
-  <div class="card"><h3>UPDATES</h3>
+    <div class="ahbtns"><button class="btn" id="whatsnew">${ICONS.sparkle}What's new</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Lumen website">${ICONS.globe}getlumen.info</a></div></div></div>
+  ${MAS() ? `<div class="card"><h3>UPDATES</h3>${row('App Store updates', 'This copy of Lumen came from the Mac App Store, which keeps it up to date.', '')}</div>` : `<div class="card"><h3>UPDATES</h3>
     <div class="row updrow"><span class="updorb" id="udorb"></span><div class="grow"><div class="t" id="udt"></div><div class="d"><span id="ud">${desc(st)}</span></div><div class="bar hidden" id="udbar"><i></i></div></div><div class="updbtns"><button class="btn" id="chk">Check for updates</button><button class="btn primary ${st && st.status === 'ready' ? '' : 'hidden'}" id="rst">${ICONS.reload}Restart</button></div></div>
     ${row('Automatic updates', 'Download updates in the background and install them when you quit.', sw('autoUpdate', S.autoUpdate))}
-  </div>
+    ${row(`What's new in ${esc(VERSION)}`, 'The changes in this version, in a short list. Lumen never plays it by itself.', '<button class="btn" id="wnrow">Show</button>')}
+    ${row('Interface refreshes', '<span id="lvd">Small changes to Lumen\'s look and pages arrive within minutes, checked and verified. Windows and pages you have open switch over the moment you are not using them.</span><span class="lvt" id="lvt"></span>', '<span class="pill" id="lvp">Built in</span>')}
+  </div>`}
   <div class="card"><h3>INSIDE LUMEN</h3>
     ${row('Engine', 'Chromium, the same engine as Google Chrome, so every site works the same.', '<span class="pill">Chromium</span>')}
     <div class="builtins">${[['shield', 'Ad and tracker blocking'], ['key', 'Password manager'], ['lock', 'Encrypted sync'], ['split', 'Split view'], ['book', 'Reader mode'], ['pip', 'Picture in picture'], ['moon', 'Tab sleeping'], ['puzzle', 'Chrome extensions'], ['sparkle', 'Lumen AI'], ['box', 'Parcels'], ['translate', 'Translate']].map(([i, t], n) => `<span style="--ic:${tint(n * 30)}">${ICONS[i] || ''}${t}</span>`).join('')}</div>
@@ -1096,10 +1215,24 @@ async function about(m) {
     $('#rst').classList.toggle('hidden', !(s && s.status === 'ready'))
     clearTimeout(poll); if (busy && document.getElementById('udorb')) poll = setTimeout(async () => paint(await L.invoke('update', 'state')), 1000)
   }
+  if (MAS()) { $('#whatsnew').onclick = () => L.invoke('whatsNew'); return }
   paint(st)
-  $('#chk').onclick = async () => { paint({ status: 'checking' }); paint(await L.invoke('update', 'check')) }
+  // 4.7.0: live UI updates (src/liveui.js): which interface this Lumen serves new windows and pages from
+  // 4.7.5: refreshes arrive within minutes; the row says when Lumen last looked, and Check for updates looks for both
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m === 1 ? 'a minute ago' : m < 60 ? m + ' minutes ago' : new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) }
+  const paintLive = i => {
+    if (!i || !document.getElementById('lvp')) return
+    const at = i.at ? new Date(i.at) : null
+    const when = at ? at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
+    $('#lvp').textContent = i.live ? 'Refreshed' + (when ? ' ' + when : '') : i.on ? 'Built in' : 'Off'
+    $('#lvp').classList.toggle('on', !!i.live)
+    $('#lvt').textContent = i.on && i.lastCheck ? `Looked ${ago(i.lastCheck)}, and looks again every ${Math.round((i.every || 600000) / 60000)} minutes.` : ''
+    if (!i.on) $('#lvd').textContent = i.live ? 'Automatic updates are off, so Lumen keeps this refresh and does not look for newer ones.' : 'Turn on automatic updates to get small changes to Lumen\'s look and pages between versions.'
+  }
+  L.invoke('liveUI').then(paintLive).catch(() => {})
+  $('#chk').onclick = async () => { paint({ status: 'checking' }); L.invoke('liveUICheck').then(paintLive).catch(() => {}); paint(await L.invoke('update', 'check')) }
   $('#rst').onclick = () => L.invoke('update', 'install')
-  $('#replay').onclick = () => L.invoke('replayIntro')
+  $('#whatsnew').onclick = () => L.invoke('whatsNew'); $('#wnrow').onclick = () => L.invoke('whatsNew')
 }
 
 // ======================================================================= error page
@@ -1282,7 +1415,7 @@ new MutationObserver(decorate).observe(root, { childList: true, subtree: true })
 // ======================================================================= boot
 ;(async () => {
   const init = await L.invoke('settings')
-  S = init.settings; ENGINES = init.engines; VERSION = init.version; PLATFORM = init.platform
+  S = init.settings; ENGINES = init.engines; VERSION = init.version; PLATFORM = init.platform; if (init.mas) { document.documentElement.dataset.mas = '1'; SECTIONS = SECTIONS.filter(x => x[0] !== 'apps') } LKeys.mac = PLATFORM === 'darwin'
   applyLook(S)
   L.onSettings(s => { S = s; applyLook(s) })
   const routes = {
@@ -1300,4 +1433,38 @@ new MutationObserver(decorate).observe(root, { childList: true, subtree: true })
     },
   }
   ;(routes[page] || routes.newtab)()
+})()
+
+// 4.5 Maison: the flow hover. Colour grows from where the pointer came into a button or chip (pages/maison45.css)
+;(() => {
+  const FLOW = '.btn, .chip, .fchip, .allowchip, .hm-act, .pill, .getapp, .seg button, .nav a[data-sec], #tiles .tile'
+  const at = e => { const t = e.target && e.target.closest ? e.target.closest(FLOW) : null; if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return; const r = t.getBoundingClientRect(); t.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); t.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }
+  document.addEventListener('pointerover', at, { passive: true }); document.addEventListener('pointerout', at, { passive: true })
+})()
+// 4.6.1: interface sounds on Lumen's own pages (ui/sounds.js; Settings, Appearance, Interface sounds)
+if (window.LumenSounds) LumenSounds.init({ enabled: () => S.uiSounds !== false && !!S.uiSounds, hover: '.btn, .chip, .fchip, .allowchip, .hm-act, .pill, .getapp, .hm-cust', press: 'button, .btn, .chip, .fchip, .allowchip, .pill, .hm-act, .getapp, .hm-cust, .ftile, .navitem, a[role=button], [role=button], [data-seg] > *', toggle: 'input[type=checkbox]' })
+// 4.6.2: the library lists (History, Bookmarks, Downloads) get the one sliding selection layer (ui/glide.js) instead
+// of each row lighting up on its own: a soft paper card glides to the row under the pointer or the keyboard focus
+;(() => {
+  const LIB = /^(History|Bookmarks|Downloads)$/, ROWS = '.row, .bmgrid .bmt'
+  document.addEventListener('pointerover', e => {
+    const out = e.target && e.target.closest ? e.target.closest('#out') : null; if (!out || out.__lg || !window.LumenGlide) return
+    const h = document.querySelector('#main h2'); if (!h || !LIB.test(h.textContent.trim())) return
+    const grid = /^Bookmarks$/.test(h.textContent.trim()), g = LumenGlide.track(out, ROWS, { cls: grid ? 'lib grid' : 'lib', pad: grid ? 5 : 0 }); const r = e.target.closest(ROWS); if (g && r) g.to(r)
+  }, { passive: true })
+})()
+// 4.6.2 (immersive): New Tab's cover has depth. The clock and the greeting drift a few pixels against each other as the
+// pointer moves over the cover (transform only, rAF, at most 6 px), and settle back when it leaves. Off under reduced
+// motion and Motion Off.
+;(() => {
+  let raf = 0, tx = 0, ty = 0, hero = null
+  const still = () => document.body.dataset.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  const paint = () => { raf = 0; if (!hero) return; hero.style.setProperty('--plx', tx.toFixed(3)); hero.style.setProperty('--ply', ty.toFixed(3)) }
+  document.addEventListener('pointermove', e => {
+    const h = e.target && e.target.closest ? e.target.closest('#hero') : null
+    if (!h || still()) { if (hero && (tx || ty)) { tx = ty = 0; if (!raf) raf = requestAnimationFrame(paint) } return }
+    hero = h; const r = h.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width * 2 - 1; ty = (e.clientY - r.top) / r.height * 2 - 1
+    if (!raf) raf = requestAnimationFrame(paint)
+  }, { passive: true })
+  document.addEventListener('pointerleave', () => { tx = ty = 0; if (hero && !raf) raf = requestAnimationFrame(paint) }, { passive: true })
 })()

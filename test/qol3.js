@@ -47,11 +47,12 @@ app.whenReady().then(async () => {
   await c.view.webContents.executeJavaScript(`document.getElementById('l').click()`, true); await wait(1200)
   ok(w.order.length === before + 1 && w.activeId === c.id, 'link opened in background ' + [before, w.order.length, w.activeId, c.id, L.D.settings.get('linksBackground')] + require('fs').readFileSync(require('path').join(app.getPath('logs'), 'lumen.log'), 'utf8').split('\n').filter(l => /open/.test(l)).join(';'))
   await ex(`api.do('setSetting','linksBackground',false)`)
-  // sound only active
-  await ex(`api.do('setSetting','soundActiveOnly',true)`); w.activate(a.id); await wait(200)
-  ok(c.view.webContents.isAudioMuted() && !a.view.webContents.isAudioMuted(), 'other tabs muted')
-  await ex(`api.do('setSetting','soundActiveOnly',false)`); await wait(200)
-  ok(!c.view.webContents.isAudioMuted(), 'unmuted when turned off')
+  // sound only from the tab you are on (4.6.14: it pauses a tab that was playing; silent tabs are left alone, never muted)
+  await ex(`api.do('setSetting','bgSoundPause',true)`); w.activate(a.id); await wait(200)
+  ok(!c.view.webContents.isAudioMuted() && !a.view.webContents.isAudioMuted(), 'silent tabs are not muted')
+  await ex(`api.do('setSetting','bgSoundPause',false)`); await wait(200)
+  ok(L.D.settings.get('bgSoundPause') === false, 'the setting turns off')
+  await ex(`api.do('setSetting','bgSoundPause',true)`); await wait(100)
   // page stats + qr + site popover
   const st = await ex(`api.do('pageStats')`); ok(st && st.words >= 700 && st.mins === 3, 'reading time ' + JSON.stringify(st))
   await ex(`openSiteInfo()`); await wait(1200); await shot('q3-03-site')

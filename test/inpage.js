@@ -1,4 +1,4 @@
-// Lumen's bits inside web pages (password autofill, passkey autofill, swipe bead, video speed badge, translate bubble)
+// Lumen's bits inside web pages (password autofill, no passkey menu, swipe bead, video speed badge, translate bubble)
 // and Reader mode: over light and dark sites, light and dark Lumen. Takes screenshots of each one into
 // /tmp/lumen-shots/40-inpage-<INPAGE_PHASE or after>-*.png and checks they work, stay private and sit still at idle.
 process.env.LUMEN_NATIVE_MENUS = '1'
@@ -64,9 +64,6 @@ async function main() {
   const wc = t.view.webContents
   const js = s => wc.executeJavaScript(s).catch(e => ({ error: e.message }))
   const go = async (u, b = base) => { await wc.loadURL(b + u); await wait(1400) }
-  // two passkeys for the passkey menu
-  const reg = n => js(`navigator.credentials.create({ publicKey: { rp: { name: 'T' }, user: { id: new TextEncoder().encode('${n}'), name: '${n}@example.com', displayName: '${n}' }, challenge: new Uint8Array(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }] } }).then(c => c.id)`)
-  await reg('ada'); await reg('lin')
 
   for (const theme of ['light', 'dark', 'cross']) {
     const site = theme === 'cross' ? 'dark' : theme, sfx = theme === 'cross' ? 'darksite-lightlumen' : theme
@@ -92,14 +89,12 @@ async function main() {
       ok(await js(`(() => { const a = document.querySelector('input[name=pw]').value, b = document.querySelector('input[name=pw2]').value; return a.length === 20 && a === b && /[A-Z]/.test(a) && /\\d/.test(a) })()`), 'sign-up forms get a strong password in both fields')
       ok(await js(`!__seen.some(s => /[a-zA-Z0-9]{6}-[a-zA-Z0-9]{6}-/.test(s))`), 'the page never saw the suggested password before it was picked')
     }
-    // passkey autofill
+    // 4.7.4: no passkeys in Lumen: a passkey sign-in field gets nothing of Lumen's, even while the site waits
     if (theme !== 'cross') {
       await go('/pk-' + site, pkBase)
       await js(`navigator.credentials.get({ mediation: 'conditional', publicKey: { challenge: new Uint8Array(32) } }).then(() => 0, () => 0); 1`); await wait(300)
       await js(`(() => { const el = document.getElementById('u'); el.focus(); el.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); return 1 })()`); await wait(900)
-      await shot(wc, 'passkey-' + sfx)
-      if (theme === 'light') ok(await js(`document.documentElement.lastElementChild.tagName === 'DIV'`), 'the passkey menu shows')
-      key(wc, 'Escape'); await wait(300)
+      if (theme === 'light') ok(await js(`document.documentElement.lastElementChild.tagName !== 'DIV'`), 'no passkey menu under a passkey sign-in field')
     }
     // translate bubble
     await go('/article-' + site)

@@ -1,0 +1,132 @@
+# Mac App Store build of Lumen. Run it by hand (Actions, Mac App Store, Run workflow) or push a tag like mas/4.6.4.
+# With every secret below it builds a signed, sandboxed Lumen.pkg and uploads it to App Store Connect for review.
+# With any secret missing it builds an unsigned mas-dev test build only and lists what is missing.
+# Secrets: APPLE_MAS_APP_P12, APPLE_MAS_INSTALLER_P12, APPLE_MAS_P12_PASSWORD, APPLE_MAS_PROVISIONPROFILE,
+#          APPLE_API_KEY_P8, APPLE_API_KEY_ID, APPLE_API_ISSUER_ID, APPLE_TEAM_ID. See docs/APP_STORE.md.
+name: Mac App Store
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'mas/*'
+
+permissions:
+  contents: read
+
+jobs:
+  mas:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      APPLE_MAS_APP_P12: ${{ secrets.APPLE_MAS_APP_P12 }}
+      APPLE_MAS_INSTALLER_P12: ${{ secrets.APPLE_MAS_INSTALLER_P12 }}
+      APPLE_MAS_P12_PASSWORD: ${{ secrets.APPLE_MAS_P12_PASSWORD }}
+      APPLE_MAS_PROVISIONPROFILE: ${{ secrets.APPLE_MAS_PROVISIONPROFILE }}
+      APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+      APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      RUN_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm ci || npm install
+
+      - name: Check secrets
+        id: secrets
+        run: |
+          missing=""
+          for s in APPLE_MAS_APP_P12 APPLE_MAS_INSTALLER_P12 APPLE_MAS_P12_PASSWORD APPLE_MAS_PROVISIONPROFILE APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER_ID APPLE_TEAM_ID; do
+            if [ -z "${!s}" ]; then missing="$missing $s"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning::Missing secrets:$missing. Building an unsigned mas-dev test build only, nothing is uploaded."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          fi
+          # every upload needs a higher build number than the last one
+          echo "LUMEN_MAS_BUILD=$(date -u +%Y%m%d).$RUN_NUMBER" >> "$GITHUB_ENV"   # CFBundleVersion: date.run, always higher
+
+      - name: Import certificates and provisioning profile
+        if: steps.secrets.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          KC="$RUNNER_TEMP/mas.keychain-db"
+          KCPW="$(openssl rand -hex 24)"
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          echo "$APPLE_MAS_APP_P12" | base64 --decode > "$RUNNER_TEMP/app.p12"
+          echo "$APPLE_MAS_INSTALLER_P12" | base64 --decode > "$RUNNER_TEMP/installer.p12"
+          security import "$RUNNER_TEMP/app.p12" -k "$KC" -P "$APPLE_MAS_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/security
+          security import "$RUNNER_TEMP/installer.p12" -k "$KC" -P "$APPLE_MAS_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KCPW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/app.p12" "$RUNNER_TEMP/installer.p12"
+          echo "$APPLE_MAS_PROVISIONPROFILE" | base64 --decode > build/embedded.provisionprofile
+          sed -i '' "s/TEAMID\./$APPLE_TEAM_ID./" build/entitlements.mas.plist
+          security find-identity -v
+
+      - name: Build signed Mac App Store package
+        if: steps.secrets.outputs.signed == 'true'
+        env:
+          CSC_KEYCHAIN: ${{ runner.temp }}/mas.keychain-db
+        run: |
+          set -euo pipefail
+          npx electron-builder --mac mas --universal --config build/mas.config.js --publish never
+          PKG="$(ls dist/mas-universal/*.pkg 2>/dev/null || ls dist/*.pkg | head -1)"
+          cp "$PKG" Lumen.pkg
+          ls -la Lumen.pkg
+
+      - name: Verify signatures and sandbox
+        if: steps.secrets.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          pkgutil --check-signature Lumen.pkg
+          APP="$(ls -d dist/mas-universal/Lumen.app)"
+          codesign --verify --deep --strict "$APP"
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/ent.plist"
+          grep -q "com.apple.security.app-sandbox" "$RUNNER_TEMP/ent.plist" || { echo "::error::App Sandbox entitlement missing"; exit 1; }
+          test -f "$APP/Contents/embedded.provisionprofile" || { echo "::error::provisioning profile not embedded"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Contents/Info.plist"
+
+      - name: Upload to App Store Connect
+        if: steps.secrets.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.appstoreconnect/private_keys
+          echo "$APPLE_API_KEY_P8" | base64 --decode > ~/.appstoreconnect/private_keys/AuthKey_$APPLE_API_KEY_ID.p8
+          xcrun altool --validate-app -f Lumen.pkg -t macos --apiKey "$APPLE_API_KEY_ID" --apiIssuer "$APPLE_API_ISSUER_ID"
+          xcrun altool --upload-app -f Lumen.pkg -t macos --apiKey "$APPLE_API_KEY_ID" --apiIssuer "$APPLE_API_ISSUER_ID"
+          rm -f ~/.appstoreconnect/private_keys/AuthKey_$APPLE_API_KEY_ID.p8
+
+      - name: Build unsigned mas-dev test build
+        if: steps.secrets.outputs.signed != 'true'
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          set -euo pipefail
+          npx electron-builder --mac mas-dev --arm64 --config build/mas.config.js --publish never -c.mac.identity=null
+          ls -la dist
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumen-mas
+          path: |
+            Lumen.pkg
+            dist/*.pkg
+          if-no-files-found: ignore
+
+      - name: Clean up keychain
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/mas.keychain-db" 2>/dev/null || true
+          rm -f build/embedded.provisionprofile

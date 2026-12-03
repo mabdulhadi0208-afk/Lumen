@@ -257,6 +257,97 @@ h1 { font-size: 34px; line-height: 1.1; letter-spacing: -.045em; }
 h1 { background: linear-gradient(120deg, var(--fg) 0%, var(--fg) 45%, color-mix(in srgb, var(--accent) 85%, var(--fg)) 70%, var(--c-cyan) 100%); -webkit-background-clip: text; background-clip: text; }
 .btn.primary { background: radial-gradient(60% 140% at 0% 0%, rgba(255, 255, 255, .3), transparent 60%), linear-gradient(118deg, var(--c-violet), var(--accent) 50%, var(--c-pink)); }
 #sheet { background-image: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, transparent), color-mix(in srgb, var(--c-violet) 14%, transparent)); }
+
+/* ------------------------------------------------------------- Lumen 4.5: Maison (ui/maison45.css has the whole story)
+   The question is a sheet of paper (or ink) with a noir band at its head, the question set in the display serif, and
+   pill answers that fill with colour from where the pointer comes in. No blur, no refraction, no drifting orbs, one
+   modest shadow: nothing that can leave a ghost behind on macOS. */
+@font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Instrument Serif"; src: url("fonts/instrument-serif.woff2") format("woff2"); font-weight: 400; font-display: block; }
+:root {
+  --m-card: #fcfbf8; --m-bg2: #eeeae1; --m-fg: #15130f; --m-fg2: #5d574c; --m-fg3: #67615a; --m-line: rgba(21, 19, 15, .1); --m-line2: rgba(21, 19, 15, .2);
+  --m-solid: #15130f; --m-on-solid: #f6f3ed; --m-noir: #15130f; --m-on-noir: #f4efe5; --m-ease: cubic-bezier(.2, .8, .2, 1);
+  --fg: var(--m-fg); --fg2: var(--m-fg2); --fg3: var(--m-fg3); --line: var(--m-line); --field: var(--m-bg2); --btn: transparent;
+  --font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --display: "Instrument Serif", Georgia, serif;
+  --dim: rgba(21, 19, 15, .28);
+}
+.dark { --m-card: #151411; --m-bg2: #1d1b17; --m-fg: #f2eee5; --m-fg2: #aba495; --m-fg3: #938d80; --m-line: rgba(242, 238, 229, .11); --m-line2: rgba(242, 238, 229, .22);
+  --m-solid: #f2eee5; --m-on-solid: #0d0c0a; --m-noir: #050504; --dim: rgba(0, 0, 0, .55); }
+.incognito { --m-card: #1d1727; --m-bg2: #261f31; --m-fg: #f1ecf8; --m-fg2: #b3a8c4; --m-line: rgba(241, 236, 248, .12); --m-solid: #f1ecf8; --m-on-solid: #17121f; --m-noir: #0f0b16; --dim: rgba(10, 6, 18, .6); }
+html, body { font-family: var(--font); color: var(--m-fg); }
+#veil .shot { filter: none; transform: none; }
+#veil .nebula { display: none; }
+#veil .dim { background: var(--dim); }
+#sheet, .lens #sheet { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--m-card); border-radius: 14px; padding: 0 28px 24px; overflow: hidden auto;
+  box-shadow: inset 0 0 0 1px var(--m-line), 0 24px 60px -24px rgba(21, 19, 15, .5); }
+.dark #sheet { box-shadow: inset 0 0 0 1px var(--m-line), 0 24px 60px -20px rgba(0, 0, 0, .9); }
+#sheet::before, #sheet::after, #sheet > .glass::after { display: none; }
+#sheet > .glass { display: none; }
+.hero { height: 150px; margin: 0 -28px 24px; border-radius: 0; background: var(--m-noir); box-shadow: none; }
+.hero::after, .hero .hb, .hero .hl, .hero .hart { display: none; }
+body[data-kind="danger"] .hero, body[data-kind="clear"] .hero { background: #3a1015; }
+.hero .icon, .hero .icon.img { width: 76px; height: 76px; border-radius: 50%; color: var(--m-on-noir); background: transparent; box-shadow: inset 0 0 0 1px rgba(244, 239, 229, .28); }
+.hero .icon::before, .hero .icon::after, .icon::before, .icon::after { display: none; }
+.hero .icon svg { width: 32px; height: 32px; filter: none; }
+.hero .icon.img { background: rgba(244, 239, 229, .96); }
+.hero .icon.img img { width: 44px; height: 44px; border-radius: 10px; }
+.kicker { font: 500 10px var(--font); letter-spacing: .18em; text-transform: uppercase; color: var(--m-fg3); margin-bottom: 10px; }
+h1 { font: 400 34px/1.08 var(--display); letter-spacing: -.005em; color: var(--m-fg); background: none !important; -webkit-text-fill-color: currentColor !important; }
+.detail { color: var(--m-fg2); font-size: 14px; }
+.field span { font: 500 11px var(--font); letter-spacing: .04em; color: var(--m-fg2); }
+.field input { background: var(--m-bg2); box-shadow: inset 0 0 0 1px var(--m-line); border-radius: 8px; }
+.field input:focus { box-shadow: inset 0 0 0 1px var(--m-fg); }
+.choice { background: transparent; box-shadow: inset 0 0 0 1px var(--m-line); border-radius: 10px; }
+.choice:hover { background: var(--m-bg2); transform: none; }
+.choice .av { background: var(--m-solid); color: var(--m-on-solid); font: 400 16px var(--display); box-shadow: none; }
+.check .box { background: var(--m-bg2); box-shadow: inset 0 0 0 1.5px var(--m-line2); border-radius: 5px; }
+.check input:checked + .box { background: var(--m-solid); color: var(--m-on-solid); box-shadow: none; }
+.buttons .btn, .btn { height: 46px; border-radius: 999px; font: 500 14px var(--font); letter-spacing: 0; color: var(--m-fg); background: transparent; filter: none;
+  box-shadow: inset 0 0 0 1px var(--m-line2); overflow: hidden; isolation: isolate; contain: paint; transition: color var(--flow-flip-out) var(--flow-ease), box-shadow var(--flow-out) var(--flow-ease); }
+.btn::after, .btn.primary::after { display: none; }
+.btn::before { content: ""; position: absolute; z-index: -1; left: var(--fx, 50%); top: var(--fy, 100%); width: 260%; aspect-ratio: 1; min-width: 120px; border-radius: 50%; pointer-events: none;
+  background: var(--m-solid); transform: translate(-50%, -50%) scale(0); transition: transform var(--flow-out) var(--flow-ease); }
+.btn:hover, .btn:focus-visible { color: var(--m-on-solid); background: transparent; box-shadow: inset 0 0 0 1px var(--m-solid); transform: none; filter: none; }
+.btn:hover::before, .btn:focus-visible::before { transform: translate(-50%, -50%) scale(1); }
+.btn.primary, .btn.danger.primary { color: var(--m-on-solid); background: var(--m-solid); box-shadow: none; }
+.btn.primary::before { background: var(--accent); }
+.btn.danger.primary::before { background: #b8323f; }
+.btn.primary:hover, .btn.primary:focus-visible { color: #fff; box-shadow: none; filter: none; }
+.off .btn, .off .btn::before { transition: none; }
+@media (prefers-reduced-motion: reduce) { .btn, .btn::before { transition: none; } }
+/* 4.6: the account list (choices) gets the flow too: ink grows from the pointer and the name, the initial
+   and the arrow flip to paper with it */
+.choice { position: relative; overflow: hidden; isolation: isolate; contain: paint; transition: color var(--flow-flip-out) var(--flow-ease), box-shadow var(--flow-out) var(--flow-ease); }
+.choice::before { content: ""; position: absolute; z-index: -1; left: var(--fx, 50%); top: var(--fy, 100%); width: 260%; aspect-ratio: 1; min-width: 120px; border-radius: 50%; pointer-events: none;
+  background: var(--m-solid); transform: translate(-50%, -50%) scale(0); transition: transform var(--flow-out) var(--flow-ease); }
+.choice:hover, .choice:focus-visible { background: transparent; color: var(--m-on-solid); box-shadow: inset 0 0 0 1px var(--m-solid); }
+.choice:hover::before, .choice:focus-visible::before { transform: translate(-50%, -50%) scale(1); }
+.choice:hover .av, .choice:focus-visible .av { background: var(--m-on-solid); color: var(--m-solid); }
+.choice:hover .go, .choice:focus-visible .go, .choice:hover .who, .choice:hover * { color: var(--m-on-solid); }
+@media (prefers-reduced-motion: reduce) { .choice, .choice::before { transition: none; } }
+/* 4.6.1: slower, so you see it flow: in over .7 s, out over .45 s; the label, the initial and the arrow flip at about 30%
+   of the fill, when the ink already covers them (their colours are set, so they flip on the same clock as the label) */
+:root { --flow-in: .7s; --flow-out: .45s; --flow-ease: cubic-bezier(.2, .8, .2, 1); --flow-flip: .16s; --flow-flip-at: .06s; --flow-flip-out: .2s; }
+.btn:hover::before, .btn:focus-visible::before, .choice:hover::before, .choice:focus-visible::before { transition: transform var(--flow-in) var(--flow-ease); }
+.btn:hover, .btn:focus-visible, .choice:hover, .choice:focus-visible, .choice:hover *, .choice:focus-visible * { transition: color var(--flow-flip) ease var(--flow-flip-at), background-color var(--flow-flip) ease var(--flow-flip-at), box-shadow var(--flow-in) var(--flow-ease); }
+.choice * { transition: color var(--flow-flip-out) var(--flow-ease), background-color var(--flow-flip-out) var(--flow-ease); }
+@media (prefers-reduced-motion: reduce) { :root { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; } }
+.off { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; }
+/* 4.6.2: the account list's selection glides (ui/glide.js): one ink card springs to the account under the pointer
+   or the keys, and that row's name, initial and arrow read in paper on it; the rows no longer fill one by one */
+.list.lg-box { position: relative; isolation: isolate; }
+.lg-glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; background: var(--m-solid); transform-origin: 50% 50%; transition: opacity .18s var(--flow-ease); }
+.list.lg-box .choice { z-index: 1; background: transparent !important; }
+.list.lg-box .choice::before { display: none !important; }
+.list.lg-box .choice:hover, .list.lg-box .choice:focus-visible { box-shadow: inset 0 0 0 1px var(--m-line); color: inherit; }
+.list.lg-box .choice:hover * { color: inherit; }
+.list.lg-box .choice:hover .av { background: var(--m-solid); color: var(--m-on-solid); }
+.list.lg-box .choice.lg-on, .list.lg-box .choice.lg-on * { color: var(--m-on-solid) !important; transition: color .14s ease .05s; }
+.list.lg-box .choice.lg-on { box-shadow: none !important; }
+.list.lg-box .choice.lg-on .av { background: var(--m-on-solid) !important; color: var(--m-solid) !important; }
+.off .lg-glide { transition: none; }
+@media (prefers-reduced-motion: reduce) { .lg-glide { transition: none; } }
 </style>
 <link rel="stylesheet" href="perf.css">
 </head>
@@ -276,13 +367,21 @@ h1 { background: linear-gradient(120deg, var(--fg) 0%, var(--fg) 45%, color-mix(
   <div class="buttons"></div>
 </div>
 <script src="jelly.js"></script>
+<script src="sounds.js"></script>
+<script src="glide.js"></script>
+<script>
+// 4.5: the flow fill on the answers grows from where the pointer came in
+document.addEventListener('pointerover', e => { const b = e.target.closest && e.target.closest('.btn, .choice'); if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
+document.addEventListener('pointerout', e => { const b = e.target.closest && e.target.closest('.btn, .choice'); if (!b || (e.relatedTarget && b.contains(e.relatedTarget))) return; const r = b.getBoundingClientRect(); b.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); b.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px') }, { passive: true })
+</script>
 <script>
 'use strict'
 // the buttons and choices are Jelly bodies: they lift toward the pointer and squish when pressed
 if (window.Jelly) Jelly.init({ buttons: '.btn', cards: '.choice', press: '.check' })
 // ---------------------------------------------------------------- springs (Jelly, toned down)
 const PRE = { jelly: { k: 300, c: 22 }, calm: { k: 240, c: 25.5 } }
-let MOTION = 'jelly'
+let MOTION = 'jelly', SOUNDS = false
+LumenSounds.init({ enabled: () => SOUNDS, hover: '.btn, .choice', press: '.btn, .choice, button', toggle: 'input[type=checkbox]' })
 const live = new Set(); let raf = 0, last = 0
 function frame(t) { const dt = Math.min(0.04, (t - (last || t)) / 1000); last = t; for (const s of [...live]) s.step(dt); if (live.size) raf = requestAnimationFrame(frame); else { raf = 0; last = 0 } }
 class Spring {
@@ -347,6 +446,9 @@ const GLYPH = {
   info: I('<circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.8M8 5v.1"/>'),
   question: I('<circle cx="8" cy="8" r="6"/><path d="M6.2 6.3a1.9 1.9 0 0 1 3.6.7c0 1.3-1.8 1.6-1.8 2.8M8 11.6v.1"/>'),
   user: I('<circle cx="8" cy="5.5" r="2.75"/><path d="M2.75 13.5a5.25 5.25 0 0 1 10.5 0"/>'),
+  camera: I('<rect x="2" y="4.6" width="12" height="8.4" rx="2"/><path d="M5.5 4.6 6.5 3h3l1 1.6"/><circle cx="8" cy="8.8" r="2.2"/>'),
+  mic: I('<rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.25 7.75a4.75 4.75 0 0 0 9.5 0M8 12.5v2"/>'),
+  screen: I('<rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.75"/><path d="M5.5 14h5M8 11v3"/>'),
   printer: I('<path d="M4.5 6V2.5h7V6"/><rect x="2" y="6" width="12" height="5.5" rx="1.5"/><path d="M4.5 9.5h7V14h-7z"/>'),
 }
 const CHEV = I('<path d="M6.25 3.75 10.5 8l-4.25 4.25"/>')
@@ -377,6 +479,7 @@ function open(d) {
   const th = d.theme || {}
   document.documentElement.className = (th.dark || th.incognito ? 'dark' : '') + (th.incognito ? ' incognito' : '') + (th.motion === 'off' ? ' off' : '')
   document.documentElement.style.setProperty('--accent', th.incognito ? '#a77dff' : (th.accent || '#5b8cff'))
+  SOUNDS = !!th.sounds
   MOTION = th.motion === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : th.motion === 'calm' ? 'calm' : 'jelly'
   if (window.Jelly) Jelly.setMode(MOTION)
   document.body.dataset.kind = d.kind || ''
@@ -410,6 +513,7 @@ function open(d) {
     b.onclick = () => answer(i)
     list.appendChild(b)
   }
+  if (asList.length && window.LumenGlide) { const g = LumenGlide.track(list, '.choice', { cls: 'acc' }); if (g) g.hide() }
   // like the system: the default answer sits on the right, cancel to its left
   for (const i of idx.filter(i => !asList.includes(i)).reverse()) {
     const b = document.createElement('button'); b.className = 'btn' + (i === d.defaultId && !d.list ? ' primary' : '')
@@ -480,6 +584,9 @@ document.addEventListener('contextmenu', e => e.preventDefault())
 
 window.nova.on('nova:dialog-open', open)
 window.nova.on('nova:dialog-backdrop', s => { shots = s || []; paintBackdrop() })
+
+// 4.6.4: the theme changed while this surface is up: take light or dark at once, keeping the other classes
+window.nova.on('nova:theme', th => { const c = document.documentElement.classList; c.toggle('dark', !!(th.dark || th.incognito)); if (th.accent && !th.incognito) document.documentElement.style.setProperty('--accent', th.accent) })
 </script>
 </body>
 </html>

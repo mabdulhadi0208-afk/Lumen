@@ -1,0 +1,103 @@
+/* =====================================================================
+   Lumen 4.6.2: Maison, checked in light and dark. Linked after pages/maison46.css.
+   One keycap, the flow fill on segmented controls, Settings nav and New Tab tiles, the Appearance preview with its
+   tabs where they really are, ink letter tiles, sans for every small label. test/flow462.js and test/contrast462.js.
+   ===================================================================== */
+
+/* ---------------------------------------------------------------- keycaps: one way, each key its own cap (F-03) */
+.keys { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px !important; border-radius: 5px !important;
+  font: 500 10.5px/1 var(--font) !important; letter-spacing: 0 !important; text-transform: none !important; vertical-align: middle;
+  background: transparent !important; background-image: none !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 32%, transparent) !important; }
+kbd + kbd { margin-left: 3px; }
+.keys > kbd + kbd { margin-left: 0; }
+.hm-k .keys { gap: 3px; }
+
+/* ---------------------------------------------------------------- the flow fill on more controls
+   Segmented controls (the buttons that are not chosen), the Settings nav and New Tab's shortcut tiles: a soft ink
+   fill, opaque, that grows from where the pointer came in, in .7 s and out in .45 s; the label goes from grey to ink
+   at about 30%. Clipped like every other flow control: paint-contained, overflow hidden, its own stacking context, the
+   circle sized from its own box. Not on tabs in the strip, long list rows, web content or text links. */
+.seg button:not(.on), .nav a[data-sec]:not(.on), #tiles .tile {
+  --flow: var(--m-bg3); --flow-fg: var(--m-fg);
+  position: relative; contain: paint; isolation: isolate; overflow: hidden;
+  transition: color var(--flow-flip-out) var(--flow-ease), background-color .2s, transform .5s var(--m-ease, ease) !important; }
+.seg button:not(.on)::before, .nav a[data-sec]:not(.on)::before, #tiles .tile::before {
+  all: initial !important; content: "" !important; display: block !important; position: absolute !important; z-index: -1 !important;
+  left: var(--fx, 50%) !important; top: var(--fy, 100%) !important; width: 260% !important; aspect-ratio: 1 !important; min-width: 120px !important;
+  border-radius: 50% !important; pointer-events: none !important; background: var(--flow) !important;
+  transform: translate(-50%, -50%) scale(0) !important; transition: transform var(--flow-out) var(--flow-ease) !important; }
+.seg button:not(.on):hover::before, .nav a[data-sec]:not(.on):hover::before, #tiles .tile:hover::before { transform: translate(-50%, -50%) scale(1) !important; transition: transform var(--flow-in) var(--flow-ease) !important; }
+.seg button:not(.on):hover, .nav a[data-sec]:not(.on):hover, #tiles .tile:hover { color: var(--flow-fg) !important; background: transparent !important;
+  transition: color var(--flow-flip) ease var(--flow-flip-at), transform .5s var(--m-ease, ease) !important; }
+.nav a[data-sec]:not(.on):hover svg { color: var(--flow-fg) !important; }
+#tiles .tile.dragging::before { transform: translate(-50%, -50%) scale(0) !important; }
+#tiles .tile .tx { z-index: 3; }
+
+/* ---------------------------------------------------------------- Appearance: the preview draws what you chose (L-08)
+   The tab strip is the top row when tabs are on top (dots, tabs), then the address bar, then bookmarks; each row reads
+   apart: the strip is the window's chrome colour, tabs are hairline pills, the chosen one is paper. */
+.apv { --c: var(--m-bg2); --c2: var(--m-card); }
+.apv:not([style*="background"]), .apv[style=""] { background: var(--m-bg2) !important; }
+.apv-bar { background: transparent !important; }
+.apv-dots i { background: var(--m-line2) !important; }
+.apv-tabs i { background: transparent !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; height: 16px !important; border-radius: 6px !important; }
+.apv-tabs i.on { background: var(--m-card) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+.apv-url { background: var(--m-card) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; margin-top: 6px !important; color: var(--m-fg2) !important; }
+.apv-url::before { box-shadow: none !important; }
+.apv-bm i { background: var(--m-line) !important; height: 6px; align-self: center; border-radius: 3px !important; }
+.apv-body { background: transparent !important; box-shadow: none !important; }
+.apv.side .apv-tabs { visibility: hidden; }
+.apv-side i { background: transparent !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; }
+.apv-side i.on { background: var(--m-card) !important; }
+.apv-page b, .apv-page em { background: var(--m-fg) !important; box-shadow: none !important; }
+.apv-facts span { font: 500 11.5px var(--font) !important; letter-spacing: 0 !important; background: transparent !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; color: var(--m-fg) !important; }
+.apv-facts span i { background: var(--m-fg2) !important; box-shadow: none !important; }
+
+/* ---------------------------------------------------------------- letter tiles are ink, labels are sans (L-20) */
+span.fav { background: var(--m-fg) !important; background-image: none !important; color: var(--m-bg) !important; font-family: var(--font) !important; font-weight: 600 !important; }
+.gl .favs .fav { box-shadow: 0 0 0 2px var(--m-card) !important; }
+.wk i em, .gl .wk i em { font: 500 8.5px/1 var(--font) !important; }
+input::placeholder, textarea::placeholder { font-family: var(--font) !important; }
+.hm-stat i, .hm-stat small, .hm-stats small, .hm-sl { font-family: var(--font) !important; }
+
+/* ---------------------------------------------------------------- New Tab: one command-bar hint, the stat numbers count up */
+.hm-act[data-act="cmd"] { gap: 8px; }
+.count-up { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) { .seg button::before, .nav a::before, #tiles .tile::before { transition: none !important; } }
+body[data-motion="off"] .seg button::before, body[data-motion="off"] .nav a::before, body[data-motion="off"] #tiles .tile::before { transition: none !important; }
+
+/* ---------------------------------------------------------------- the library lists glide (ui/glide.js, app.js)
+   History, Bookmarks and Downloads: one soft card glides to the row under the pointer or the keys; the rows no longer
+   light up one by one. A tint, not ink: long lists stay calm and their words keep their colours. */
+#out.lg-box { position: relative; isolation: isolate; }
+.lg-glide { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; opacity: 0; transform-origin: 50% 50%; transition: opacity .18s var(--m-ease, ease); }
+.lg-glide.lib { background: color-mix(in srgb, var(--m-fg) 6%, transparent); box-shadow: inset 0 0 0 1px var(--m-line); }
+.lg-glide.lib.grid { background: transparent; box-shadow: 0 0 0 1.5px var(--m-fg); }
+#out.lg-box .row, #out.lg-box .bmt { position: relative; z-index: 1; }
+#out.lg-box .row:hover { background: transparent !important; }
+body[data-motion="off"] .lg-glide { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .lg-glide { transition: none !important; } }
+
+/* ---------------------------------------------------------------- the light and dark scan (test/contrast462.js)
+   Small UI words go back to the sans (the serif stays for titles and numbers); chips on a cover take its ink or paper. */
+.ft-st b, .st-big span, .hm-more, .hero-chip, .appstate, .ahver, .pill, .htime, .fc-len small, .ai4-tips b, .cal-h span,
+.tile span, .hm-rb i, .hm-row em, .ptips span, .ptips b { font-family: var(--font) !important; letter-spacing: 0 !important; }
+.ai4-tips b { font-weight: 600 !important; }
+.hero-chip { color: inherit !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent) !important; }
+#tiles .tile:hover span, #tiles .tile:hover .ti { color: var(--flow-fg) !important; }
+#tiles .tile span { transition: color var(--flow-flip-out) var(--flow-ease); }
+#tiles .tile:hover span { transition: color var(--flow-flip) ease var(--flow-flip-at); }
+@media (prefers-color-scheme: dark) { html body .gl.good b, html body .gl.good.long b { color: var(--m-fg) !important; } }
+html body .fc-len small { color: inherit !important; opacity: 1 !important; }
+html body .hm-more, html body .on-dark .hm-more { color: var(--m-fg2) !important; }
+html body .hm-more:hover { color: var(--m-fg) !important; }
+html body #rcseg button { font-family: var(--font) !important; letter-spacing: 0 !important; }
+
+/* ---------------------------------------------------------------- 4.6.2 immersive: New Tab's cover has depth
+   (app.js sets --plx and --ply from the pointer, -1 to 1): the clock floats forward, the greeting sits back */
+#hero #clockslot { transform: translate3d(calc(var(--plx, 0) * -6px), calc(var(--ply, 0) * -4px), 0); transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+#hero .hm-hi { transform: translate3d(calc(var(--plx, 0) * 3px), calc(var(--ply, 0) * 2px), 0); transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+body[data-motion="off"] #hero #clockslot, body[data-motion="off"] #hero .hm-hi { transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { #hero #clockslot, #hero .hm-hi { transform: none !important; transition: none !important; } }

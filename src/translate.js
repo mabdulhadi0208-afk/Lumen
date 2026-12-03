@@ -127,6 +127,8 @@ function bubbleUI(C) {
   const host = document.createElement('div'); host.id = '__lumen_tr_bubble'
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:' + Math.round(Math.max(8, Math.min(innerWidth - W - 8, r.left))) + 'px;' + (below ? 'top:' + Math.round(r.bottom + 12) : 'bottom:' + Math.round(Math.max(8, innerHeight - r.top + 12))) + 'px;width:' + W + 'px'
   const sh = host.attachShadow({ mode: 'closed' })
+  // 4.6.1: Maison over the glass kit (src/maison-inpage.js), adopted after the card's own CSS
+  try { if (C.maison) { const ss = new CSSStyleSheet(); ss.replaceSync(C.maison); sh.adoptedStyleSheets = [ss] } } catch (e) {}
   const SPRING = 'linear(0,.161,.458,.726,.907,1.005,1.042,1.045,1.033,1.02,1.009,1.002,.999,.998,.998,.999,.999,1)'
   const JELLY = 'linear(0,.091,.297,.538,.76,.933,1.047,1.108,1.126,1.116,1.091,1.06,1.032,1.01,.995,.987,.984,.985,.988,.992,.996,.999,1.001,1.002,1.001,1)'
   const dark = true // obsidian glass in every theme: a deep tinted body under the aurora, never washed-out white
@@ -267,7 +269,7 @@ function bubbleUI(C) {
 
 async function bubble(wc, text, to, { accent = '#5b8cff', dark = null, motion = 'jelly' } = {}) {
   const acc = /^#[0-9a-f]{3,8}$/i.test(String(accent)) ? accent : '#5b8cff'
-  const cfg = { to: langName(to), code: to, dir: dirOf(to), acc, dark, still: motion === 'off', text: String(text).slice(0, 600) }
+  const cfg = { to: langName(to), code: to, dir: dirOf(to), acc, dark, still: motion === 'off', text: String(text).slice(0, 600), maison: require('./maison-inpage.js').CSS }
   await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `(${bubbleUI.toString()})(${JSON.stringify(cfg)})` }])
   let R
   try { const [res] = await translateTexts([text], to); R = { res: res || '' } } catch (e) { R = { error: true } }

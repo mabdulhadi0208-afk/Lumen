@@ -31,10 +31,15 @@ $('#find-prev').firstChild.style.transform = 'rotate(90deg)'; $('#find-next').fi
 $('.newtab .plus').innerHTML = ICONS.plus
 $('#find-ic').innerHTML = ICONS.search
 if (INCOGNITO) { const pc = $('#privchip'); pc.innerHTML = `${ICONS.mask}<span>Private</span>`; pc.classList.add('show') }
-$('#btn-update').innerHTML = `<i class="up-orb">${ICONS.download}</i><span class="up-l">Restart</span><span class="up-more">&nbsp;to update</span>`
-$('#btn-update').title = 'A new Lumen is ready. Restart to update.'
-$('#kbd-newtab').textContent = IS_MAC ? 'Cmd T' : 'Ctrl T'
-$('#uhint').innerHTML = IS_MAC ? '<kbd>⌘</kbd><kbd>K</kbd>' : '<kbd>Ctrl</kbd><kbd>K</kbd>'
+// 4.6.8: a small emerald Update pill instead of a card that covers the page. It shows only once an update is staged.
+const UP_ARROW = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.6V3.6M4.6 7 8 3.6 11.4 7"/></svg>'
+const UP_CHEV = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.6 6.4 3.4 3.4 3.4-3.4"/></svg>'
+$('#btn-update').innerHTML = `<i class="up-orb">${UP_ARROW}</i><span class="up-l">Update</span><span class="up-chev" title="More">${UP_CHEV}</span>`
+$('#btn-update').title = 'A new Lumen is ready. Restart to update'
+LKeys.mac = IS_MAC
+// 4.6.2: every shortcut hint goes through LKeys (ui/icons.js): one order, one keycap per key
+$('#kbd-newtab').outerHTML = LKeys.caps('Cmd T').replace('<span class="keys"', '<span id="kbd-newtab" class="keys nt-keys"')
+$('#uhint').innerHTML = LKeys.caps('Cmd K')
 $('#uhint').addEventListener('click', e => { e.stopPropagation(); openCmd('newtab') })
 if (!IS_MAC) {
   $('#wincontrols').innerHTML = `<button data-w="close" class="x" title="Close">${ICONS.winClose}</button><button data-w="min" title="Minimize">${ICONS.winMin}</button><button data-w="max" title="Maximize">${ICONS.winMax}</button>`
@@ -199,7 +204,27 @@ $('#urltext').onclick = () => openCmd('location')
 $('#btn-site').onclick = () => openSiteInfo()
 for (const [sel, fn] of [['#btn-menu', () => prefetchMenu()], ['#btn-site', () => prefetchSite()], ['#shield', () => prefetchSite()]]) { const el = $(sel); if (el) el.addEventListener('pointerenter', fn) }
 $('#btn-downloads').onclick = () => openDownloads()
-$('#btn-update').onclick = () => api.do('update', 'install')
+// the Update pill: a click restarts and installs (the restart screen plays); right-click or the chevron offers
+// Restart now, What's new in X.Y.Z (the card, on demand) and Later (hidden until the next launch)
+const updateMenuAt = e => { e.preventDefault(); e.stopPropagation(); const r = $('#btn-update').getBoundingClientRect(); api.do('update', 'menu', { x: r.left, y: r.bottom + 6 }) }
+$('#btn-update').onclick = e => { if (upNote) { e.preventDefault(); endUpdatedNote(true); openWhatsNew(); return } if (e.target.closest('.up-chev')) return updateMenuAt(e); api.do('update', 'install') }
+$('#btn-update').addEventListener('contextmenu', e => { if (upNote) { e.preventDefault(); return } updateMenuAt(e) })
+// shows the pill (with its one spring entrance the first time it appears) or hides it
+let upShown = false, upSpring = null
+function setUpdateButton(b) {
+  const el = $('#btn-update'), show = !!(b && b.show)
+  if (upNote && !(b && b.note)) { if (!show) return; endUpdatedNote(false, true) }   // the note holds; a newer staged update takes the pill back
+  if (show && !b.note) el.title = `Lumen ${b.version} is ready. Restart to update`
+  if (show === upShown) return
+  upShown = show; el.classList.toggle('show', show)
+  if (!show) { el.style.transform = ''; el.style.opacity = ''; return }
+  const still = getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (still || document.hidden) return
+  // once, on a spring: transform and opacity only, and the springs stop when they settle
+  upSpring = new SpringGroup({ s: 0.6, o: 0, y: 6 }, 'bounce', v => { el.style.transform = `translateY(${v.y.toFixed(2)}px) scale(${v.s.toFixed(4)})`; el.style.opacity = Math.max(0, Math.min(1, v.o)).toFixed(3) })
+  upSpring.to({ s: 1, o: 1, y: 0 }); upSpring.onRest(() => { el.style.transform = ''; el.style.opacity = ''; upSpring = null })
+}
+window.__setUpdateButton = setUpdateButton
 
 function toggleSplit() {
   if (S.splitId) return api.do('unsplit')
@@ -214,6 +239,14 @@ const activeTab = () => S.tabs.find(t => t.id === S.activeId)
 // swap a button's icon only when it changes: rewriting the same SVG on every state update re-parsed it and dirtied
 // the toolbar's style and layout for nothing
 const iconHTML = new WeakMap()
+const PI = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
+const PERM_ICONS = {
+  mic: PI('<rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.25 7.75a4.75 4.75 0 0 0 9.5 0M8 12.5v2"/>'),
+  bell: PI('<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.25 1.25H2.75z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>'),
+  screen: PI('<rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.75"/><path d="M5.5 14h5M8 11v3"/>'),
+  plug: PI('<path d="M5.5 1.75v3M10.5 1.75v3M3.75 4.75h8.5V7a4.25 4.25 0 0 1-8.5 0zM8 11.25v3"/>'),
+  cookie: PI('<path d="M13.9 8.6A6 6 0 1 1 7.4 2.1a2.2 2.2 0 0 0 2.7 2.7 2.2 2.2 0 0 0 3.8 3.8z"/><path d="M5.5 6.5v.1M6.5 10.5v.1M10 9.5v.1"/>'),
+}
 function setHTML(el, html) { if (iconHTML.get(el) === html) return; iconHTML.set(el, html); el.innerHTML = html }
 function renderChrome() {
   const a = activeTab()
@@ -230,7 +263,12 @@ function renderChrome() {
   if (!url || url.startsWith('lumen://newtab')) { ut.classList.add('empty'); host = 'Search or enter address' }
   else {
     ut.classList.remove('empty')
-    if (url.startsWith('lumen://')) { const p = url.slice(8).split('/')[0]; host = p.charAt(0).toUpperCase() + p.slice(1); path = '' }
+    if (url.startsWith('lumen://')) {
+      // 4.6.1 (audit L-07): the library pages and About live under lumen://settings, but each says its own name
+      const [p, sub] = url.slice(8).split(/[/?#]/)
+      const OWN = { history: 'History', downloads: 'Downloads', parcels: 'Parcels', bookmarks: 'Bookmarks', readlater: 'Read later', passwords: 'Passwords', extensions: 'Extensions', about: 'About Lumen', highlights: 'Highlights', archive: 'Archived tabs' }
+      host = (p === 'settings' && OWN[sub]) || OWN[p] || p.charAt(0).toUpperCase() + p.slice(1); path = ''
+    }
     else { try { const u = new URL(url); host = u.host.replace(/^www\./, ''); path = (u.pathname === '/' ? '' : u.pathname) + u.search } catch { host = url } }
   }
   ut.querySelector('.host').textContent = host
@@ -240,6 +278,17 @@ function renderChrome() {
   site.classList.toggle('insecure', !S.secure && !!url && !url.startsWith('lumen://'))
   const rp = $('#readpill'), rm = S.readMin || 0
   if (rp.dataset.m !== String(rm)) { rp.dataset.m = rm; rp.textContent = rm ? rm + ' min read' : ''; rp.classList.toggle('show', !!rm); if (rm) requestAnimationFrame(() => Jelly.kick && Jelly.kick(rp, 0.6, 0.5)) }
+  // 4.6.11: the camera, microphone or screen in use: an emerald dot in the address bar; click for the site's permissions
+  const cap = $('#capdot'), c = S.capture
+  if (cap) {
+    if (!cap.dataset.bound) { cap.dataset.bound = 1; cap.addEventListener('click', e => { e.stopPropagation(); openSiteInfo() }) }
+    const what = c ? [c.screen ? 'your screen' : '', c.video ? 'your camera' : '', c.audio ? 'your microphone' : ''].filter(Boolean) : []
+    const kind = c ? (c.screen ? 'screen' : c.video ? 'camera' : 'mic') : ''
+    if (cap.dataset.k !== kind) { cap.dataset.k = kind; setHTML(cap, kind ? `<i class="cd"></i>${kind === 'screen' ? PERM_ICONS.screen : kind === 'camera' ? ICONS.camera : PERM_ICONS.mic}` : ''); if (kind) requestAnimationFrame(() => Jelly.kick && Jelly.kick(cap, 0.7, 0.6)) }
+    cap.classList.toggle('show', !!kind)
+    const label = kind ? 'This tab is using ' + what.join(' and ').replace(/ and (?=.* and )/, ', ') + '. Click for permissions.' : ''
+    if (cap.getAttribute('aria-label') !== label) { cap.title = label; cap.setAttribute('aria-label', label) }
+  }
   const sh = $('#shield')
   if (!sh.dataset.bound) { sh.dataset.bound = 1; sh.addEventListener('click', e => { e.stopPropagation(); openSiteInfo() }) }
   sh.textContent = S.blocked > 999 ? '999+' : S.blocked
@@ -259,7 +308,8 @@ let TOP = false
 const GAP = 6
 let tabW = 200
 const stepOf = () => TOP ? tabW + GAP : ROW
-const GROUP_COLORS = { blue: '#5b8cff', purple: '#8a63f2', pink: '#e9609c', orange: '#f08a3c', yellow: '#dcae22', green: '#3fb37f', teal: '#22a6b3', gray: '#8a8f98' }
+// 4.6: tab group colours are calm, deep tones that sit with paper and ink (the names stay, so saved groups keep theirs)
+const GROUP_COLORS = { blue: '#4a6585', purple: '#665a84', pink: '#94596b', orange: '#9c6a42', yellow: '#8f7a3e', green: '#4d7659', teal: '#3e7272', gray: '#7d786f' }
 const groupOf = id => (S.groups || []).find(g => g.id === id)
 const headW = g => g.collapsed ? Math.min(150, 34 + g.name.length * 7) : Math.min(150, 26 + g.name.length * 7)
 const HEAD_H = () => ROW - 8
@@ -317,11 +367,15 @@ function tabInner(t) {
     ${broken ? `<button class="rl" title="${t.crashed ? 'This tab crashed. Reload it' : 'This page is not responding. Reload it'}">${ICONS.reload}</button>` : ''}
     <span class="split-badge">SPLIT</span>
     <span class="eq"><i></i><i></i><i></i></span>
-    <button class="audio" title="${t.muted ? 'Unmute' : 'Mute'}">${t.muted ? ICONS.muted : ICONS.speaker}</button>
+    <button class="audio" title="${soundTip(t)}">${t.muted || t.bgMuted ? ICONS.muted : t.bgPaused ? ICONS.speakerPause : ICONS.speaker}</button>
     <button class="add" title="New tab next to this one">${ICONS.plus}</button>
     <button class="x" title="Close tab">${ICONS.close}</button>`
 }
-function tabSig(t) { return [t.title, t.url, t.favicon, t.loading, t.muted, t.audible, t.crashed, t.hung].join('|') }
+function tabSig(t) { return [t.title, t.url, t.favicon, t.loading, t.muted, t.audible, t.crashed, t.hung, t.bgPaused, t.bgMuted, t.keepBg].join('|') }
+// 4.6.14: the speaker on a tab says what its sound is doing; a click opens its menu (Mute, Keep playing in the background)
+function soundTip(t) {
+  return t.muted ? 'Muted. Sound options' : t.bgPaused ? 'Paused while you are away. Sound options' : t.bgMuted ? 'Muted while you are away. Sound options' : t.keepBg ? 'Keeps playing in the background. Sound options' : 'Sound options'
+}
 
 // a click on a tab shows it as the tab in front in this same frame; the browser's state (which follows a few
 // milliseconds later) then fills in the rest of the toolbar
@@ -406,6 +460,7 @@ function renderTabs() {
     v.el.classList.toggle('asleep', t.asleep)
     v.el.classList.toggle('audible', t.audible)
     v.el.classList.toggle('muted', t.muted)
+    v.el.classList.toggle('bgpaused', !!t.bgPaused); v.el.classList.toggle('bgmuted', !!t.bgMuted); v.el.classList.toggle('keepbg', !!t.keepBg)
     v.el.classList.toggle('crashed', !!t.crashed)
     v.el.classList.toggle('hung', !t.crashed && !!t.hung)
     v.el.classList.toggle('insplit', t.id === S.splitId || (S.splitId && t.id === S.activeId))
@@ -571,7 +626,7 @@ function bindTab(v, id) {
   el.addEventListener('click', e => {
     if (e.target.closest('.x')) { e.stopPropagation(); localClose(id); api.do('close', id) }
     else if (e.target.closest('.add')) { e.stopPropagation(); api.do('newTabAfter', id) }
-    else if (e.target.closest('.audio')) { e.stopPropagation(); api.do('mute', id) }
+    else if (e.target.closest('.audio')) { e.stopPropagation(); const r = e.target.closest('.audio').getBoundingClientRect(); api.do('soundMenu', id, { x: r.left, y: r.bottom + 6 }) }
     else if (e.target.closest('.rl')) { e.stopPropagation(); reloadTab(id) }
   })
   el.addEventListener('contextmenu', e => { e.preventDefault(); api.do('tabMenu', id) })
@@ -609,6 +664,27 @@ $('#tablist').addEventListener('dblclick', e => { if (e.target === $('#tablist')
 let overlayOpen = null // 'cmd' | 'pop' | null
 const overlay = $('#overlay'), scrim = $('#scrim')
 const scrimS = new Spring(0, 'calm', v => { scrim.style.opacity = Math.max(0, Math.min(1, v)) })
+// 4.6.3: the page recedes under Cmd K. The page is its own view under this one, so nothing scales it: a frame drawn
+// exactly over the page's rectangle (#recede) has a rounded window in it that shrinks to 98.5% (transform only), with
+// the chrome's own colour around it and a soft ink dim inside, so the page reads as stepping back. No view moves.
+const recede = $('#recede'), recedeHole = recede && recede.firstElementChild
+const recedeS = new Spring(0, 'calm', v => {
+  if (!recede) return
+  const k = Math.max(0, Math.min(1.08, v))
+  recedeHole.style.transform = `scale(${(1 - .015 * k).toFixed(5)})`
+  recede.style.opacity = Math.min(1, k * 1.6).toFixed(3)
+  if (v <= 0.001 && recedeS.target === 0) recede.classList.remove('on')
+})
+function recedePage(on) {
+  if (!recede) return
+  if (on) {
+    const r = pageRect
+    if (!r || document.body.classList.contains('fullscreen-tab')) return
+    Object.assign(recede.style, { left: r.x + 'px', top: r.y + 'px', width: r.width + 'px', height: r.height + 'px' })
+    recede.classList.add('on'); overlay.classList.add('receding')
+    recedeS.to(1)
+  } else { overlay.classList.remove('receding'); recedeS.to(0) }
+}
 function showOverlay(kind) {
   overlayOpen = kind
   overlay.classList.add('show')
@@ -643,12 +719,26 @@ const COMMANDS = [
   { t: 'Save All Tabs as a Session', k: ['save tabs', 'session', 'save all'], i: 'star', run: () => api.do('saveSession') },
   { t: 'Clipboard History', s: () => `${K.opt} V`, k: ['clipboard', 'paste', 'copied', 'history of copies'], i: 'copy', run: () => openClipboard() },
   { t: 'Copy All Tab Links', k: ['copy all', 'links', 'share tabs'], i: 'arrowRight', run: () => api.do('copyAllLinks') },
+  { t: 'Pin or Unpin Tab', k: ['pin', 'unpin', 'keep tab', 'stick'], i: 'star', run: () => api.do('pin', S.activeId) },
+  { t: 'Mute or Unmute Tab', k: ['mute', 'unmute', 'sound', 'silence this'], i: 'muted', run: () => api.do('mute', S.activeId) },
+  { t: 'Reload All Tabs', k: ['reload all', 'refresh all', 'refresh tabs'], i: 'reload', run: () => api.do('reloadAll').then(n => toast(n ? `Reloaded ${n} tab${n === 1 ? '' : 's'}` : 'Nothing to reload')) },
+  { t: 'Export or Import Settings', k: ['export', 'import', 'backup', 'settings file', 'move settings', 'restore settings'], i: 'gear', run: () => api.do('openPage', 'settings/general#' + encodeURIComponent('Take your settings with you')) },
+  { t: 'Search Tabs', s: () => `${K.sh} ${K.cmd} L`, k: ['find tab', 'switch tab', 'all tabs', 'fuzzy', 'other window'], i: 'search', run: () => setTimeout(() => openCmd('tabs', ''), 60) },
+  { t: 'Wake All Sleeping Tabs', k: ['wake', 'sleeping', 'asleep', 'load all', 'memory'], i: 'bolt', run: () => api.do('wakeAll') },
+  { t: 'Put Other Tabs to Sleep', k: ['sleep', 'memory saver', 'free memory', 'discard', 'suspend'], i: 'moon', run: () => api.do('sleepOthers') },
+  { t: 'Zoom In', s: () => `${K.cmd} +`, k: ['zoom', 'bigger', 'larger', 'text size'], i: 'plus', run: async () => { const z = await api.do('zoom', 0.5); if (z) toast(`Zoom ${z}%`) } },
+  { t: 'Zoom Out', s: () => `${K.cmd} -`, k: ['zoom', 'smaller', 'text size'], i: 'minus', run: async () => { const z = await api.do('zoom', -0.5); if (z) toast(`Zoom ${z}%`) } },
+  { t: 'Actual Size', s: () => `${K.cmd} 0`, k: ['zoom', 'reset zoom', '100%'], i: 'search', run: async () => { const z = await api.do('zoom', 0); if (z) toast(`Zoom ${z}%`) } },
+  ...[['General', 'general', ['startup', 'search engine', 'default browser']], ['Appearance', 'appearance', ['theme', 'dark', 'tabs', 'motion', 'sounds', 'accent']], ['Lumen AI', 'ai', ['ai', 'model']],
+    ['Privacy and security', 'privacy', ['ad block', 'trackers', 'cookies', 'permissions', 'https']], ['Passwords', 'passwords', ['logins', 'apple passwords', 'icloud keychain']], ['Sync', 'sync', ['phone', 'devices']],
+    ['Import', 'import', ['chrome', 'safari', 'bookmarks import']], ['Extensions', 'extensions', ['add-ons', 'plugins']], ['About Lumen', 'about', ['version', 'updates']]]
+    .map(([n, p, k]) => ({ t: 'Settings: ' + n, k: ['settings', 'preferences', n.toLowerCase(), ...k], i: 'gear', run: () => api.do('openPage', 'settings/' + p) })),
   { t: 'Close Duplicate Tabs', k: ['duplicate', 'dupes', 'clean up tabs'], i: 'tabs', run: () => api.do('closeDuplicates') },
   { t: 'Close Other Tabs', k: ['close other', 'close all'], i: 'close', run: () => api.do('closeOthers') },
   { t: 'Mute Other Tabs', k: ['mute', 'silence', 'quiet'], i: 'muted', run: () => api.do('muteOthers') },
   { t: 'Copy Clean Link', s: () => `${K.sh} ${K.cmd} C`, k: ['copy link', 'share', 'clean link', 'trackers'], i: 'link', run: () => api.do('copyPageLink', false) },
   { t: 'Copy Link with Title', s: () => `${K.alt || K.opt || 'Alt'} ${K.cmd} C`, k: ['copy link', 'markdown', 'title', 'share'], i: 'link', run: () => api.do('copyPageLink', true) },
-  { t: 'Translate Page', s: () => `${K.opt} ${K.cmd} T`, k: ['translate', 'translation', 'language'], i: 'globe', run: () => api.do('translate') },
+  { t: 'Translate Page', s: () => `${K.opt} ${K.cmd} T`, k: ['translate', 'translation', 'language'], i: 'translate', run: () => api.do('translate') },
   { t: 'Send Page to Phone', s: () => `${K.sh} ${K.cmd} Y`, k: ['qr', 'phone', 'share', 'send'], i: 'phone', run: () => openQR() },
   { t: 'Paste and Go', s: () => `${K.sh} ${K.cmd} V`, k: ['paste', 'clipboard'], i: 'link', run: () => api.do('pasteGo') },
   { t: 'Duplicate Tab', s: () => `${K.sh} ${K.cmd} K`, k: ['duplicate', 'copy tab', 'clone'], i: 'tabs', run: () => api.do('duplicateTab') },
@@ -660,8 +750,8 @@ const COMMANDS = [
   { t: 'Summarize Page', k: ['summarize', 'summary', 'tldr', 'ai'], i: 'book', run: () => { openAI(); aiRun('summarize') } },
   { t: 'Sort Tabs into Groups', s: () => `${K.opt} ${K.cmd} G`, k: ['group', 'sort tabs', 'organize', 'tidy'], i: 'tabs', run: () => api.do('autoGroup') },
   { t: 'Ungroup All Tabs', k: ['ungroup', 'remove groups'], i: 'tabs', run: () => api.do('ungroupAll') },
-  { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'book', run: () => api.do('reader') },
-  { t: 'Get Surge and Koi', k: ['surge', 'koi', 'notes', 'app switcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
+  { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'reader', run: () => api.do('reader') },
+  { t: 'Get Koi', k: ['koi', 'app switcher', 'launcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
   { t: 'Parcels', s: () => `${K.opt} ${K.cmd} P`, k: ['parcels', 'packages', 'orders', 'delivery', 'shipping', 'tracking'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Track a Parcel', k: ['track', 'tracking number', 'parcel', 'package', 'ups', 'fedex', 'dhl', 'aramex', 'smsa'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Focus Mode', s: () => `${K.sh} ${K.cmd} F`, k: ['focus', 'zen', 'distraction', 'hide tabs', 'full'], i: 'sidebar', run: () => api.do('focusMode') },
@@ -678,7 +768,7 @@ const COMMANDS = [
   { t: 'Tabs in Sidebar', k: ['side', 'tabs in sidebar', 'vertical', 'layout', 'sidebar left'], i: 'sidebar', run: () => api.do('setSetting', 'tabLayout', 'side') },
   { t: 'Developer Tools', s: () => IS_MAC ? `${K.opt} ${K.cmd} I` : 'Ctrl Shift I', k: ['devtools', 'inspect', 'console'], i: 'bolt', run: () => api.do('devtools') },
   { t: 'Clear Browsing Data', k: ['clear', 'delete history', 'cookies'], i: 'close', run: () => api.do('openPage', 'settings/privacy') },
-  { t: 'Replay Intro', k: ['intro', 'tutorial', 'tour', 'welcome'], i: 'bolt', run: () => playIntro() },
+  { t: "What's New in Lumen", k: ['whats new', 'what is new', 'new', 'changes', 'release notes', 'changelog', 'intro'], i: 'sparkle', run: () => openWhatsNew() },
   { t: 'Check for Updates', k: ['update', 'version'], i: 'download', run: () => api.do('openPage', 'settings/about') },
 ]
 
@@ -691,8 +781,10 @@ async function openCmd(mode, prefill) {
   cmdMode = mode
   if (prefill === undefined && mode === 'location') { const u = S.url || ''; prefill = u.startsWith('lumen://newtab') ? '' : u }
   cmdInput.value = prefill || ''
-  cmdInput.placeholder = mode === 'location' ? 'Search or enter address' : 'Search, enter address, or type a command'
+  cmdInput.placeholder = mode === 'location' ? 'Search or enter address' : mode === 'tabs' ? 'Search your tabs in every window' : 'Search, enter address, or type a command'
+  cmd.classList.toggle('tabsearch', mode === 'tabs')
   showOverlay('cmd')
+  recedePage(true)
   cmd.classList.add('show')
   cmdG.set({ s: 0.86, o: 0, y: -28 }).to({ s: 1, o: 1, y: 0 })
   requestAnimationFrame(() => Jelly.kick && Jelly.kick($('#cmdicon'), 0.9, 0.7))
@@ -709,7 +801,9 @@ async function openCmd(mode, prefill) {
 function closeCmd(instant) {
   if (overlayOpen !== 'cmd') return
   overlayOpen = 'closing'
-  scrimS.to(0)
+  scrimS.to(0); recedePage(false)
+  if (instant || getMotion() === 'off') recedeS.set(0)
+  setGhost('', ''); ghostRow = null
   const done = () => { cmd.classList.remove('show'); cmdResults.innerHTML = ''; if (window.Glass) Glass.underOff(); if (overlayOpen === 'closing') hideOverlay() }
   if (instant || getMotion() === 'off') { cmdG.set({ o: 0 }); done(); return }
   cmdG.to({ s: 0.98, o: 0, y: -4 })
@@ -769,7 +863,7 @@ function buildResults(q, data) {
     out.push({ sec: qq ? 'History' : 'Frequently visited', icon: favHTML({ url: h.url, favicon: '' }), title: h.title || h.url, sub: hostOf(h.url), key: '', go: () => go(h.url) })
   }
   for (const s of (data.search || [])) if (s.toLowerCase() !== lq) out.push({ sec: 'Suggestions', icon: ICONS.search, title: s, sub: '', key: '', go: () => go(s) })
-  if (!qq) for (const c of COMMANDS.slice(0, 4)) out.push({ sec: 'Actions', icon: ICONS[c.i], title: c.t, sub: '', key: '', go: () => { closeCmd(true); c.run() } })
+  if (!qq) for (const c of COMMANDS.filter(x => !QUICK.includes(x.t)).slice(0, 4)) out.push({ sec: 'Actions', icon: ICONS[c.i], title: c.t, sub: '', key: '', go: () => { closeCmd(true); c.run() } })
   return out
 }
 
@@ -786,17 +880,76 @@ function renderQuick() {
     const c = COMMANDS.find(x => x.t === b.dataset.t); if (c) c.run()
   })
 }
+// 4.6.1: the selection glides. One ink layer sits under the rows and springs to the selected one (transform only:
+// translateY, and a little stretch on long, fast jumps), critically damped, about 260 ms; the row's words flip as it
+// arrives. A new key press retargets the same spring, so flicking the arrows never queues anything. Motion Off and
+// reduced motion: it jumps. will-change only while it moves.
+const Glide = (() => {
+  const K = 484, C = 44   // omega 22: critically damped, settles in about 260 ms
+  function make(box, cls) {
+    const el = document.createElement('div'); el.className = 'glide-hl ' + (cls || ''); el.setAttribute('aria-hidden', 'true')
+    let y = 0, v = 0, t = 0, h = 0, shown = false, raf = 0, last = 0, row = null
+    const still = () => getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const paint = () => { const st = Math.min(.06, Math.abs(v) / 9000); el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0) scale(${(1 - st * .25).toFixed(4)}, ${(1 + st).toFixed(4)})` }
+    // 4.6.3: the row's words flip to paper only once the ink is under them (class lit), in the same frame as the ink
+    // fills in; while it travels the layer is a light tint and every label stays ink, so each frame reads. The 4.6.2
+    // site film caught the label flipped before the ink arrived (paper on paper) and a blank ink bar left behind.
+    // the section header a row sits under (the nearest .sec before it), so a move between sections can be told apart
+    const secOf = r => { for (let p = r.previousElementSibling; p; p = p.previousElementSibling) if (p.classList.contains('sec')) return p; return null }
+    const light = on => { if (row && row.isConnected) row.classList.toggle('lit', on); el.classList.toggle('moving', !on) }
+    const step = now => {
+      const dt = Math.min(.032, (now - (last || now)) / 1000 || .016); last = now
+      const a = -K * (y - t) - C * v; v += a * dt; y += v * dt
+      if (Math.abs(y - t) < 1.5 && Math.abs(v) < 60) { y = t; v = 0; paint(); raf = 0; last = 0; el.style.willChange = ''; light(true); return }
+      paint(); raf = requestAnimationFrame(step)
+    }
+    function to(r, { instant = false } = {}) {
+      if (!el.isConnected || el.parentNode !== box) box.prepend(el)
+      if (row && row !== r && row.isConnected) row.classList.remove('lit')
+      const prev = row && row.isConnected ? row : null
+      row = r
+      if (!r) { el.style.opacity = '0'; shown = false; return }
+      // layout positions (offsetTop), so the bar's own opening spring (a scale) never shifts where the ink lands
+      const top = r.offsetParent === box ? r.offsetTop : r.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop, hh = r.offsetHeight
+      if (hh !== h) { h = hh; el.style.height = hh + 'px' }
+      el.style.left = r.offsetLeft + 'px'; el.style.width = r.offsetWidth + 'px'
+      t = Math.round(top * 2) / 2
+      // 4.6.4: the ink never travels across a section header (it sat over ACTIONS between rows): moving to a row in
+      // another section it jumps there, and a short fade-in lands it, so every frame shows it on a row
+      const across = shown && prev && prev !== r && secOf(prev) !== secOf(r)
+      if (instant || !shown || still() || across) {
+        y = t; v = 0; if (raf) { cancelAnimationFrame(raf); raf = 0; last = 0 } paint(); el.style.opacity = '1'; shown = true; el.style.willChange = ''; light(true)
+        if (across && !still()) el.animate([{ opacity: .35, transform: el.style.transform + ' scale(.985)' }, { opacity: 1, transform: el.style.transform }], { duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' })
+        return
+      }
+      light(false)
+      if (!raf) { el.style.willChange = 'transform'; raf = requestAnimationFrame(step) }
+    }
+    return { el, to, get moving() { return !!raf }, get y() { return y }, get target() { return t }, hide: () => to(null) }
+  }
+  return { make }
+})()
+const cmdGlide = Glide.make(cmdResults, 'cmd')
+// moves the keyboard or pointer selection without rebuilding the list
+function moveSel(i) {
+  i = Math.max(0, Math.min(results.length - 1, i)); if (i === sel && cmdResults.querySelector('.res.sel')) return
+  const o = cmdResults.querySelector('.res.sel'); if (o) o.classList.remove('sel')
+  sel = i; const r = cmdResults.querySelector(`.res[data-i="${i}"]`)
+  if (r) { r.classList.add('sel'); r.scrollIntoView({ block: 'nearest' }) }
+  cmdGlide.to(r)
+}
 function renderResults() {
-  renderQuick(); $('#cmd-quick').classList.toggle('show', !cmdInput.value.trim())
+  renderQuick(); $('#cmd-quick').classList.toggle('show', !cmdInput.value.trim() && cmdMode !== 'tabs')
   cmd.classList.toggle('typed', !!cmdInput.value.trim())
   let html = '', lastSec = null
   results.forEach((r, i) => {
     if (r.sec !== lastSec && r.sec) html += `<div class="sec">${esc(r.sec)}</div>`
     lastSec = r.sec
-    html += `<div class="res${i === sel ? ' sel' : ''}" data-i="${i}"><span class="ri">${r.icon}</span><span class="rt">${esc(r.title)}</span><span class="ru">${r.sub ? esc(r.sub) : ''}</span><span class="rk">${esc(r.key || '')}</span></div>`
+    html += `<div class="res${i === sel ? ' sel' : ''}" data-i="${i}"><span class="ri">${r.icon}</span><span class="rt">${esc(r.title)}</span><span class="ru">${r.sub ? esc(r.sub) : ''}</span><span class="rk">${/^(Cmd|Ctrl|Shift|Opt|Option|Alt)\b/.test(r.key || '') ? LKeys.caps(r.key) : esc(r.key || '')}</span></div>`
   })
   cmdResults.innerHTML = html
   const s = cmdResults.querySelector('.res.sel'); if (s) s.scrollIntoView({ block: 'nearest' })
+  cmdGlide.to(s)
 }
 
 // ---- the chrome's own copy of history and bookmarks, searched as you type: the local results are drawn in the same
@@ -854,8 +1007,70 @@ function localSuggest(typed) {
 }
 const sameList = (a, b, k) => (a || []).length === (b || []).length && (a || []).every((x, i) => x[k] === b[i][k] && (x.title || '') === (b[i].title || ''))
 
+// 4.6.1: the inline completion is a ghost. The owner: "make prediction text a grey outline look, it looks like it's
+// already there". The input holds only what you typed; the rest of the prediction is drawn after it in a span over the
+// input, in the input's own font, in grey with a dashed underline (ui/maison45.css, #cmd-ghost). Tab, Right arrow or End
+// take it, Enter opens it (it is the first result), Backspace or Left arrow drop it.
+let ghostText = '', ghostRow = null
+const cmdGhost = (() => { const g = document.createElement('span'); g.id = 'cmd-ghost'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = '<span class="gt"></span><span class="gc"></span>'; cmdInput.insertAdjacentElement('afterend', g); return g })()
+function paintGhost() {
+  cmdGhost.classList.toggle('on', !!ghostText)
+  if (!ghostText) return
+  const box = cmdInput.parentElement.getBoundingClientRect(), r = cmdInput.getBoundingClientRect(), cs = getComputedStyle(cmdInput)
+  const pl = parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), pt = parseFloat(cs.paddingTop) + parseFloat(cs.borderTopWidth)
+  const w = cmdInput.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), h = cmdInput.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+  Object.assign(cmdGhost.style, { left: (r.left - box.left + pl) + 'px', top: (r.top - box.top + pt) + 'px', width: w + 'px', height: h + 'px', lineHeight: h + 'px',
+    font: cs.font, letterSpacing: cs.letterSpacing, fontKerning: cs.fontKerning, fontFeatureSettings: cs.fontFeatureSettings })
+  cmdGhost.firstChild.style.transform = cmdGhost.lastChild.style.transform = cmdInput.scrollLeft ? `translateX(${-cmdInput.scrollLeft}px)` : ''
+}
+function setGhost(typed, rest) {
+  ghostText = rest || ''
+  cmdGhost.firstChild.textContent = ghostText ? typed : ''; cmdGhost.lastChild.textContent = ghostText
+  paintGhost()
+}
+function dropGhost() {
+  if (!ghostText) return false
+  const row = ghostRow; setGhost('', ''); ghostRow = null
+  if (row && results[0] === row) { results.shift(); sel = Math.max(0, Math.min(sel, results.length - 1)); renderResults() }
+  return true
+}
+function takeGhost() {
+  if (!ghostText) return false
+  cmdInput.value += ghostText; setGhost('', ''); ghostRow = null
+  cmdInput.setSelectionRange(cmdInput.value.length, cmdInput.value.length)
+  return true
+}
+cmdInput.addEventListener('scroll', paintGhost, { passive: true })
+// 4.6.1: Search Tabs (Shift Cmd L, or "Search Tabs" in Cmd K): every tab in every window, matched loosely (the letters in
+// order, so "gml" finds Gmail), best first: a run of letters, the start of a word, the title before the address
+function fuzzyScore(q, text) {
+  const t = text.toLowerCase(); let i = 0, score = 0, run = 0, last = -2
+  for (const ch of q) {
+    const j = t.indexOf(ch, i); if (j < 0) return -1
+    run = j === last + 1 ? run + 1 : 0; score += 1 + run * 2 + (j === 0 || /[\s./:_-]/.test(t[j - 1]) ? 3 : 0) - Math.min(j - i, 6) * .1
+    last = j; i = j + 1
+  }
+  return score + (t.startsWith(q) ? 8 : 0)
+}
+async function refreshTabs(q) {
+  const my = suggestSeq
+  const all = await api.do('allTabs') || []
+  if (my !== suggestSeq || cmdMode !== 'tabs' || overlayOpen !== 'cmd') return
+  const s = q.trim().toLowerCase().replace(/\s+/g, ' ')
+  const rows = all.map(t => { const title = titleOf(t), host = hostOf(t.url); const sc = !s ? 0 : Math.max(fuzzyScore(s, title), fuzzyScore(s, host) - 1); return { t, title, host, sc } })
+    .filter(r => !s || r.sc >= 0)
+  if (s) rows.sort((a, b) => b.sc - a.sc)
+  const wins = new Set(all.map(t => t.win)).size
+  results = rows.slice(0, 60).map(({ t, title, host }) => ({ sec: !s ? (t.here ? 'This window' : 'Window ' + (t.win + 1)) : (rows.length + ' ' + (rows.length === 1 ? 'tab' : 'tabs')), icon: favHTML(t), title,
+    sub: [host, t.asleep ? 'Sleeping' : '', t.audible ? 'Playing' : '', !t.here && s && wins > 1 ? 'Window ' + (t.win + 1) : ''].filter(Boolean).join('  ·  '), key: t.active && t.here ? 'Current' : 'Switch',
+    go: () => { closeCmd(true); api.do('switchTab', t.id, t.win) } }))
+  if (!results.length) results = [{ sec: '', icon: ICONS.search, title: `No tab matches "${q.trim()}"`, sub: 'Search the web instead', key: 'Search', go: () => go(q.trim()) }]
+  sel = 0; renderResults()
+}
 function refresh(q) {
+  if (cmdMode === 'tabs') { ++suggestSeq; setGhost('', ''); ghostRow = null; return refreshTabs(q) }
   const my = ++suggestSeq
+  setGhost('', ''); ghostRow = null
   const typed = q.slice(0, cmdInput.selectionStart === cmdInput.selectionEnd ? q.length : cmdInput.selectionStart)
   // history, bookmarks and this window's tabs, from the chrome's own copy: drawn now, in this task
   const loc = localSuggest(typed)
@@ -870,16 +1085,15 @@ function refresh(q) {
         const host = bare.split('/')[0]
         const completion = host.toLowerCase().startsWith(t) ? host : bare
         if (completion.length > typed.length && cmdInput.value === typed) {
-          cmdInput.value = typed + completion.slice(typed.length)
-          cmdInput.setSelectionRange(typed.length, cmdInput.value.length)
-          inlineRow = { sec: '', icon: ICONS.globe, title: completion, sub: '', key: 'Open', go: () => go(completion) }
+          inlineRow = ghostRow = { sec: '', icon: ICONS.globe, title: completion, sub: '', key: 'Open', go: () => go(completion) }
+          setGhost(typed, completion.slice(typed.length))
         }
         break
       }
     }
   }
   const withInline = () => {
-    if (inlineRow && cmdInput.value.startsWith(typed) && cmdInput.value.length > typed.length) { results.unshift(inlineRow); results = results.filter((r, i) => i === 0 || r.title !== typed) }
+    if (inlineRow && inlineRow === ghostRow && ghostText && cmdInput.value === typed) { results.unshift(inlineRow); results = results.filter((r, i) => i === 0 || r.title !== typed) }
   }
   inline(); withInline(); renderResults()
   // the main process adds what only it knows (the calculator, units, parcels, other windows' tabs), then the
@@ -915,8 +1129,8 @@ let refreshT
 // the local results are drawn in the same task as the key (see refresh)
 cmdInput.addEventListener('input', () => { clearTimeout(refreshT); refresh(cmdInput.value) })
 cmdInput.addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(results.length - 1, sel + 1); renderResults() }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); renderResults() }
+  if (e.key === 'ArrowDown') { e.preventDefault(); moveSel(sel + 1) }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveSel(sel - 1) }
   else if (e.key === 'Escape') { e.preventDefault(); closeCmd() }
   else if (e.key === 'Enter') {
     e.preventDefault()
@@ -924,11 +1138,17 @@ cmdInput.addEventListener('keydown', e => {
     const r = results[sel]
     if (r) r.go(); else if (cmdInput.value.trim()) go(cmdInput.value.trim())
     else if (cmdMode === 'newtab') { closeCmd(true); api.do('newTab') }
+  } else if ((e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'End') && ghostText && !e.shiftKey && cmdInput.selectionStart === cmdInput.value.length) {
+    e.preventDefault(); takeGhost()
   } else if (e.key === 'Tab' && cmdInput.selectionStart !== cmdInput.selectionEnd) {
     e.preventDefault(); cmdInput.setSelectionRange(cmdInput.value.length, cmdInput.value.length)
+  } else if ((e.key === 'Backspace' || e.key === 'Delete' || e.key === 'ArrowLeft' || e.key === 'Home') && ghostText) {
+    // the first press only takes the suggestion away; what you typed stays
+    if (e.key === 'Backspace' || e.key === 'Delete') e.preventDefault()
+    dropGhost()
   }
 })
-cmdResults.addEventListener('mousemove', e => { const r = e.target.closest('.res'); if (r && +r.dataset.i !== sel) { sel = +r.dataset.i; renderResults() } })
+cmdResults.addEventListener('mousemove', e => { const r = e.target.closest('.res'); if (r && +r.dataset.i !== sel) moveSel(+r.dataset.i) })
 cmdResults.addEventListener('mousedown', e => { const r = e.target.closest('.res'); if (r) { e.preventDefault(); forceNewTab = e.metaKey || e.ctrlKey; results[+r.dataset.i].go() } })
 let forceNewTab = false
 function go(text) {
@@ -971,7 +1191,8 @@ const heroBits = icon => `<i class="hb a"></i><i class="hb b"></i><span class="h
 // ---------------------------------------------------------------- popovers (site info, downloads)
 const pop = $('#popover')
 const popG = new SpringGroup({ s: 0.96, o: 0, y: -6 }, 'calm', v => { pop.style.transform = `translateY(${v.y}px) scale(${v.s})`; pop.style.opacity = Math.max(0, Math.min(1, v.o)) })
-function openPopover(html, anchor, { above = false, wide = false, mini = false } = {}) {
+function openPopover(html, anchor, { above = false, wide = false, mini = false, quiet = false } = {}) {
+  dlQuiet = quiet
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
   pop.classList.toggle('wide', wide); pop.classList.remove('sheet', 'clipz'); pop.classList.toggle('mini', mini)
@@ -991,12 +1212,12 @@ function openPopover(html, anchor, { above = false, wide = false, mini = false }
   pop.style.left = Math.max(8, Math.min(innerWidth - pw - 8, wide ? r.right - pw : r.left)) + 'px'
   pop.style.top = (above ? Math.max(8, r.top - h - 8) : r.bottom + 8) + 'px'
   pop.style.transformOrigin = above ? '20px 100%' : '20px 0'
-  showOverlay('pop')
-  scrimS.to(0.35)
+  if (quiet) { overlayOpen = 'pop'; overlay.classList.add('show'); api.do('overlay', true, true) } else showOverlay('pop')
+  scrimS.to(quiet ? 0.12 : 0.35)
   popG.set({ s: 0.88, o: 0, y: above ? 12 : -12 }).to({ s: 1, o: 1, y: 0 })
   glassUnder(pop)
   novaStagger(pop.querySelectorAll(':scope > h3, :scope > .sub, :scope > .chero, :scope > .mm-head, :scope > .mm-update, :scope > .mm-tiles > .mm-tile, :scope > .mm-zoom, :scope > .mm-card, :scope > .item'), { step: 40, max: 12, y: above ? -6 : 6 })
-  api.do('focusUI')
+  if (!quiet) api.do('focusUI')
 }
 function closePopover(instant) {
   if (overlayOpen !== 'pop') return
@@ -1009,7 +1230,7 @@ function closePopover(instant) {
 }
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (overlayOpen === 'pop') closePopover(); else if (overlayOpen === 'peek') api.do('peekClose'); else if (findOpen) closeFind() } })
 
-const PERM_NAMES = { 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
+const PERM_NAMES = { 'storage-access': 'Cookies in embedded sign-ins', 'top-level-storage-access': 'Cookies across sites', hid: 'HID devices', serial: 'Serial ports', usb: 'USB devices', 'media-audio': 'Microphone', 'media-video': 'Camera', 'media-audio+video': 'Camera and microphone', geolocation: 'Location', notifications: 'Notifications', 'clipboard-read': 'Clipboard', 'display-capture': 'Screen sharing', midi: 'MIDI', midiSysex: 'MIDI control', 'idle-detection': 'Idle detection', 'window-management': 'Window management' }
 // what the site info and main menu popovers show is fetched ahead of time (after the state settles, and when the
 // pointer reaches their button), so a click draws them in the same frame; a fresher answer replaces the contents quietly
 const pre = { menu: null, site: null, siteUrl: '' }
@@ -1091,13 +1312,15 @@ function renderNowPlaying() {
   const media = S.tabs.filter(t => t.id !== S.activeId && (t.playing || (t.mediaAt && Date.now() - t.mediaAt < 10 * 60000)))
     .sort((a, b) => (b.playing - a.playing) || (b.mediaAt - a.mediaAt))[0]
   if (!media) { np.classList.remove('show'); if (np.firstChild) np.innerHTML = ''; npSig = ''; return }
-  np.classList.add('show'); np.classList.toggle('playing', !!media.playing)
+  np.classList.add('show'); np.classList.toggle('playing', !!media.playing && !media.bgMuted)
   // rebuilt only when what it shows changes, not on every state update while something plays
-  const sig = [media.id, media.playing, titleOf(media), media.url, media.favicon].join('\n')
+  const held = !media.playing && (media.bgPaused || media.bgMuted), live = media.playing && !media.bgMuted
+  np.classList.toggle('held', !!held || !!media.bgMuted)
+  const sig = [media.id, media.playing, media.bgPaused, media.bgMuted, titleOf(media), media.url, media.favicon].join('\n')
   if (sig === npSig && np.firstChild) return
   npSig = sig
-  np.innerHTML = `<button class="np-main" data-np="go" title="Go to tab"><span class="np-ico">${favHTML(media)}</span><span class="np-t"><b>${esc(titleOf(media))}</b><span>${media.playing ? '<i class="np-eq"><i></i><i></i><i></i></i>Playing' : 'Paused'}  ·  ${esc(hostOf(media.url))}</span></span></button>
-    <button class="ib" data-np="toggle" title="${media.playing ? 'Pause' : 'Play'}">${media.playing ? '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>' : '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M5 3.2v9.6c0 .5.6.8 1 .5l7-4.8c.4-.3.4-.8 0-1L6 2.7c-.4-.3-1 0-1 .5z"/></svg>'}</button>`
+  np.innerHTML = `<button class="np-main" data-np="go" title="Go to tab"><span class="np-ico">${favHTML(media)}</span><span class="np-t"><b>${esc(titleOf(media))}</b><span>${media.bgMuted ? 'Muted while away' : live ? '<i class="np-eq"><i></i><i></i><i></i></i>Playing' : held ? 'Paused while away' : 'Paused'}  ·  ${esc(hostOf(media.url))}</span></span></button>
+    <button class="ib" data-np="toggle" title="${media.bgMuted || held ? 'Go back and play' : media.playing ? 'Pause' : 'Play'}">${live ? '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><rect x="4" y="3" width="3" height="10" rx="1"/><rect x="9" y="3" width="3" height="10" rx="1"/></svg>' : '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor"><path d="M5 3.2v9.6c0 .5.6.8 1 .5l7-4.8c.4-.3.4-.8 0-1L6 2.7c-.4-.3-1 0-1 .5z"/></svg>'}</button>`
   np.dataset.tab = media.id
 }
 np.addEventListener('click', e => { const b = e.target.closest('[data-np]'); if (b) api.do('media', +np.dataset.tab, b.dataset.np) })
@@ -1106,18 +1329,18 @@ setInterval(() => renderNowPlaying(), 30000)
 // ---------------------------------------------------------------- keyboard shortcuts sheet
 function openShortcuts() {
   const groups = [
-    ['Tabs', [['New tab', `${K.cmd} T`], ['Close tab', `${K.cmd} W`], ['Reopen closed tab', `${K.sh} ${K.cmd} T`], ['Next / previous tab', `Ctrl Tab`], ['Go to tab 1 to 8', `${K.cmd} 1-8`], ['Pin or unpin', 'Double-click tab']]],
+    ['Tabs', [['New tab', `${K.cmd} T`], ['Close tab', `${K.cmd} W`], ['Reopen closed tab', `${K.sh} ${K.cmd} T`], ['Search tabs in every window', `${K.sh} ${K.cmd} L`], ['Tab overview', `${K.sh} ${K.cmd} O`], ['Next / previous tab', `Ctrl Tab`], ['Go to tab 1 to 8', `${K.cmd} 1-8`], ['Pin or unpin', 'Double-click tab']]],
     ['Navigate', [['Command bar', `${K.cmd} K`], ['Edit address', `${K.cmd} L`], ['Back / forward', `${K.cmd} [  ]`], ['Peek a link', 'Shift click'], ['Swipe back / forward', 'Two fingers']]],
     ['Page', [['Find', `${K.cmd} F`], ['Translate', `${K.opt} ${K.cmd} T`], ['Reader mode', `${K.sh} ${K.cmd} E`], ['Save to Read later', `${K.sh} ${K.cmd} D`], ['Picture in picture', `${K.sh} ${K.cmd} P`], ['Video speed', 'Shift  >  <'], ['Screenshot', `${K.sh} ${K.cmd} 2`], ['Zoom', `${K.cmd} +  -  0`]]],
     ['Lumen', [['Split view', `${K.sh} ${K.cmd} \\`], ['Toggle sidebar', `${K.sh} ${K.cmd} S`], ['Focus mode', `${K.sh} ${K.cmd} F`], ['Tabs on top / side', `${K.opt} ${K.cmd} S`], ['Lumen AI', `${K.sh} ${K.cmd} A`], ['AI: Ask / Do it for me', `${K.opt} ${K.cmd} A`], ['Copy clean link', `${K.sh} ${K.cmd} C`], ['Private window', `${K.sh} ${K.cmd} N`], ['This sheet', `${K.cmd} /`]]],
   ]
   // every key is its own keycap; gestures (clicks, swipes) get one soft chip
-  const keys = k => /click|finger/i.test(k) ? `<kbd class="gesture">${esc(k)}</kbd>` : `<span class="keys">${k.split(/\s+/).filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span>`
+  const keys = k => /click|finger/i.test(k) ? `<kbd class="gesture">${esc(k)}</kbd>` : /^Shift\s+[<>]/.test(k) ? `<span class="keys">${k.split(/\s+/).filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span>` : LKeys.caps(k)
   const gi = { Tabs: 'tabs', Navigate: 'arrowRight', Page: 'file', Lumen: 'sparkle' }
-  const html = `<div class="sc-head chero">${heroBits('keyboard')}<span class="sc-orb">${ICONS.keyboard}</span><div class="grow"><b>Keyboard shortcuts</b><div class="sc-sub">Everything Lumen does, one keystroke away. Press ${K.cmd} / any time.</div></div><button class="ib sm" data-sc="close" title="Close">${ICONS.close}</button></div><div class="sc-grid">${groups.map(([g, rows]) => `<div class="sc-sec"><div class="mm-label sc-label"><span class="sc-gi">${ICONS[gi[g]]}</span>${g}</div>${rows.map(([l, k]) => `<div class="sc-row"><span>${esc(l)}</span>${keys(k)}</div>`).join('')}</div>`).join('')}</div>`
+  const html = `<div class="sc-head chero">${heroBits('keyboard')}<span class="sc-orb">${ICONS.keyboard}</span><div class="grow"><b>Keyboard shortcuts</b><div class="sc-sub">Everything Lumen does, one keystroke away. Press ${K.cmd} / any time.</div></div><button class="ib sm" data-sc="close" title="Close">${ICONS.close}</button></div><label class="sc-find">${ICONS.search}<input id="scq" type="text" placeholder="Search shortcuts, like tab, find or split" autocomplete="off" spellcheck="false" aria-label="Search shortcuts"><kbd>Esc</kbd></label><div class="sc-grid">${groups.map(([g, rows]) => `<div class="sc-sec"><div class="mm-label sc-label"><span class="sc-gi">${ICONS[gi[g]]}</span>${g}</div>${rows.map(([l, k]) => `<div class="sc-row" data-find="${esc((g + ' ' + l + ' ' + k).toLowerCase())}"><span>${esc(l)}</span>${keys(k)}</div>`).join('')}</div>`).join('')}</div><div class="sc-none">No shortcut matches<small>Try a word like tab, find, split or reader</small></div>`
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
-  pop.classList.add('wide', 'sheet'); pop.classList.remove('mini')
+  pop.classList.add('wide', 'sheet'); pop.classList.remove('mini', 'sc-empty')
   pop.style.maxHeight = ''; pop.style.overflowY = ''   // a menu opened before may have left a height limit
   overlay.classList.add('show'); pop.classList.add('show')
   pop.style.left = Math.max(8, (innerWidth - pop.offsetWidth) / 2) + 'px'
@@ -1126,13 +1349,32 @@ function openShortcuts() {
   showOverlay('pop'); scrimS.to(0.4)
   popG.set({ s: 0.9, o: 0, y: 10 }).to({ s: 1, o: 1, y: 0 })
   novaStagger(pop.querySelectorAll('.sc-sec'), { step: 50, y: 8 })
+  if (window.LumenGlide) LumenGlide.track(pop.querySelector('.sc-grid'), '.sc-row', { cls: 'sc' })   // 4.6.2: the selection glides
   glassUnder(pop)
   api.do('focusUI')
   pop.onclick = e => { if (e.target.closest('[data-sc="close"]')) closePopover() }
+  // 4.6: type to find a shortcut; every word you type has to match (the group, the name or the keys)
+  const q = pop.querySelector('#scq')
+  if (q) {
+    q.addEventListener('input', () => filterShortcuts(q.value))
+    q.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (q.value) { q.value = ''; filterShortcuts('') } else closePopover() } })
+    setTimeout(() => { try { q.focus({ preventScroll: true }) } catch {} }, 60)
+  }
+}
+function filterShortcuts(text) {
+  const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean)
+  let shown = 0
+  pop.querySelectorAll('.sc-sec').forEach(sec => {
+    let n = 0
+    sec.querySelectorAll('.sc-row').forEach(r => { const hit = words.every(w => r.dataset.find.includes(w)); r.classList.toggle('sc-hide', !hit); if (hit) n++ })
+    sec.classList.toggle('sc-hide', !n); shown += n
+  })
+  pop.classList.toggle('sc-empty', !shown)
+  return shown
 }
 
 // ---------------------------------------------------------------- main menu
-const K = IS_MAC ? { cmd: 'Cmd', sh: 'Shift', opt: 'Opt' } : { cmd: 'Ctrl', sh: 'Shift', opt: 'Alt' }
+const K = IS_MAC ? { cmd: 'Cmd', sh: 'Shift', opt: 'Option' } : { cmd: 'Ctrl', sh: 'Shift', opt: 'Alt' }
 // ---------------------------------------------------------------- clipboard history (4.4.21)
 // Option V or Option C: what you copied lately, newest first. Enter or a click pastes it into the page, 1 to 9 paste
 // straight away, Shift Enter only copies, and Delete forgets one.
@@ -1187,7 +1429,7 @@ function mainMenuHTML(info) {
   const up = info.update || {}
   const updateLine = up.status === 'ready' ? `<div class="mm-update" data-mm="install">${ICONS.download}<span>Lumen ${esc(String(up.latest || '').replace(/^v/, ''))} is ready</span><b>Restart</b></div>`
     : up.status === 'downloading' ? `<div class="mm-update quiet">${ICONS.download}<span>Downloading update  ${Math.round((up.progress || 0))}%</span></div>` : ''
-  const item = (act, icon, label, keys, extra = '') => `<div class="item mm" data-mm="${act}"><span class="ri">${ICONS[icon]}</span><div class="grow">${label}</div>${extra}${keys ? `<kbd>${keys}</kbd>` : ''}</div>`
+  const item = (act, icon, label, keys, extra = '') => `<div class="item mm" data-mm="${act}"><span class="ri">${ICONS[icon]}</span><div class="grow">${label}</div>${extra}${keys ? LKeys.caps(keys) : ''}</div>`
   const html = `
     <div class="mm-head chero">${heroBits('sparkle')}<img class="mm-logo img" src="../pages/icon-${esc(settings.appIcon || 'default')}.png" alt=""><div class="grow"><div class="mm-title">Lumen${info.incognito ? ' <span class="mm-pill">Private</span>' : ''}</div><div class="mm-sub">Version ${esc(info.version || '')}</div></div><button class="ib sm" data-mm="settings" title="Settings">${ICONS.gear}</button></div>
     ${updateLine}
@@ -1202,12 +1444,12 @@ function mainMenuHTML(info) {
     ${item('downloads', 'download', 'Downloads', `${K.sh} ${K.cmd} J`)}
     ${item('bookmarks', 'star', 'Bookmarks', `${K.opt} ${K.cmd} B`)}
     ${item('readlater', 'book', info.saved ? 'Remove from Read later' : 'Save to Read later', `${K.sh} ${K.cmd} D`, info.readLaterCount ? `<span class="mm-count">${info.readLaterCount}</span>` : '')}
-    ${item('passwords', 'key', 'Passwords and passkeys', '', `<span class="mm-count">${(info.passwords || 0) + (info.passkeys || 0) || ''}</span>`)}
+    ${item('passwords', 'key', 'Passwords', '', `<span class="mm-count">${info.passwords || ''}</span>`)}
     ${item('extensions', 'puzzle', 'Extensions', '')}
     </div><div class="mm-card" data-c="1"><div class="mm-label">This page</div>
     ${item('find', 'search', 'Find in page', `${K.cmd} F`)}
-    ${item('translate', 'globe', 'Translate page', `${K.opt} ${K.cmd} T`)}
-    ${item('reader', 'book', 'Reader mode', `${K.sh} ${K.cmd} E`)}
+    ${item('translate', 'translate', 'Translate page', `${K.opt} ${K.cmd} T`)}
+    ${item('reader', 'reader', 'Reader mode', `${K.sh} ${K.cmd} E`)}
     ${item('pip', 'pip', 'Picture in picture', `${K.sh} ${K.cmd} P`)}
     ${item('split', 'split', S.splitId ? 'Exit split view' : 'Split view', `${K.sh} ${K.cmd} \\`)}
     ${item('screenshot', 'camera', 'Take screenshot', `${K.sh} ${K.cmd} 2`)}
@@ -1227,7 +1469,7 @@ function mainMenuHTML(info) {
     ${(info.closed || []).length ? `<div class="mm-card" data-c="5"><div class="mm-label">Recently closed</div>` + info.closed.map((c, i) => `<div class="item mm" data-mm="reopen" data-i="${c.i ?? i}"><span class="ri">${c.kind && c.kind !== 'tab' ? `<span class="mm-kind">${ICONS.tabs}</span>` : favHTML({ url: c.url })}</span><div class="grow" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.title)}</div></div>`).join('') + '</div>' : ''}
     <div class="mm-card" data-c="0">
     ${item('layout', info.tabLayout === 'top' ? 'sidebarL' : 'tabsTop', info.tabLayout === 'top' ? 'Move tabs to the sidebar' : 'Move tabs to the top', `${K.opt} ${K.cmd} S`)}
-    ${item('intro', 'play', 'Replay intro', '')}</div>`
+    ${item('whatsnew', 'sparkle', "What's new", '')}</div>`
   return html
 }
 function mainMenuWire() {
@@ -1251,7 +1493,7 @@ function mainMenuWire() {
       passwords: () => api.do('openPage', 'passwords'), extensions: () => api.do('openPage', 'extensions'),
       find: () => openFind(), translate: () => api.do('translate'), reader: () => api.do('reader'), pip: () => api.do('pip').then(ok => { if (ok === false) toast('No video on this page') }),
       split: () => toggleSplit(), screenshot: () => api.do('screenshot'), print: () => api.do('print'),
-      layout: () => api.do('setSetting', 'tabLayout', TOP ? 'side' : 'top'), intro: () => playIntro(),
+      layout: () => api.do('setSetting', 'tabLayout', TOP ? 'side' : 'top'), whatsnew: () => setTimeout(openWhatsNew, 80),
       tabgrid: () => setTimeout(openTabGrid, 80), ai: () => openAI(), focus: () => api.do('focusMode'), parcels: () => api.do('openPage', 'parcels'), autogroup: () => api.do('autoGroup'), ungroup: () => api.do('ungroupAll'),
     }[a]
     if (run) run()
@@ -1267,14 +1509,15 @@ function downloadsHTML() {
     const pct = d.total ? Math.round(d.received / d.total * 100) : 0
     const status = d.state === 'progressing' ? `${fmtBytes(d.received)} of ${d.total ? fmtBytes(d.total) : '?'}${d.paused ? ' (paused)' : ''}` : d.state === 'completed' ? (d.exists ? fmtBytes(d.total || d.received) : 'Moved or deleted') : d.state === 'cancelled' ? 'Cancelled' : 'Failed'
     const ext = (String(d.name).match(/\.([a-z0-9]{1,5})$/i) || [, ''])[1].toUpperCase()
-    return `<div class="item dl ${d.state}" data-id="${d.id}" data-act="${d.state === 'completed' ? 'open' : ''}"><span class="ri ft">${d.state === 'progressing' ? ICONS.download : d.state === 'completed' ? ICONS.file : ICONS.close}${ext && d.state === 'completed' ? `<em>${esc(ext.slice(0, 4))}</em>` : ''}</span><div class="grow"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}</div><div class="small">${esc(status)}</div>${d.state === 'progressing' ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
+    const fr = dlFresh.has(d.id) ? ` fresh" style="--fr:-${Date.now() - dlFresh.get(d.id)}ms` : ''
+    return `<div class="item dl ${d.state}${fr}" data-id="${d.id}" data-act="${d.state === 'completed' ? 'open' : ''}"><span class="ri ft">${d.state === 'progressing' ? ICONS.download : d.state === 'completed' ? ICONS.file : ICONS.close}${ext && d.state === 'completed' ? `<em>${esc(ext.slice(0, 4))}</em>` : ''}</span><div class="grow"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(d.name)}</div><div class="small">${esc(status)}</div>${d.state === 'progressing' ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>
       ${d.state === 'completed' && d.exists ? `<button class="ib sm" data-act="show" title="Show in folder">${ICONS.folder}</button>` : ''}
       ${d.state === 'progressing' ? `<button class="ib sm" data-act="cancel" title="Cancel">${ICONS.close}</button>` : ''}
       ${d.state === 'interrupted' || d.state === 'cancelled' ? `<button class="ib sm" data-act="retry" title="Retry">${ICONS.reload}</button>` : ''}</div>`
   }).join('') + `<div class="sep"></div><div class="item" data-act="all"><span class="ri">${ICONS.arrowRight}</span><div class="grow">Show all downloads</div></div>`
 }
-function openDownloads() {
-  openPopover(downloadsHTML(), $('#btn-downloads'), { above: true })
+function openDownloads(quiet = false) {
+  openPopover(downloadsHTML(), $('#btn-downloads'), { above: true, quiet })
   $('#btn-downloads').classList.remove('done')
   pop.onclick = e => {
     const b = e.target.closest('[data-act]'); if (!b || !b.dataset.act) return
@@ -1331,14 +1574,6 @@ const prompts = []
 const promptsEl = $('#prompts')
 // 4.1: each kind of request gets its own colour banner and glyph (ui/sweep41.css): location cyan, camera pink,
 // microphone violet, notifications amber, screen and devices deep blue
-const PI = d => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`
-const PERM_ICONS = {
-  mic: PI('<rect x="5.75" y="1.75" width="4.5" height="8" rx="2.25"/><path d="M3.25 7.75a4.75 4.75 0 0 0 9.5 0M8 12.5v2"/>'),
-  bell: PI('<path d="M4 11.5V7a4 4 0 0 1 8 0v4.5l1.25 1.25H2.75z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>'),
-  screen: PI('<rect x="1.75" y="2.5" width="12.5" height="8.5" rx="1.75"/><path d="M5.5 14h5M8 11v3"/>'),
-  plug: PI('<path d="M5.5 1.75v3M10.5 1.75v3M3.75 4.75h8.5V7a4.25 4.25 0 0 1-8.5 0zM8 11.25v3"/>'),
-  cookie: PI('<path d="M13.9 8.6A6 6 0 1 1 7.4 2.1a2.2 2.2 0 0 0 2.7 2.7 2.2 2.2 0 0 0 3.8 3.8z"/><path d="M5.5 6.5v.1M6.5 10.5v.1M10 9.5v.1"/>'),
-}
 function permKind(text) {
   return /locat/i.test(text) ? 'location' : /camera|video/i.test(text) ? 'camera' : /micro|audio/i.test(text) ? 'mic' : /notif/i.test(text) ? 'notifications'
     : /screen|window/i.test(text) ? 'screen' : /usb|hid|serial|midi|device/i.test(text) ? 'device' : /cookie|clipboard|copy/i.test(text) ? 'data' : 'other'
@@ -1357,6 +1592,15 @@ function addPrompt(p) {
     el.innerHTML = `${promptBanner(svg)}<div class="ptx"><div class="ph"><b>${esc(p.host)}</b> wants to</div><div class="pt">${esc(what.charAt(0).toUpperCase() + what.slice(1))}</div></div>
       <label class="pcheck"><input type="checkbox" checked><span class="box">${ICONS.check}</span>Remember for this site</label>
       <div class="row"><button class="btn primary" data-a="allow">Allow</button><button class="btn" data-a="block">Block</button></div>`
+  } else if (p.kind === 'chooser') {
+    // 4.6.11: screen sharing and HID, USB, serial and Bluetooth devices: pick one, or cancel
+    const icon = p.kind2 === 'bluetooth' || /hid|usb|serial/.test(p.kind2 || '') ? PERM_ICONS.plug : PERM_ICONS.screen
+    el.dataset.perm = p.kind === 'chooser' && !/screen/.test(p.kind2 || 'screen') ? 'device' : 'screen'
+    el.innerHTML = `${promptBanner(icon)}<div class="ptx"><div class="ph"><b>${esc(p.host || 'This site')}</b> wants to</div><div class="pt">${esc(p.text)}</div></div>
+      <div class="pchoose" role="listbox" aria-label="${esc(p.text)}"></div>
+      ${p.audio ? `<label class="pcheck"><input type="checkbox" class="paudio"><span class="box">${ICONS.check}</span>Share system audio too</label>` : ''}
+      <div class="row"><button class="btn primary" data-a="allow" disabled>${p.kind2 === 'screen' || !p.kind2 ? 'Share' : 'Connect'}</button><button class="btn" data-a="block">Cancel</button></div>`
+    chooserItems(el, p.items || [], p.kind2 === 'bluetooth' && p.waiting)
   } else if (p.kind === 'translate') {
     el.innerHTML = `${promptBanner(svg)}<div class="ptx"><div class="ph">Lumen Translate</div><div class="pt">${esc(p.text)}</div></div>
       <label class="pcheck"><input type="checkbox"><span class="box">${ICONS.check}</span>Always translate ${esc(p.lang || 'this language')}</label>
@@ -1374,21 +1618,34 @@ function addPrompt(p) {
   const entry = { p, el, g }
   prompts.push(entry)
   el.addEventListener('click', e => {
+    const pick = e.target.closest('.pch')
+    if (pick) { el.querySelectorAll('.pch').forEach(x => { x.classList.toggle('on', x === pick); x.setAttribute('aria-selected', x === pick) }); el.querySelector('[data-a="allow"]').disabled = false; if (e.detail === 2) el.querySelector('[data-a="allow"]').click(); return }
     const b = e.target.closest('[data-a]'); if (!b) return
     const a = b.dataset.a
     const remember = el.querySelector('input') ? el.querySelector('input').checked : false
-    if (p.kind === 'permission') api.do('prompt', p.id, { allow: a === 'allow', remember })
+    if (p.kind === 'chooser') { const sel = el.querySelector('.pch.on'); if (a === 'allow' && !sel) return; api.do('prompt', p.id, { allow: a === 'allow' && !!sel, id: sel ? sel.dataset.id : '', audio: !!(el.querySelector('.paudio') || {}).checked }) }
+    else if (p.kind === 'permission') api.do('prompt', p.id, { allow: a === 'allow', remember })
     else if (p.kind === 'translate') api.do('prompt', p.id, { allow: a === 'translate', always: remember, never: a === 'never' })
     else api.do('prompt', p.id, { allow: a === 'save', never: a === 'never' })
     prompts.splice(prompts.indexOf(entry), 1)
+    el.dataset.gone = '1'
     el.setAttribute('data-nojelly', '')
     g.to({ y: 12, o: 0, s: 0.9 })
     g.onRest(() => { el.remove(); if (peeking && !prompts.length) closePeek() })
   })
   if (collapsed) openPeek()
   // permission prompts time out like Chrome's after a while (treated as dismissed)
-  setTimeout(() => { if (prompts.includes(entry)) { const btn = el.querySelector(p.kind === 'permission' ? '[data-a="block"]' : '[data-a="later"]'); if (p.kind === 'permission') el.querySelector('input').checked = false; btn.click() } }, 120000)
+  setTimeout(() => { if (prompts.includes(entry)) { const btn = el.querySelector(p.kind === 'permission' || p.kind === 'chooser' ? '[data-a="block"]' : '[data-a="later"]'); if (p.kind === 'permission') el.querySelector('input').checked = false; btn.click() } }, 120000)
 }
+// the chooser's list: thumbnails for screens and windows, names for devices; Bluetooth keeps filling in while it looks
+function chooserItems(el, items, waiting) {
+  const box = el.querySelector('.pchoose'); if (!box) return
+  const was = (box.querySelector('.pch.on') || {}).dataset?.id
+  box.classList.toggle('thumbs', items.some(i => i.thumb))
+  box.innerHTML = items.map(i => `<button class="btn pch${i.id === was ? ' on' : ''}" role="option" aria-selected="${i.id === was}" data-id="${esc(i.id)}">${i.thumb ? `<span class="pth"><img src="${esc(i.thumb)}" alt=""></span>` : `<span class="pdi">${i.screen === undefined ? PERM_ICONS.plug : PERM_ICONS.screen}</span>`}<span class="pnm">${esc(i.name)}</span></button>`).join('')
+    || `<div class="pempty">${waiting ? 'Looking for devices nearby' : 'No devices found. Plug one in and try again.'}</div>`
+}
+api.on('prompt-items', m => { const e = prompts.find(x => x.p.id === m.id); if (e) chooserItems(e.el, m.items || [], true) })
 
 // ---------------------------------------------------------------- toast
 const toastEl = $('#toast')
@@ -1450,9 +1707,26 @@ api.on('state', s => {
 })
 api.on('settings', s => applySettings(s))
 api.on('downloads', d => { downloads = d; renderDownloadsButton() })
-api.on('download-started', () => { const b = $('#btn-downloads'); b.classList.add('show', 'done'); requestAnimationFrame(() => Jelly.kick(b, 1.2, 1)) })
+// 4.6.5: a new download opens the Downloads popover by itself, quietly (the keyboard stays where you were typing), with
+// the new row ringed in the accent. It never covers another popover, menu or the command bar (the button pulses then),
+// opens once for several files (the open list updates live) and, once closed, is not opened again for that download.
+const dlFresh = new Map(), dlShown = new Set()
+let dlQuiet = false
+api.on('download-started', p => {
+  const id = p && typeof p === 'object' ? p.id : p, show = !p || typeof p !== 'object' || p.show !== false
+  const b = $('#btn-downloads'); b.classList.add('show', 'done')
+  dlFresh.set(id, Date.now()); setTimeout(() => dlFresh.delete(id), 1800)
+  const busy = (p && p.busy) || overlayOpen || peeking || cmd.classList.contains('show')
+  if (!show || dlShown.has(id) || (busy && !(overlayOpen === 'pop' && pop.querySelector('.item.dl')))) { requestAnimationFrame(() => Jelly.kick(b, 1.2, 1)); return }
+  dlShown.add(id)
+  if (overlayOpen === 'pop') { pop.innerHTML = downloadsHTML(); return }   // already open: the list updates in place
+  openDownloads(true)
+})
+api.on('quiet-esc', () => { if (dlQuiet && overlayOpen === 'pop') closePopover() })
 api.on('prompt', p => addPrompt(p))
 api.on('toast', m => toast(m))
+// 4.6.14: the first time Lumen pauses a music site you left, it offers to let that site play on in the background
+api.on('bg-suggest', d => { if (d && d.host) toast(`Paused ${d.host} while you are away. Let it play in the background?`, { label: 'Always allow', run: () => api.do('bgAllowSite', d.host, true) }) })
 api.on('yt-stuck', h => toast(`Video still stuck on ${h || 'this site'}?`, { label: 'Pause ad blocker here', run: () => api.do('siteAdblock', false) }))
 api.on('parcel-saved', p => toast(/^(Tracking|Already)/.test(p.name || '') ? p.name : p.shop ? 'Shop order saved to Parcels' : 'Order saved to Parcels', { label: 'View', run: () => api.do('openPage', 'parcels') }))
 // 4.4.14: several tabs closed at once: one Undo brings them all back where they were
@@ -1465,7 +1739,8 @@ api.on('hover-url', u => {
   if (u) { let host = u, rest = ''; try { const x = new URL(u); host = x.host.replace(/^www\./, ''); rest = (x.pathname === '/' ? '' : x.pathname) + x.search } catch {} h.innerHTML = `${ICONS.link}<span class="hu-t"><b>${esc(host)}</b>${esc(rest)}</span>` }
   h.classList.toggle('show', !!u)
 })
-api.on('update', u => { updateState = u; $('#btn-update').classList.toggle('show', u.status === 'ready') })
+api.on('update', u => { updateState = u })
+api.on('update-button', setUpdateButton)
 api.on('fullscreen', f => { fullscreenWindow = f; document.body.classList.toggle('winfs', !!f); queueLayout() })
 let fullscreenWindow = false
 api.on('command', c => {
@@ -1473,6 +1748,7 @@ api.on('command', c => {
   if (c && typeof c === 'object' && c.find) { findInput.value = c.find; openFind(); return }
   if (c === 'qr') { openQR(); return }
   if (c === 'tabgrid') { tgOpen ? closeTabGrid() : openTabGrid(); return }
+  if (c === 'searchtabs') { if (tgOpen) closeTabGrid(); openCmd('tabs', ''); return }
   if (c === 'ai') { toggleAI(); return }
   if (c === 'aimode') { if (typeof agentSwitchMode === 'function') agentSwitchMode(); return }
   if (c === 'clipboard') { overlayOpen === 'pop' && pop.classList.contains('clipz') ? closePopover() : openClipboard(); return }
@@ -1480,7 +1756,7 @@ api.on('command', c => {
   else if (c === 'palette') openCmd('newtab')
   else if (c === 'menu') openMainMenu()
   else if (c === 'shortcuts') openShortcuts()
-  else if (c === 'intro') playIntro()
+  else if (c === 'whatsnew' || c === 'intro') openWhatsNew()
   else if (c === 'location') openCmd('location')
   else if (c === 'find') openFind()
   else if (c === 'findNext') { if (!findOpen) openFind(); else if (findInput.value) api.do('find', findInput.value, true, true) }
@@ -1501,6 +1777,8 @@ function applyTheme() {
   b.classList.toggle('chrome-dark', th.dark === true)
   b.classList.toggle('chrome-light', th.dark === false)
   document.documentElement.style.setProperty('--theme-bg', th.bg || 'none')
+  // 4.5.1: the chrome shows a theme as one flat tone (the average of its colours), never as a multi-colour wash
+  document.documentElement.style.setProperty('--theme-flat', th.bg ? (window.flatColor ? flatColor(th.bg, '#f6f3ed') : '#f6f3ed') : 'transparent')
   const compact = !!settings.compact
   if (compact !== b.classList.contains('compact') || ROW !== (compact ? 30 : 36)) {
     api.do('trafficLights', !collapsed, TOP ? { x: 16, y: compact ? 11 : 15 } : { x: 16, y: 18 })
@@ -1550,25 +1828,75 @@ addEventListener('keydown', e => {
   engines = init.engines; VERSION = init.version || ''
   downloads = init.downloads || []
   updateState = init.update || {}
-  $('#btn-update').classList.toggle('show', updateState.status === 'ready')
+  // Mac App Store build: the App Store updates Lumen and the store build links to no outside downloads
+  if (init.mas) { document.documentElement.dataset.mas = '1'; for (const t of ['Get Koi', 'Check for Updates']) { const i = COMMANDS.findIndex(c => c.t === t); if (i >= 0) COMMANDS.splice(i, 1) } }
+  setUpdateButton(init.updateButton)
   applySettings(init.settings)
   sidebarW = init.settings.sidebarWidth || 248
   setCollapsed(!!init.settings.sidebarCollapsed && init.settings.tabLayout !== 'top', { save: false, instant: true })
   renderDownloadsButton()
   queueLayout()
-  if (!init.settings.introSeen) playIntro()
-  // after an update: the short what's-new film, once per version that has one
-  else if (Intro.wantsWhatsNew && Intro.wantsWhatsNew(init.version, init.settings.whatsNewSeen)) playIntro({ whatsNew: init.version, askParcels: init.settings.parcelsAuto == null })
+  // 4.6.13: the owner removed the intro ("also remove the intro"). Launch goes straight to the browser: no film on the
+  // first launch, and none after an update. After an update the Update pill says "Updated to X.Y.Z" for a few seconds
+  // (a click opens What's new); nothing covers the page.
+  if (!init.settings.introSeen) { api.do('setSetting', 'introSeen', true); api.do('setSetting', 'whatsNewSeen', VERSION) }
+  else if (Intro.wantsWhatsNew(init.version, init.settings.whatsNewSeen)) noteUpdated(VERSION)
 })()
 let VERSION = ''
-function playIntro(opts = {}) {
-  api.do('overlay', true); api.do('intro', true)
-  Intro.play({ ...opts, onDone: res => {
-    api.do('intro', false); api.do('setSetting', 'introSeen', true); api.do('setSetting', 'whatsNewSeen', VERSION)
-    if (res && typeof res.parcels === 'boolean') { api.do('setSetting', 'parcelsAuto', res.parcels); if (res.parcels) setTimeout(() => toast('Orders you place will be saved to Parcels'), 900) }
-    if (!overlayOpen && !peeking) api.do('overlay', false)
-  } })
+
+// ---------------------------------------------------------------- What's new: a calm sheet, only when asked for
+// Opened from the command bar, the main menu, Settings > About, or the "Updated to" pill. It lists Intro.WHATS_NEW
+// (ui/intro.js), this version's changes only. Same sheet as Keyboard shortcuts: centred, one spring in, Esc closes.
+function openWhatsNew() {
+  const W = Intro.WHATS_NEW, v = String(W.version || VERSION).replace(/(\.0)+$/, '')
+  const html = `<div class="sc-head chero wn-head">${heroBits('sparkle')}<span class="sc-orb">${ICONS.sparkle}</span><div class="grow"><b>What's new in Lumen ${esc(v)}</b><div class="sc-sub">${esc(W.title)} ${esc(W.tagline)}</div></div><button class="ib sm" data-wn="close" title="Close">${ICONS.close}</button></div><ol class="wn-list">${W.items.map((it, i) => `<li class="wn-row"><span class="wn-ic">${ICONS[it.icon] || ICONS.sparkle}</span><span class="wn-t">${esc(it.text)}</span><span class="wn-n">${String(i + 1).padStart(2, '0')}</span></li>`).join('')}</ol><div class="wn-foot">You are on Lumen ${esc(VERSION || v)}.<button class="btn" data-wn="close">Done</button></div>`
+  if (overlayOpen === 'cmd') closeCmd(true)
+  pop.innerHTML = html
+  pop.classList.add('wide', 'sheet', 'wn'); pop.classList.remove('mini', 'sc-empty', 'clipz')
+  pop.style.maxHeight = ''; pop.style.overflowY = ''
+  overlay.classList.add('show'); pop.classList.add('show')
+  if (pop.offsetHeight > innerHeight - 40) { pop.style.maxHeight = (innerHeight - 40) + 'px'; pop.style.overflowY = 'auto' }
+  pop.style.left = Math.max(8, (innerWidth - pop.offsetWidth) / 2) + 'px'
+  pop.style.top = Math.max(20, (innerHeight - pop.offsetHeight) / 2.4) + 'px'
+  pop.style.transformOrigin = '50% 30%'
+  showOverlay('pop'); scrimS.to(0.35)
+  popG.set({ s: 0.94, o: 0, y: 8 }).to({ s: 1, o: 1, y: 0 })
+  novaStagger(pop.querySelectorAll('.wn-row'), { step: 45, y: 6 })
+  glassUnder(pop)
+  api.do('focusUI')
+  api.do('setSetting', 'whatsNewSeen', VERSION)
+  pop.onclick = e => { if (e.target.closest('[data-wn="close"]')) closePopover() }
 }
+window.openWhatsNew = openWhatsNew
+
+// the quiet note after an update: the Update pill reads "Updated to X.Y.Z" for a few seconds, then goes. It never
+// covers the page and never opens anything by itself; a click opens What's new.
+let upNote = null
+function noteUpdated(v) {
+  const el = $('#btn-update')
+  api.do('setSetting', 'whatsNewSeen', v)
+  if (!el || upShown) return   // an even newer update is already waiting: the pill stays the Update button
+  const ver = String(v).replace(/(\.0)+$/, '')
+  upNote = { t: setTimeout(() => endUpdatedNote(), 7000) }
+  el.classList.add('noted')
+  el.querySelector('.up-orb').innerHTML = ICONS.check
+  el.querySelector('.up-l').textContent = `Updated to ${ver}`
+  el.title = `Lumen ${ver} is installed. Click to see what is new`
+  setUpdateButton({ show: true, version: ver, note: true })
+}
+function endUpdatedNote(instant, keep) {
+  if (!upNote) return
+  clearTimeout(upNote.t); upNote = null
+  const el = $('#btn-update')
+  const reset = () => { el.classList.remove('noted'); el.querySelector('.up-orb').innerHTML = UP_ARROW; el.querySelector('.up-l').textContent = 'Update'; el.title = 'A new Lumen is ready. Restart to update' }
+  if (keep) { reset(); return }
+  const still = instant || getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden
+  if (still) { upShown = true; setUpdateButton({ show: false }); reset(); return }
+  if (upSpring) upSpring = null
+  const sg = new SpringGroup({ s: 1, o: 1 }, 'calm', x => { el.style.transform = `scale(${x.s.toFixed(4)})`; el.style.opacity = Math.max(0, Math.min(1, x.o)).toFixed(3) })
+  sg.to({ s: 0.9, o: 0 }); sg.onRest(() => { if (upNote) return; upShown = true; setUpdateButton({ show: false }); reset() })
+}
+window.__noteUpdated = noteUpdated
 
 
 // ---------------------------------------------------------------- Lumen AI: the panel, command bar answers and actions live in ui/ai41.js
@@ -1802,13 +2130,25 @@ function updateLoadbar() {
 const tcEl = $('#tabcard')
 const tcG = new SpringGroup({ o: 0, y: -6, s: 0.96 }, 'jelly', v => { tcEl.style.opacity = Math.max(0, Math.min(1, v.o)); tcEl.style.transform = `translateY(${v.y}px) scale(${v.s})` })
 let tcT = null, tcFor = null, tcShown = false, tcHideT = null
+// 4.4.24: the card raises the chrome over the page quietly. Whatever else is up, the chrome must drop back under the
+// page the moment nothing needs it any more, or macOS keeps showing stale frames of the card and of the last page.
+function overlayBusy() {
+  return !!(overlayOpen || peeking || tcShown || tgOpen || taCur || trCard.classList.contains('show') || (window.Tips && Tips.raised()))
+}
+function releaseOverlay() { if (!overlayBusy()) api.do('overlay', false) }
 function tcHide() {
   clearTimeout(tcT); tcFor = null
-  if (!tcShown) return
+  if (!tcShown && !tcEl.classList.contains('show')) return
   tcShown = false
   tcG.to({ o: 0, y: -6, s: 0.96 })
   clearTimeout(tcHideT)
-  tcHideT = setTimeout(() => { if (!tcShown) { tcEl.classList.remove('show'); if (!overlayOpen && !peeking && !taCur && !trCard.classList.contains('show') && !(window.Tips && Tips.raised())) api.do('overlay', false) } }, 220)
+  tcHideT = setTimeout(() => {
+    if (tcShown) return
+    tcEl.classList.remove('show'); tcG.set({ o: 0, y: -6, s: 0.96 })
+    releaseOverlay()
+    // watchdog: whatever was still up a moment ago, check once more that the chrome went back under the page
+    tcHideT = setTimeout(() => { if (!tcShown) releaseOverlay() }, 700)
+  }, 220)
 }
 async function tcShow(id, el) {
   const t = S.tabs.find(x => x.id === id); if (!t || (drag && drag.active)) return
@@ -1843,6 +2183,16 @@ tabsEl.addEventListener('pointerover', e => {
 tabsEl.addEventListener('pointerleave', tcHide)
 tabsEl.addEventListener('pointerdown', tcHide)
 window.addEventListener('blur', tcHide)
+// the window-drag gaps around the tabs swallow pointerleave on macOS: any pointer over the chrome or the raised
+// chrome outside the tabs, the pointer leaving the window, the tabs scrolling or another tab becoming active all put
+// the card away
+document.addEventListener('pointerover', e => { if (tcShown && !(e.target && e.target.closest && e.target.closest('#tabs'))) tcHide() }, true)
+document.documentElement.addEventListener('pointerleave', tcHide)
+$('#tablist').addEventListener('scroll', tcHide, { passive: true })
+tabsEl.addEventListener('scroll', tcHide, { passive: true })
+document.addEventListener('wheel', e => { if (tcShown) tcHide() }, { capture: true, passive: true })
+let tcActive = null
+api.on('state', s => { if (tcActive !== null && s.activeId !== tcActive && (tcShown || tcEl.classList.contains('show'))) tcHide(); tcActive = s.activeId })
 
 // glyph confetti bursting out of the check when a translation finishes
 function trConfetti() {
@@ -1884,6 +2234,7 @@ async function openTabGrid() {
   if (overlayOpen === 'cmd') closeCmd(true); else if (overlayOpen) closePopover(true)
   tcHide(); tgOpen = true; tgQ.value = ''
   tgRender(); tgEl.classList.add('show'); api.do('overlay', true)
+  if (window.LumenGlide) { const g = LumenGlide.track($('#tg-list'), '.tg-card', { cls: 'tg', pad: 4 }); if (g) g.hide() }   // 4.6.2: the selection glides
   requestAnimationFrame(() => { tgEl.classList.add('in'); tgQ.focus() })
   for (const t of S.tabs) api.do('tabThumb', t.id).then(d => { if (!d || !tgOpen) return; tgThumbs.set(t.id, d); const c = tgEl.querySelector(`.tg-card[data-id="${t.id}"] .tg-thumb`); const ph = c && c.querySelector('.tg-ph'); if (ph) ph.outerHTML = `<img src="${d}" alt="">` }).catch(() => {})
 }
@@ -1911,7 +2262,8 @@ let sfxCtx = null, sfxPrev = null
 function sfx(kind) {
   if (!settings.uiSounds) return
   try {
-    sfxCtx = sfxCtx || new AudioContext()
+    // the tab pops share the one context ui/sounds.js makes on the first gesture (never at load)
+    sfxCtx = window.LumenSounds && LumenSounds.context; if (!sfxCtx) return
     const t = sfxCtx.currentTime, o = sfxCtx.createOscillator(), g = sfxCtx.createGain()
     const [f0, f1, dur, vol] = kind === 'open' ? [420, 760, 0.11, 0.05] : kind === 'close' ? [520, 260, 0.12, 0.045] : [640, 700, 0.05, 0.025]
     o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur)
@@ -1919,6 +2271,10 @@ function sfx(kind) {
     o.connect(g).connect(sfxCtx.destination); o.start(t); o.stop(t + dur + 0.08)
   } catch {}
 }
+// 4.6.1: a soft tick when the pointer comes onto a flow control, a soft tock when you press a control (ui/sounds.js)
+LumenSounds.init({ enabled: () => !!settings.uiSounds,
+  hover: '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button',
+  press: 'button, .ib, .tab, .pin, .bm, .popover .item, .res, .qa, .clip, .mm-tile, .tg-card, .np-main, [role=button]', toggle: 'input[type=checkbox]' })
 api.on('state', s => {
   const cur = { n: s.tabs.length, a: s.activeId }
   if (sfxPrev) { if (cur.n > sfxPrev.n) sfx('open'); else if (cur.n < sfxPrev.n) sfx('close'); else if (cur.a !== sfxPrev.a) sfx('switch') }
@@ -1985,7 +2341,7 @@ var Tips = window.Tips = (() => {
     const m = String(s || '').match(/^(.*?)\s*\(([^()]+)\)\s*$/)
     if (m) {
       const parts = m[2].trim().split(/[+\s]+/).filter(Boolean)
-      if (parts.length && parts.length <= 5 && parts.every(p => KEYWORD.test(p)) && parts.some(p => /^(cmd|ctrl|shift|opt|alt|option|esc|enter|tab|space)$/i.test(p))) return { text: m[1], keys: parts.map(key) }
+      if (parts.length && parts.length <= 5 && parts.every(p => KEYWORD.test(p)) && parts.some(p => /^(cmd|ctrl|shift|opt|alt|option|esc|enter|tab|space)$/i.test(p))) return { text: m[1], keys: LKeys.list(parts.map(p => NAMED[p.toLowerCase()] || p)) }
     }
     return { text: String(s || ''), keys: [] }
   }
@@ -2051,7 +2407,7 @@ var Tips = window.Tips = (() => {
     const done = () => {
       if (shown) return
       tip.classList.remove('show')
-      if (raised) { raised = false; if (!overlayOpen && !peeking && !tcShown && !taCur && !trCard.classList.contains('show')) api.do('overlay', false) }
+      if (raised) { raised = false; releaseOverlay() }
     }
     if (now || getMotion() === 'off') { g.set({ o: 0 }); done(); return }
     g.to({ o: 0, y: tip.classList.contains('below') ? -3 : 3, s: 0.96 })
@@ -2074,3 +2430,30 @@ var Tips = window.Tips = (() => {
   addEventListener('blur', () => hide(true))
   return { hide, parse, el: tip, raised: () => raised }
 })()
+
+// 4.5 Maison: the flow hover. A circle of a second colour grows from where the pointer came in and leaves where it
+// went out (ui/maison45.css draws it with transform only); this just tells it where. One passive listener, no layout
+// reads while the pointer moves inside an element.
+;(() => {
+  const FLOW = '.ib, .newtab, .tab, .popover .item, .res, .qa, .tg-close, .ta-btn, .tr-btn, .trm-go, .mm-tile, .clip, .bm, .pin, .update, .prompt .btn, .popover .btn, .np-main, #toast button, #aipanel .ai-chip, #aipanel .a4-sug, .capdot'
+  const at = e => {
+    const t = e.target && e.target.closest ? e.target.closest(FLOW) : null
+    if (!t || (e.relatedTarget && t.contains(e.relatedTarget))) return
+    const r = t.getBoundingClientRect()
+    t.style.setProperty('--fx', Math.round(e.clientX - r.left) + 'px'); t.style.setProperty('--fy', Math.round(e.clientY - r.top) + 'px')
+  }
+  document.addEventListener('pointerover', at, { passive: true })
+  document.addEventListener('pointerout', at, { passive: true })
+})()
+
+// 4.7.5: may Lumen reload this chrome in place onto a newer live UI bundle right now (src/main.js liveApply)? Not while
+// anything is open or under way in it: the command bar, a popover or sheet, a peek, the find bar, a prompt waiting
+// for an answer, a toast with an action (Undo), the "Updated to" note, a tab being dragged, or text being typed.
+window.__liveBusy = () => {
+  const a = document.activeElement
+  const typing = !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) && String(a.value || a.textContent || '').length)
+  return !!(overlayOpen || peeking || peekOpen || findOpen || drag || upNote || typing ||
+    cmd.classList.contains('show') || pop.classList.contains('show') || toastEl.classList.contains('act') ||
+    promptsEl.querySelector('.prompt') || trCard.classList.contains('show') || taEl.classList.contains('show') ||
+    document.querySelector('.dragging'))
+}

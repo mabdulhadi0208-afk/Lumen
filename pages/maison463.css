@@ -1,0 +1,72 @@
+/* =====================================================================
+   Lumen 4.6.3 for the lumen:// pages. Linked after pages/maison462.css.
+   ===================================================================== */
+/* Settings, the feature cards: the On / Off state is a small dot and a word with room between them (the dot had a ring
+   and a glow that crowded the word) */
+.ft-st { gap: 9px !important; letter-spacing: .1em !important; }
+.ft-st i { width: 6px !important; height: 6px !important; flex: none; box-shadow: none !important; opacity: .45 !important; background: var(--m-fg3) !important; }
+.ftile.is-on .ft-st { color: var(--m-fg) !important; }
+.ftile.is-on .ft-st i { background: var(--accent) !important; opacity: 1 !important; box-shadow: none !important; }
+/* Search suggestions: what you typed sits in a little field with a caret, and the suggestions under it carry the rest
+   of the word in bold, so nothing reads as a clipped label */
+.fa-list { gap: 4px !important; min-width: 168px; }
+.fa-list i { display: flex; align-items: center; gap: 6px; min-height: 22px; box-sizing: border-box; padding: 0 9px !important; border-radius: 6px !important;
+  font: 500 11px/1 var(--font) !important; letter-spacing: 0 !important; color: var(--m-fg2) !important; background: transparent !important; box-shadow: none !important; overflow: visible; }
+.fa-list i em { font-style: normal; color: var(--m-fg3); }
+.fa-list i:not(.q) { font-weight: 600 !important; color: var(--m-fg) !important; }
+.fa-list i.q { background: var(--m-card, #fff) !important; box-shadow: inset 0 0 0 1px var(--m-line2) !important; color: var(--m-fg) !important; }
+.fa-list i.q svg { width: 11px; height: 11px; flex: none; color: var(--m-fg3); }
+.fa-list i.q .caret { width: 1.5px; height: 12px; margin-left: -4px; background: var(--accent); border-radius: 1px; }
+.fa-list i:nth-child(2) { background: var(--m-solid) !important; color: var(--m-on-solid) !important; }
+.fa-list i:nth-child(2) em { color: color-mix(in srgb, var(--m-on-solid) 62%, transparent); }
+/* the small chips in the feature pictures are UI text: the sans, not the title serif */
+.fa-chip { font-family: var(--font) !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+.fa-chip.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace !important; }
+/* the typed part and the rest of a suggestion are one word (no flex gap between them), and the three lines sit inside
+   the picture with room above and below */
+.fa-list { gap: 3px !important; }
+.fa-list i { min-height: 20px; }
+.fa-list i:not(.q) { gap: 0 !important; }
+
+/* 4.6.14: Settings, General, Sound: the sites that always play in the background */
+.bgs-add { display: flex; align-items: center; gap: 8px; flex: none; margin: 0; }
+.bgs-add input[type=text] { width: 190px; height: 32px; padding: 0 12px; border-radius: 999px; font: 400 13px var(--font); }
+.bgs-add .btn { height: 32px; }
+#sound .allowchips { margin-top: 2px; }
+
+/* ---------------------------------------------------------------- 4.7.2: iCloud Passwords (Passwords) and the
+   On / Off switch on every extension (Extensions). Maison: paper, hairlines, one accent, no glow. */
+.icpw { display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; }
+.icpw[hidden] { display: none !important; }
+.icpw-h { display: flex; align-items: center; gap: 14px; }
+.icpw-h .t { font: 400 24px/1.1 var(--serif, 'Instrument Serif', Georgia, serif); letter-spacing: -.01em; }
+.icpw-h .d { color: var(--m-fg2, var(--fg3)); font-size: 13px; line-height: 1.5; margin-top: 4px; max-width: 62ch; }
+.icpw-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+.icpw-ic svg { width: 20px; height: 20px; }
+.icpw-st { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding-top: 12px; border-top: 1px solid var(--m-line, rgba(127,127,127,.18)); font-size: 13px; }
+.icpw-st b { font-weight: 600; }
+.icpw-detail { color: var(--m-fg2, var(--fg3)); flex: 1 1 260px; }
+.icpw-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; background: var(--m-fg2, #8a857c); transform: scale(1); transition: transform .5s cubic-bezier(.3, 1.6, .5, 1); }
+.icpw-dot.good { background: var(--accent); }
+.icpw-dot.wait { background: #b8860b; animation: icpw-wait 1.6s ease-in-out infinite; }
+.icpw-dot.bad { background: #c2410c; }
+@keyframes icpw-wait { 50% { transform: scale(.6); } }
+body[data-motion="off"] .icpw-dot { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .icpw-dot { animation: none !important; } }
+.extcard .extsw { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; font-size: 12.5px; }
+.extcard .extsw b { font-weight: 600; min-width: 2.2em; }
+.extcard .ef { justify-content: flex-start; }
+.extcard .ef .btn.danger { margin-left: auto; }
+/* 4.7.4: Apple Passwords leads the Passwords page. Its card carries one plain line about sign-ins, and Lumen's own
+   list sits under a hairline heading that says whether it is standing by or in use */
+.icpw-note { margin: 0; padding-top: 12px; border-top: 1px solid var(--m-line, rgba(127,127,127,.18)); color: var(--m-fg2, var(--fg3)); font-size: 13px; line-height: 1.5; }
+.pwsec { margin: 30px 0 12px; padding-top: 18px; border-top: 1px solid var(--m-line, rgba(127,127,127,.18)); }
+.pwsec-top { display: flex; align-items: center; gap: 12px; }
+.pwsec-h { margin: 0; font: 400 26px/1.1 var(--serif, 'Instrument Serif', Georgia, serif); letter-spacing: -.01em; text-transform: none; color: var(--fg); }
+.pwsec-d { margin: 8px 0 0; color: var(--m-fg2, var(--fg3)); font-size: 13px; line-height: 1.55; max-width: 66ch; }
+.pwsec[data-role="fallback"] .pill { color: var(--accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+/* 4.7.5: Interface refreshes say when Lumen last looked (a quiet second line), and a refreshed interface wears the accent */
+.lvt { display: block; margin-top: 4px; color: var(--m-fg2, var(--fg3)); font-size: 12px; font-variant-numeric: tabular-nums; }
+.lvt:empty { display: none; }
+#lvp.on { color: var(--accent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent) !important; }
+#lvp.on::after { content: ''; width: 6px; height: 6px; margin-left: 2px; border-radius: 50%; background: var(--accent); order: -1; }

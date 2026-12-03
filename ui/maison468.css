@@ -1,0 +1,23 @@
+/* ---------------------------------------------------------------- 4.6.8: the Update pill
+   The owner: "dont make the update card for lumen cover what ur doing make it minimal on the side bar add a small
+   update button when updates are downloaded". A compact emerald pill with paper text and a small arrow, in the
+   toolbar's right cluster (or the sidebar's bottom row). It only shows once an update is staged, eases in once on a
+   spring (ui.js setUpdateButton), never loops, and the flow fill grows from the pointer on hover. */
+.update {
+  height: 24px !important; padding: 0 4px 0 8px !important; gap: 5px !important; margin: 0 4px 0 2px !important;
+  background: var(--accent) !important; background-image: none !important; color: #f6f3ed !important;
+  font: 500 11.5px var(--font) !important; letter-spacing: .01em; border-radius: 999px !important;
+  box-shadow: 0 1px 2px color-mix(in srgb, #0d0c0a 18%, transparent) !important; animation: none !important;
+  align-items: center; white-space: nowrap; flex: none; transform-origin: 50% 60%;
+  --flow: var(--m-solid); --flow-fg: var(--m-on-solid);
+}
+body.toplayout .update { height: 24px !important; }
+.update .up-orb { width: 14px !important; height: 14px !important; display: grid; place-items: center; background: transparent !important; box-shadow: none !important; }
+.update .up-orb svg { width: 12px; height: 12px; animation: none !important; }
+.update .up-l { line-height: 1; }
+.update .up-more { display: none !important; }
+.update .up-chev { width: 16px; height: 16px; margin-left: 1px; border-radius: 999px; display: grid; place-items: center; opacity: .8;
+  border-left: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 0 999px 999px 0; padding-left: 2px; }
+.update .up-chev svg { display: block; }
+.update:hover .up-chev { opacity: 1; }
+.update:hover .up-orb svg { transform: translateY(-1px); transition: transform .45s var(--flow-ease); }

@@ -135,9 +135,16 @@ async function ask(w, req) {
     const pg = docs[0] && docs[0].page
     send({ start: true, docs: docs.map(d => ({ tabId: d.tabId, title: d.page.title, url: d.page.url })), title: pg ? pg.title : '', url: pg ? pg.url : '', tier: AI.tier() })
     const seen = new Map()
-    const res = await AI.stream({ system, messages }, ev => {
+    const res = await AI.stream({ system, messages, search: !TOOL_MODES.has(mode) }, ev => {
       if (ev.text) send({ delta: ev.text })
-      else if (ev.cite && ev.cite.quote) {
+      else if (ev.searching != null) send({ searching: clip(ev.searching, 200) })
+      else if (ev.results) send({ results: ev.results.slice(0, 10).map(r => ({ url: clip(r.url, 2000), title: clip(r.title, 300) })) })
+      else if (ev.cite && ev.cite.web && /^https?:/.test(ev.cite.url)) {
+        // a web source: numbered once per address, opened in a new tab when clicked
+        const k = 'web|' + ev.cite.url
+        if (!seen.has(k)) seen.set(k, seen.size + 1)
+        send({ cite: { n: seen.get(k), web: true, url: clip(ev.cite.url, 2000), title: clip(ev.cite.title, 300), quote: clip(ev.cite.quote, 600) } })
+      } else if (ev.cite && ev.cite.quote) {
         const d = docs[ev.cite.doc] || docs[0]
         const k = (d ? d.tabId : '') + '|' + ev.cite.quote
         if (!seen.has(k)) seen.set(k, seen.size + 1)

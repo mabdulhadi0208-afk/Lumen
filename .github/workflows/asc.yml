@@ -45,6 +45,7 @@ jobs:
       PLATFORM: ${{ github.event.inputs.platform }}
       NOTES: ${{ github.event.inputs.notes }}
       BUNDLE_ID: com.getlumen.info.lumen
+      PRIVACY_URL: https://getlumen.info/privacy/
     steps:
       - uses: actions/setup-node@v4
         with:
@@ -118,6 +119,22 @@ jobs:
               body: JSON.stringify({ data: { type: 'builds', id: b.id } }),
             }).then(async r => { if (!r.ok) { console.log(`::error::attach build -> ${r.status} ${(await r.text()).slice(0, 800)}`); process.exit(1) } })
             console.log(`${platform} ${vs}: build ${b.attributes.version} attached`)
+            // export compliance: Lumen only uses the encryption built into the OS and Chromium (HTTPS), which is exempt
+            if (b.attributes.usesNonExemptEncryption == null) {
+              await api('PATCH', `/v1/builds/${b.id}`, { type: 'builds', id: b.id, attributes: { usesNonExemptEncryption: false } })
+              console.log('export compliance: uses no non-exempt encryption')
+            }
+            // privacy policy URL on every app info localization that has none
+            for (const info of (await api('GET', `/v1/apps/${app.id}/appInfos`)).data) {
+              for (const l of (await api('GET', `/v1/appInfos/${info.id}/appInfoLocalizations`)).data) {
+                if (l.attributes.privacyPolicyUrl) continue
+                const r = await fetch('https://api.appstoreconnect.apple.com' + `/v1/appInfoLocalizations/${l.id}`, {
+                  method: 'PATCH', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ data: { type: 'appInfoLocalizations', id: l.id, attributes: { privacyPolicyUrl: env.PRIVACY_URL } } }),
+                })
+                console.log(`privacy policy URL (${l.attributes.locale}, ${info.attributes.state || info.attributes.appStoreState}): ${r.ok ? 'set' : 'not set, ' + r.status}`)
+              }
+            }
             if (env.NOTES) {
               const locs = await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)
               for (const l of locs.data) {

@@ -38,7 +38,7 @@ The store build is the same Lumen, sandboxed, signed for the App Store, built by
 
 - Privacy nutrition label: **Data Not Collected**. Lumen has no accounts, analytics or servers. Lumen AI sends your
   prompts and page text to Anthropic only when you use it, with your own API key; say so in the privacy policy.
-- Privacy policy and support URL: https://getlumen.info
+- Privacy policy URL: https://getlumen.info/privacy/ (set by asc.yml submit). Support URL: https://getlumen.info
 - Screenshots: 2880 x 1800 (16:10), from the current build, light and dark.
 - Description: a fast, private Chromium browser with built-in ad and tracker blocking, Apple Passwords built in,
   split view, reader mode, parcels tracking and Lumen AI.

@@ -7,7 +7,6 @@ struct CommandBarView: View {
     @EnvironmentObject var library: LibraryStore
     @EnvironmentObject var chrome: ChromeState
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var query = ""
     @FocusState private var focused: Bool
 
@@ -109,7 +108,7 @@ struct CommandBarView: View {
             }
         }
         .background(Maison.background)
-        .presentationDetents(sizeClass == .compact ? [.medium, .large] : [.large])
+        .presentationDetents(UIDevice.current.userInterfaceIdiom == .pad ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
         .onAppear {
             // The App Store screenshots show the list without the keyboard.

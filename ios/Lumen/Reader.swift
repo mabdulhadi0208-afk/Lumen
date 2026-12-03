@@ -91,6 +91,8 @@ enum ReaderScript {
       var KEEP = /(article|body|content|entry|main|page|post|story|text)/i;
       function label(el) { return ((el.className && el.className.baseVal === undefined ? el.className : '') + ' ' + (el.id || '')); }
       function hidden(el) {
+        // Collapsed sections (mobile Wikipedia and similar) are part of the story.
+        if (/collaps|mf-section/i.test(label(el))) return false;
         if (el.hidden || el.getAttribute('aria-hidden') === 'true') return true;
         var s = window.getComputedStyle(el);
         return s && (s.display === 'none' || s.visibility === 'hidden');

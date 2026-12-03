@@ -559,6 +559,9 @@ async function serveInternal(req) {
     const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }[ext] || 'application/octet-stream'
     const headers = { 'content-type': type + (ext === '.html' || ext === '.css' || ext === '.js' ? '; charset=utf-8' : '') }
     if (ext === '.html') { headers['content-security-policy'] = "frame-ancestors 'none'"; headers['x-frame-options'] = 'DENY' }
+    // 4.7.5: once a live UI bundle is in play, lumen://assets/... can mean other bytes than a page in the same renderer
+    // already holds: ask again every time (it comes from INTERNAL_CACHE in memory, so this costs no disk read)
+    if (LiveUI.isLive(LiveUI.latest()) || LiveUI.isLive(ROOT)) headers['cache-control'] = 'no-cache'
     return new Response(body, { headers })
   } catch { return new Response('Not found', { status: 404 }) }
 }
@@ -977,6 +980,109 @@ function winForWc(wcId) {
 }
 function broadcast(ch, data) { for (const w of windows) w.send(ch, data) }
 
+// ---- 4.7.5: a live UI bundle lands in what is already open, not only in the next window. When a bundle becomes ready,
+// every open window's chrome and every open lumen:// page (and the warm spares) is due. A chrome reloads in place onto
+// the bundle (the same view, so view order and stacking never change; tabs live here, so it just redraws from
+// pushState) once its window is in the back, or has had no input for 60 s, and nothing is open in it: no menu, dialog
+// or toast of Nova's, no overlay, popover, command bar, find bar, prompt, toast, drag or text being typed in the chrome
+// (window.__liveBusy() in ui/ui.js). The guard in loadChrome() still applies. A lumen:// page reloads once it is not the
+// page in front of the user (not the visible tab of the focused window) and has no text being typed; it gets a guard
+// too: a page from the bundle that does not draw is reloaded from the built-in UI and the bundle is marked bad.
+// Retried every 15 s while something is due, and when a window goes to the back; nothing runs once all is applied.
+const LIVE_IDLE = () => +(process.env.LUMEN_LIVEUI_IDLE_S || 60)
+const livePages = new Set()   // webContents ids of lumen:// pages still showing the UI from before the newest bundle
+let liveT = null, liveRunning = false
+const liveIdleS = () => { try { return process.env.LUMEN_FAKE_IDLE_S != null && !app.isPackaged ? +process.env.LUMEN_FAKE_IDLE_S : powerMonitor.getSystemIdleTime() } catch { return 0 } }
+function liveReady() {
+  for (const w of windows) {
+    for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed() && /^lumen:\/\//.test(t.url || '')) livePages.add(t.view.webContents.id)
+    w._liveSpares = true
+  }
+  liveSoon(300)
+}
+function livePending() {
+  const want = LiveUI.latest()
+  return LiveUI.isLive(want) && process.env.LUMEN_LIVEUI_INPLACE !== '0' && windows.some(w => (w.uiRoot !== want && !w.uiFallback) || w._liveSpares || [...w.tabs.values()].some(t => t.view && !t.view.webContents.isDestroyed() && livePages.has(t.view.webContents.id)))
+}
+function liveSoon(ms) { if (liveT) clearTimeout(liveT); liveT = setTimeout(() => { liveT = null; liveApply().catch(e => log('live ui: apply failed', e && e.message)) }, ms); liveT.unref?.() }
+async function chromeBusy(w) {
+  if (w.closing || w.win.isDestroyed() || w.ui.webContents.isDestroyed() || w.ui.webContents.isLoading()) return 'loading'
+  if (w.win.isFocused() && liveIdleS() < LIVE_IDLE()) return 'in use'
+  const nv = Nova.state(w)
+  if (nv.menuOpen || nv.dialogOpen || nv.toastOpen) return 'a menu, dialog or toast is open'
+  if (w.overlay || w.peek || w.fullscreenTab) return 'something is open over the page'
+  const busy = await Promise.race([w.ui.webContents.executeJavaScript(`typeof window.__liveBusy === 'function' ? window.__liveBusy() : !!document.querySelector('#findbar.open, #prompts .prompt, .dragging')`, true).catch(() => 'no answer'), new Promise(r => setTimeout(() => r('no answer'), 1500))])
+  return busy || ''
+}
+async function pageBusy(w, t) {
+  const wc = t.view && t.view.webContents
+  if (!wc || wc.isDestroyed() || wc.isLoading()) return 'loading'
+  if (w.win.isFocused() && w.win.isVisible() && !w.win.isMinimized() && (w.activeId === t.id || w.splitId === t.id)) return 'in front'
+  const typing = await wc.executeJavaScript(`(() => { const a = document.activeElement; return !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) && String(a.value || a.textContent || '').length) })()`, true).catch(() => false)
+  return typing ? 'typing' : ''
+}
+// a lumen:// page reloaded onto a bundle must draw; if not, the bundle is bad and the page comes back from the built-in UI
+function guardPage(wc, root) {
+  if (!LiveUI.isLive(root)) return
+  let done = false
+  const fail = why => { if (done || wc.isDestroyed()) return; done = true; clearTimeout(t); LiveUI.markBad(path.basename(root), 'a page did not come up: ' + why); wc.reloadIgnoringCache() }
+  const t = setTimeout(() => fail('nothing drawn in time'), +(process.env.LUMEN_LIVEUI_GUARD_MS || 9000))
+  wc.once('render-process-gone', () => fail('the renderer went away'))
+  wc.once('did-fail-load', (e, code, desc, url, isMain) => { if (isMain !== false && code !== -3) fail('load failed: ' + desc) })
+  wc.once('did-finish-load', () => setTimeout(() => {
+    if (done || wc.isDestroyed()) return
+    wc.executeJavaScript(`(() => { const r = document.getElementById('root'); return !!(r && r.childElementCount) })()`, true).then(ok => { if (ok) { done = true; clearTimeout(t) } else fail('nothing drawn') }, () => fail('no answer'))
+  }, 1200))
+}
+async function liveApply() {
+  if (liveRunning) return liveSoon(2000)
+  const want = LiveUI.latest()
+  if (!LiveUI.isLive(want) || process.env.LUMEN_LIVEUI_INPLACE === '0') { livePages.clear(); for (const w of windows) w._liveSpares = false; return }
+  liveRunning = true
+  try {
+    for (const w of [...windows]) {
+      if (w.closing || w.win.isDestroyed()) continue
+      // the chrome
+      if (w.uiRoot !== want && !w.uiFallback) {
+        const why = await chromeBusy(w)
+        if (!why && LiveUI.latest() === want && !w.win.isDestroyed()) {
+          try { Nova.reset(w) } catch {}
+          w.uiTries = 0
+          w.loadChrome(LiveUI.adopt())
+          w.liveApplied = (w.liveApplied || 0) + 1
+          setTimeout(() => { if (!w.win.isDestroyed()) Nova.prewarm(w) }, 1500)
+          log('live ui: window chrome reloaded in place onto', path.basename(want))
+        }
+      }
+      // the warm spares: they are never on screen, so they are made again from the bundle right away
+      if (w._liveSpares) {
+        w._liveSpares = false
+        if (w.spare) { w.dropSpare(); clearTimeout(w._spareT); w._spareT = setTimeout(() => w.warmSpare(), 800) }
+        if (w.setSpare) { w.dropSetSpare(); clearTimeout(w._setT); w._setT = setTimeout(() => w.warmSetSpare(), 2500) }
+      }
+      // open lumen:// pages
+      for (const t of [...w.tabs.values()]) {
+        const wc = t.view && t.view.webContents
+        if (!wc || wc.isDestroyed()) continue
+        if (!livePages.has(wc.id)) continue
+        if (!/^lumen:\/\//.test(t.url || '')) { livePages.delete(wc.id); continue }
+        if (await pageBusy(w, t)) continue
+        livePages.delete(wc.id)
+        const root = LiveUI.adopt()
+        guardPage(wc, root)
+        // ignoring the cache: lumen://assets/... is the same address in every bundle, and a plain reload would keep the
+        // scripts and styles the page already has
+        wc.reloadIgnoringCache()
+        log('live ui: page', (t.url || '').slice(0, 40), 'reloaded onto', path.basename(root))
+      }
+    }
+    // pages that are gone are no longer due
+    const alive = new Set(); for (const w of windows) for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) alive.add(t.view.webContents.id)
+    for (const id of livePages) if (!alive.has(id)) livePages.delete(id)
+  } finally { liveRunning = false }
+  if (livePending()) liveSoon(+(process.env.LUMEN_LIVEUI_RETRY || 15000))
+}
+
 class BrowserWin {
   constructor({ incognito = false, bounds } = {}) {
     this.incognito = incognito
@@ -1012,8 +1118,8 @@ class BrowserWin {
     this.win.on('resize', fit)
     this.win.on('enter-full-screen', () => { this.send('fullscreen', true); this.pushStateSoon() })
     this.win.on('leave-full-screen', () => { this.send('fullscreen', false); if (this.fullscreenTab) { this.fullscreenTab = false; this.layout() } })
-    this.win.on('focus', () => { const t = this.active(); if (t && t.view && !this.overlay) t.view.webContents.focus(); if (t && t.view) setAway(t.view.webContents, false) })
-    this.win.on('blur', () => { const t = this.active(); if (t && t.view) setAway(t.view.webContents, true) })
+    this.win.on('focus', () => { const t = this.active(); if (t && t.view && !this.overlay) t.view.webContents.focus(); if (t && t.view) setAway(t.view.webContents, false); LiveUI.nudge() })
+    this.win.on('blur', () => { const t = this.active(); if (t && t.view) setAway(t.view.webContents, true); if (livePending()) liveSoon(1200) })
     this.win.on('close', () => {
       // 4.6.7: a closing window takes its helpers with it (its right-click menu and dialog views), and a page in it
       // can no longer hold it open with a "Leave this page?" prompt
@@ -1063,7 +1169,8 @@ class BrowserWin {
     const wc = this.ui.webContents
     const q = { query: { incognito: this.incognito ? '1' : '0', platform: process.platform } }
     // a chrome loaded again (a retry, or the built-in UI after a bundle failed) gets the whole state once it is up
-    if ((this._chromeLoads = (this._chromeLoads || 0) + 1) > 1) wc.once('did-finish-load', () => { this._lastState = null; setTimeout(() => { if (!this.win.isDestroyed()) this.pushState() }, 60) })
+    // (4.7.5: and what it is only told when it changes: full screen and Focus mode)
+    if ((this._chromeLoads = (this._chromeLoads || 0) + 1) > 1) wc.once('did-finish-load', () => { this._lastState = null; setTimeout(() => { if (this.win.isDestroyed()) return; this.pushState(); if (this.win.isFullScreen()) this.send('fullscreen', true); if (this.focusMode) this.send('focus-mode', true) }, 60) })
     if (!LiveUI.isLive(root)) { wc.loadFile(path.join(root, 'ui', 'index.html'), q).catch(() => {}); return }
     this.uiTries = (this.uiTries || 0) + 1
     LiveUI.loading(root)
@@ -1926,10 +2033,9 @@ async function offerTranslate(w, t) {
 // the links to the standalone apps; Settings keeps a "Get Surge and Koi" card for later. Nothing is downloaded or
 // written anywhere for them: the links open on GitHub and the person installs the apps as usual.
 // 4.6.2: Surge is retired, so only Koi is offered (an old Surge data folder still counts as having had the apps).
-// 4.6.3: YourperDock, the dock app that replaces Surge, is out (1.0.0): Settings offers it beside Koi.
+// 4.7.5: YourperDock is no longer offered, so Koi is the only app Settings links to.
 const SEPARATE_APPS = {
   koi: { name: 'Koi', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
-  yourperdock: { name: 'YourperDock', url: 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg' },
 }
 function getSeparateApp(id) { if (IS_MAS) return false; const a = SEPARATE_APPS[id]; if (!a) return false; shell.openExternal(a.url).catch(e => log('open ' + id + ' failed', e.message)); return true }
 // had Surge or Koi inside Lumen (3.x): their data folders, or settings only they ever wrote
@@ -1961,7 +2067,7 @@ function separateAppsCheck() {
     novaDialog(w, { type: 'info', kind: 'apps', icon: 'apps', title: 'Lumen 4.0',
       buttons: ['Get Koi', 'Not now'], defaultId: 0, cancelId: 1,
       message: 'Koi is now its own app',
-      detail: 'Lumen is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download Koi as a separate app to keep using it. The dock now lives in YourperDock, its own app too. You can get both later in Settings.' })
+      detail: 'Lumen is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download Koi as a separate app to keep using it. You can get it later in Settings.' })
       .then(r => { if (r.response === 0) getSeparateApp('koi') }, () => {})
   }
   setTimeout(wait, 3500)
@@ -2926,7 +3032,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'history': return D.listHistory(a[0] || '', 500)
       case 'readLater': return readLaterList(a[0] || 300)
       case 'archive': return D.archive.get().slice(0, 500)
-      case 'getApp': return getSeparateApp(String(a[0] || ''))   // the Get Koi and YourperDock card in Settings
+      case 'getApp': return getSeparateApp(String(a[0] || ''))   // the Get Koi card in Settings
       case 'parcels': Parcels.prune(); return Parcels.list().map(parcelView)
       case 'parcelCarriers': return Object.entries(Parcels.CARRIERS).map(([k, c]) => ({ id: k, name: c.name, region: c.region }))
       case 'parcelDetect': return Parcels.detect(a[0])
@@ -3553,7 +3659,7 @@ ipcMain.handle('update:action', (e, name) => {
   }
 })
 app.on('window-all-closed', () => { if (isMac || quitting) return; app.quit() })
-app.on('activate', () => { if (!windows.length && app.isReady() && mainSession) comeBack() })
+app.on('activate', () => { if (!windows.length && app.isReady() && mainSession) comeBack(); LiveUI.nudge() })
 process.on('uncaughtException', err => { console.error('uncaught', err); log('UNCAUGHT', err && err.stack || err) })
 process.on('unhandledRejection', err => { console.error('unhandled', err); log('UNHANDLED', err && err.stack || err) })
 
@@ -3561,7 +3667,7 @@ app.whenReady().then(async () => {
   nativeTheme.themeSource = D.settings.get('theme') || 'system'
   Nova.configure({ accent: () => D.settings.get('accent'), motion: () => D.settings.get('motion'), sounds: () => D.settings.get('uiSounds') !== false, dark: () => nativeTheme.shouldUseDarkColors, log })
   // 4.7.0: live UI updates, before the first window so a verified bundle from last time serves it
-  LiveUI.start({ helpers: Updater.helpers, log, enabled: () => !IS_MAS && !Updater.MAS && D.settings.get('autoUpdate') !== false })
+  LiveUI.start({ helpers: Updater.helpers, log, enabled: () => !IS_MAS && !Updater.MAS && D.settings.get('autoUpdate') !== false, onReady: () => liveReady() })
   app.userAgentFallback = chromeUA(app.userAgentFallback)
   mainSession = session.fromPartition('persist:lumen')
   setupSession(mainSession)

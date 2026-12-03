@@ -752,7 +752,6 @@ const COMMANDS = [
   { t: 'Ungroup All Tabs', k: ['ungroup', 'remove groups'], i: 'tabs', run: () => api.do('ungroupAll') },
   { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'reader', run: () => api.do('reader') },
   { t: 'Get Koi', k: ['koi', 'app switcher', 'launcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
-  { t: 'Get YourperDock', k: ['yourperdock', 'dock', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
   { t: 'Parcels', s: () => `${K.opt} ${K.cmd} P`, k: ['parcels', 'packages', 'orders', 'delivery', 'shipping', 'tracking'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Track a Parcel', k: ['track', 'tracking number', 'parcel', 'package', 'ups', 'fedex', 'dhl', 'aramex', 'smsa'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Focus Mode', s: () => `${K.sh} ${K.cmd} F`, k: ['focus', 'zen', 'distraction', 'hide tabs', 'full'], i: 'sidebar', run: () => api.do('focusMode') },
@@ -1830,7 +1829,7 @@ addEventListener('keydown', e => {
   downloads = init.downloads || []
   updateState = init.update || {}
   // Mac App Store build: the App Store updates Lumen and the store build links to no outside downloads
-  if (init.mas) { document.documentElement.dataset.mas = '1'; for (const t of ['Get Koi', 'Get YourperDock', 'Check for Updates']) { const i = COMMANDS.findIndex(c => c.t === t); if (i >= 0) COMMANDS.splice(i, 1) } }
+  if (init.mas) { document.documentElement.dataset.mas = '1'; for (const t of ['Get Koi', 'Check for Updates']) { const i = COMMANDS.findIndex(c => c.t === t); if (i >= 0) COMMANDS.splice(i, 1) } }
   setUpdateButton(init.updateButton)
   applySettings(init.settings)
   sidebarW = init.settings.sidebarWidth || 248
@@ -2446,3 +2445,15 @@ var Tips = window.Tips = (() => {
   document.addEventListener('pointerover', at, { passive: true })
   document.addEventListener('pointerout', at, { passive: true })
 })()
+
+// 4.7.5: may Lumen reload this chrome in place onto a newer live UI bundle right now (src/main.js liveApply)? Not while
+// anything is open or under way in it: the command bar, a popover or sheet, a peek, the find bar, a prompt waiting
+// for an answer, a toast with an action (Undo), the "Updated to" note, a tab being dragged, or text being typed.
+window.__liveBusy = () => {
+  const a = document.activeElement
+  const typing = !!(a && a !== document.body && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName)) && String(a.value || a.textContent || '').length)
+  return !!(overlayOpen || peeking || peekOpen || findOpen || drag || upNote || typing ||
+    cmd.classList.contains('show') || pop.classList.contains('show') || toastEl.classList.contains('act') ||
+    promptsEl.querySelector('.prompt') || trCard.classList.contains('show') || taEl.classList.contains('show') ||
+    document.querySelector('.dragging'))
+}

@@ -88,8 +88,10 @@ function restack(host) {
 function reset(host) {
   const n = host && host._nova; if (!n) return
   try { if (n.menuState) closeMenu(host, 'reset') } catch {}
-  for (const k of ['menu', 'spare']) {
+  // 4.7.5: also the chrome reloaded in place onto a newer bundle: the idle dialog and toast views are made again too
+  for (const k of ['menu', 'spare', 'dialog', 'toast']) {
     const o = n[k]; if (!o) continue
+    if ((k === 'dialog' && n.dialogState) || (k === 'toast' && o.attached)) continue
     n[k] = null
     try { host.win.contentView.removeChildView(o.view) } catch {}
     destroy(o)

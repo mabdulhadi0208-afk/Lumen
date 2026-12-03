@@ -113,7 +113,7 @@ Jelly.smoothScroll(window)
 
 // ======================================================================= settings shell
 let SECTIONS = [
-  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi and YourperDock', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
+  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
   ['passwords', 'Passwords', 'key'], ['sync', 'Sync', 'reload'], ['import', 'Move from Chrome', 'arrowRight'],
   ['extensions', 'Extensions', 'puzzle'], ['history', 'History', 'clock'], ['bookmarks', 'Bookmarks', 'star'], ['readlater', 'Read later', 'book'],
   ['parcels', 'Parcels', 'box'], ['downloads', 'Downloads', 'download'], ['about', 'About Lumen', 'info'],
@@ -932,12 +932,10 @@ async function parcelsPage(m) {
 // Lumen 4.0 is just the browser. Surge and Koi are their own apps again; this card links to their downloads.
 const GET_APPS = [
   { id: 'koi', name: 'Koi', tag: 'Every app, one key away', text: 'Press Option Space and your apps bloom around the cursor in a springy fan. Type a letter and press Return to open one.', url: 'https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest' },
-  // 4.6.3: the dock app that replaces Surge
-  { id: 'yourperdock', name: 'YourperDock', tag: 'Your dock, your way', text: 'Your apps on one calm shelf along the edge of the screen, always a click away. A separate Mac app.', url: 'https://github.com/mabdulhadi0208-afk/yourperdock/releases/latest/download/YourperDock-mac-arm64.dmg' },
 ]
 function appsPage(m) {
   if (MAS()) return general(m)   // Mac App Store: no links to apps from outside the store
-  m.innerHTML = `<h2>Get Koi and YourperDock</h2><p class="lead">Koi and YourperDock, the new dock, are their own apps, so Lumen stays a lean, fast browser and your Mac runs smoother when they are closed. Download them to keep using them.</p>
+  m.innerHTML = `<h2>Get Koi</h2><p class="lead">Koi is its own app, so Lumen stays a lean, fast browser and your Mac runs smoother when it is closed. Download it to keep using it.</p>
   <div class="card getapps">${GET_APPS.map(a => `<div class="appcard getapp" data-app="${a.id}">
     <div class="apphead"><span class="appicon">${appLogo(a.id)}</span><div class="grow"><div class="appname">${esc(a.name)} <span class="appstate">Separate app</span></div><div class="apptag">${esc(a.tag)}</div></div>
     <a class="btn primary" data-get="${a.id}" href="${a.url}" target="_blank" rel="noopener">Get ${esc(a.name)}</a></div>
@@ -1199,7 +1197,7 @@ async function about(m) {
     <div class="row updrow"><span class="updorb" id="udorb"></span><div class="grow"><div class="t" id="udt"></div><div class="d"><span id="ud">${desc(st)}</span></div><div class="bar hidden" id="udbar"><i></i></div></div><div class="updbtns"><button class="btn" id="chk">Check for updates</button><button class="btn primary ${st && st.status === 'ready' ? '' : 'hidden'}" id="rst">${ICONS.reload}Restart</button></div></div>
     ${row('Automatic updates', 'Download updates in the background and install them when you quit.', sw('autoUpdate', S.autoUpdate))}
     ${row(`What's new in ${esc(VERSION)}`, 'The changes in this version, in a short list. Lumen never plays it by itself.', '<button class="btn" id="wnrow">Show</button>')}
-    ${row('Interface refreshes', '<span id="lvd">Small changes to Lumen\'s look and pages arrive between versions, checked and verified, and show up in your next window or tab.</span>', '<span class="pill" id="lvp">Built in</span>')}
+    ${row('Interface refreshes', '<span id="lvd">Small changes to Lumen\'s look and pages arrive within minutes, checked and verified. Windows and pages you have open switch over the moment you are not using them.</span><span class="lvt" id="lvt"></span>', '<span class="pill" id="lvp">Built in</span>')}
   </div>`}
   <div class="card"><h3>INSIDE LUMEN</h3>
     ${row('Engine', 'Chromium, the same engine as Google Chrome, so every site works the same.', '<span class="pill">Chromium</span>')}
@@ -1220,13 +1218,19 @@ async function about(m) {
   if (MAS()) { $('#whatsnew').onclick = () => L.invoke('whatsNew'); return }
   paint(st)
   // 4.7.0: live UI updates (src/liveui.js): which interface this Lumen serves new windows and pages from
-  L.invoke('liveUI').then(i => {
+  // 4.7.5: refreshes arrive within minutes; the row says when Lumen last looked, and Check for updates looks for both
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m === 1 ? 'a minute ago' : m < 60 ? m + ' minutes ago' : new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) }
+  const paintLive = i => {
     if (!i || !document.getElementById('lvp')) return
-    const when = i.at ? new Date(i.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''
+    const at = i.at ? new Date(i.at) : null
+    const when = at ? at.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ', ' + at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
     $('#lvp').textContent = i.live ? 'Refreshed' + (when ? ' ' + when : '') : i.on ? 'Built in' : 'Off'
+    $('#lvp').classList.toggle('on', !!i.live)
+    $('#lvt').textContent = i.on && i.lastCheck ? `Looked ${ago(i.lastCheck)}, and looks again every ${Math.round((i.every || 600000) / 60000)} minutes.` : ''
     if (!i.on) $('#lvd').textContent = i.live ? 'Automatic updates are off, so Lumen keeps this refresh and does not look for newer ones.' : 'Turn on automatic updates to get small changes to Lumen\'s look and pages between versions.'
-  }).catch(() => {})
-  $('#chk').onclick = async () => { paint({ status: 'checking' }); paint(await L.invoke('update', 'check')) }
+  }
+  L.invoke('liveUI').then(paintLive).catch(() => {})
+  $('#chk').onclick = async () => { paint({ status: 'checking' }); L.invoke('liveUICheck').then(paintLive).catch(() => {}); paint(await L.invoke('update', 'check')) }
   $('#rst').onclick = () => L.invoke('update', 'install')
   $('#whatsnew').onclick = () => L.invoke('whatsNew'); $('#wnrow').onclick = () => L.invoke('whatsNew')
 }

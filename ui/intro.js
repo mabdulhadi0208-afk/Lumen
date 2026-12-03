@@ -1,4 +1,4 @@
-/* What's new in Lumen, the list (4.7.4).
+/* What's new in Lumen, the list (4.7.5).
    The owner removed the intro on 2026-12-01 ("also remove the intro"): Lumen plays no film of its own any more. No
    first-run intro, no What's new film after an update, no full-screen arrival after the update restart. Launch goes
    straight to the browser. After an update the Update pill says "Updated to X.Y.Z" for a few seconds (ui.js
@@ -7,14 +7,17 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const WHATS_NEW = {
-    version: '4.7.4',
+    version: '4.7.5',
     // the sheet's headline and the line under it: both from this release
-    title: 'Apple Passwords, and only Apple Passwords.',
-    tagline: 'One password manager, one menu, and sign-ins that never spin.',
+    title: 'Fresh, the moment it ships.',
+    tagline: 'Interface refreshes now land in minutes, in the windows you already have open.',
     items: [
-      { icon: 'key', text: 'Apple Passwords is Lumen\'s password manager: while iCloud Passwords is connected, Lumen\'s own fill menu and save prompt stay away, so a sign-in field never shows two popups' },
-      { icon: 'shield', text: 'Lumen no longer uses passkeys: sites offer your password instead, filled by Apple Passwords, with no spinning' },
-      { icon: 'check', text: 'Lumen\'s own saved passwords stay safe and step in only when iCloud Passwords is off or not available on this Mac' },
+      { icon: 'sparkle', text: 'Interface refreshes arrive within minutes: Lumen looks every 10 minutes and whenever you come back to it, instead of every few hours' },
+      { icon: 'reload', text: 'Windows you already have open switch to a refresh by themselves, the moment you are not using them, with every tab right where it was' },
+      { icon: 'gear', text: 'Open New Tab and Settings pages switch over too, once they are not in front of you, and never while you are typing in one' },
+      { icon: 'shield', text: 'Every refresh is still checked file by file, and one that does not come up is set aside and replaced by the built-in look' },
+      { icon: 'info', text: 'Settings, About shows when Lumen last looked for a refresh, and Check for updates now looks for both' },
+      { icon: 'gear', text: 'YourperDock is no longer offered in Settings: the Get Koi page and the command bar now link to Koi only' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

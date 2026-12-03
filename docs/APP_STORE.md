@@ -7,7 +7,7 @@ The store build is the same Lumen, sandboxed, signed for the App Store, built by
 
 - The self-updater is off: no update card, no Check for Updates (app menu, Cmd K), no restart-to-update, no
   Automatic updates switch. About Lumen says the App Store keeps Lumen up to date.
-- No links to apps downloaded outside the store: the Get Koi and YourperDock section in Settings, its Cmd K items and the
+- No links to apps downloaded outside the store: the Get Koi section in Settings, its Cmd K items and the
   one-time "Koi is now its own app" card are gone.
 - Everything else (tabs, Cmd K, Settings, ad blocking lists as data, passwords, Lumen AI with your own key) is unchanged.
 - `LUMEN_FAKE_MAS=1` turns store mode on in an unpackaged run, for tests only.
@@ -52,4 +52,4 @@ The store build is the same Lumen, sandboxed, signed for the App Store, built by
 - 4.2 Minimum functionality: fine, Lumen is a full browser with its own features.
 - 2.5.2 No downloading or running code: the self-updater is off; ad-block lists are data. Chrome extensions from the
   Chrome Web Store are the open question: if review objects, turn extensions off in store mode.
-- 2.4.5 / 3.x outside downloads: the Koi and YourperDock links are hidden in the store build.
+- 2.4.5 / 3.x outside downloads: the Koi link is hidden in the store build.

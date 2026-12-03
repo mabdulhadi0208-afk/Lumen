@@ -50,6 +50,8 @@ const publish = (name, patch = {}, zipPatch) => {
   return m
 }
 process.env.LUMEN_LIVEUI_FIRST = '600000'   // the test runs the checks itself
+process.env.LUMEN_LIVEUI_NUDGE = '1e9'      // 4.7.5: no checks when a window comes forward either
+process.env.LUMEN_LIVEUI_INPLACE = '0'     // 4.7.5: open windows are not moved in place here (test/liveui475.js covers that)
 
 app.whenReady().then(() => { process.env.LUMEN_LIVEUI_BASE = `http://127.0.0.1:${site.address().port}`; main().catch(e => { ok(false, 'crash ' + (e && e.stack || e)); app.exit(1) }) })
 const L = require('../src/main.js'); app.quit = () => {}

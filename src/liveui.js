@@ -3,21 +3,28 @@
 // build/ui-bundle.js) puts ui-bundle.zip and ui-manifest.json on the rolling `ui-live` release. Lumen checks for it at
 // launch and every few hours, the same way the updater trusts a release: HTTPS to GitHub (curl, src/updater.js) and a
 // sha256 for the zip and for every file in it. A verified bundle is unpacked to userData/ui/<id>/ (its ui/ and pages/).
-// Nothing running changes: the next window (its chrome and its Nova menus) and the next internal page that loads
-// (a New Tab, Settings) are served from it. The preload scripts, src/ and native code are never live: a bundle that
+// The next window (its chrome and its Nova menus) and the next internal page that loads (a New Tab, Settings) are
+// served from it; since 4.7.5 open windows and pages move onto it in place too, when it is safe (liveApply in main.js). The preload scripts, src/ and native code are never live: a bundle that
 // needs a newer Lumen (minShell) is skipped, and so is one older than the UI built into this Lumen (base).
 // Guard: a window whose chrome does not come up from a bundle (a load error, a crashed renderer, or no tabs drawn in
 // time) is reloaded once; a second failure marks the bundle bad and puts every new window back on the built-in UI.
 // Off in the Mac App Store build, when automatic updates are off, and in unpackaged runs unless LUMEN_LIVEUI_BASE
 // points at a test server.
+// 4.7.5: sooner. Lumen checks 5 s after launch, then every 10 minutes, and when one of its windows comes forward (at
+// most once every 2 minutes). A check is a conditional GET of the small manifest (If-None-Match / If-Modified-Since,
+// which GitHub's release CDN answers with 304 after its redirect), so an unchanged release costs one empty reply and
+// the zip is only fetched when the manifest names a bundle Lumen does not have. Applying is main's job
+// (liveApply() in src/main.js): open windows' chrome and open lumen:// pages reload in place when it is safe.
 const { app } = require('electron')
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto')
 
 const BUILTIN = path.join(__dirname, '..')
-const HOURS = 4
+const EVERY = () => +(process.env.LUMEN_LIVEUI_EVERY || 10 * 60e3)       // the steady check
+const NUDGE = () => +(process.env.LUMEN_LIVEUI_NUDGE || 2 * 60e3)        // a window came forward: at most this often
 let H = null, log = () => {}, enabled = () => true, onReady = () => {}
 let current = BUILTIN, ready = BUILTIN, readyId = '', currentId = ''
-let timer = null, checking = null, lastCheck = 0, lastResult = ''
+let timer = null, checking = null, lastCheck = 0, lastResult = '', checks = 0, fetches = 0, zips = 0
+let cond = { etag: '', modified: '', url: '' }   // the manifest's validators from the last check that came to a decision
 
 const dir = () => path.join(app.getPath('userData'), 'ui')
 const stateFile = () => path.join(dir(), 'live.json')
@@ -123,22 +130,46 @@ function prune(keep) {
   try { for (const e of fs.readdirSync(dir(), { withFileTypes: true })) if (e.isDirectory() && !keep.includes(e.name)) fs.rmSync(path.join(dir(), e.name), { recursive: true, force: true }) } catch {}
 }
 
-function fetchText(url) { return H.sh(H.curl, ['-sfL', '--proto', process.env.LUMEN_LIVEUI_BASE && !app.isPackaged ? '=http,https' : '=https', '--max-time', '20', url], { timeout: 25000 }) }
+const proto = () => process.env.LUMEN_LIVEUI_BASE && !app.isPackaged ? '=http,https' : '=https'
+// 4.7.5: the manifest, asked for only if it changed. curl follows GitHub's redirect to its CDN with the same headers;
+// the CDN answers 304 (no body) while the asset is the one we saw. Resolves { status: 304 } or { status: 200, body, etag, modified }
+async function fetchManifest(url) {
+  const tmp = path.join(dir(), 'manifest.part'); fs.mkdirSync(dir(), { recursive: true })
+  const args = ['-sfL', '--proto', proto(), '--max-time', '20', '-D', '-', '-o', tmp, '-w', '\n@@status %{http_code}\n']
+  if (cond.url === url && cond.etag) args.push('-H', 'If-None-Match: ' + cond.etag)
+  if (cond.url === url && cond.modified) args.push('-H', 'If-Modified-Since: ' + cond.modified)
+  try {
+    const out = await H.sh(H.curl, [...args, url], { timeout: 25000 })
+    const status = +((/@@status (\d+)/.exec(out) || [])[1] || 0)
+    if (status === 304) return { status }
+    // the last response's headers (after the redirect) carry the validators
+    const blocks = out.split(/\r?\n(?=HTTP\/)/), last = blocks[blocks.length - 1] || ''
+    const hv = n => ((new RegExp('^' + n + ':\\s*(.+)$', 'im').exec(last) || [])[1] || '').trim()
+    return { status, body: fs.readFileSync(tmp, 'utf8'), etag: hv('etag'), modified: hv('last-modified') }
+  } finally { try { fs.rmSync(tmp, { force: true }) } catch {} }
+}
 async function fetchFile(url, file) { await H.sh(H.curl, ['-sfL', '--proto', process.env.LUMEN_LIVEUI_BASE && !app.isPackaged ? '=http,https' : '=https', '--max-time', '180', '-o', file, url], { timeout: 190000 }); return fs.readFileSync(file) }
 
 async function runCheck() {
   lastCheck = Date.now()
   if (!allowed()) return (lastResult = 'off')
-  let m
-  try { m = JSON.parse(await fetchText(base() + '/ui-manifest.json')) } catch (e) { return (lastResult = 'no bundle') }
-  const why = fits(m); if (why) return (lastResult = why)
+  checks++
+  let m, r, url = base() + '/ui-manifest.json'
+  try { r = await fetchManifest(url) } catch (e) { return (lastResult = 'no bundle') }
+  if (r.status === 304) return (lastResult = 'unchanged')
+  fetches++
+  try { m = JSON.parse(r.body) } catch { return (lastResult = 'no bundle') }
+  // remember the validators once this manifest has had its answer (a failed download must be tried again next time)
+  const settle = res => { cond = { url, etag: r.etag || '', modified: r.modified || '' }; return (lastResult = res) }
+  const why = fits(m); if (why) return settle(why)
   const s = readState()
-  if (s.bad.includes(m.id)) return (lastResult = 'bad')
-  if (m.id === readyId) return (lastResult = 'current')
-  if (m.size > 30e6) return (lastResult = 'too big')
+  if (s.bad.includes(m.id)) return settle('bad')
+  if (m.id === readyId) return settle('current')
+  if (m.size > 30e6) return settle('too big')
   const tmp = path.join(dir(), 'download.zip')
   try {
     fs.mkdirSync(dir(), { recursive: true })
+    zips++
     const zip = await fetchFile(base() + '/ui-bundle.zip', tmp)
     const d = install(zip, m)
     const s2 = readState(); const prev = s2.active
@@ -147,17 +178,24 @@ async function runCheck() {
     ready = d; readyId = m.id
     log('live ui: bundle', m.id, 'ready (base', m.base + ', min shell', m.minShell + ', ' + m.files.length + ' files)')
     try { onReady(m) } catch {}
-    return (lastResult = 'ready')
+    return settle('ready')
   } catch (e) { log('live ui: bundle', m && m.id, 'refused:', e.message); return (lastResult = 'refused') }
   finally { try { fs.rmSync(tmp, { force: true }) } catch {} }
 }
 function check() { if (!checking) checking = runCheck().finally(() => { checking = null }); return checking }
+// 4.7.5: a Lumen window came forward (focus, or the app was activated): check, unless one ran in the last 2 minutes
+function nudge() {
+  if (!H || !allowed() || checking || Date.now() - lastCheck < NUDGE()) return null
+  return check().catch(() => {})
+}
 
 // ---- what the app asks
 // the root a new window's chrome, its Nova views, or a page that starts loading are served from: the newest
 // verified bundle from here on (a page already open keeps what it loaded)
 function adopt() { if (ready !== current) { current = ready; currentId = readyId } return current }
 function root() { return current }
+// the newest verified bundle (what a window or page would take now), or the built-in UI
+function latest() { return ready }
 const isLive = r => !!r && r !== BUILTIN
 const idOf = r => isLive(r) ? path.basename(r) : ''
 // the guard, per window: loading -> loaded, or failed (the window reloads it once, then markBad and the built-in UI).
@@ -169,16 +207,16 @@ function failed(r, why) { if (isLive(r)) log('live ui: the chrome from bundle', 
 function info() {
   const s = readState()
   let m = null; if (readyId) { try { m = JSON.parse(fs.readFileSync(path.join(ready, 'manifest.json'), 'utf8')) } catch {} }
-  return { on: allowed(), live: !!readyId, id: readyId, inUse: currentId, base: m ? m.base : '', built: m ? m.built : '', at: s.at || 0, lastCheck, lastResult, bad: s.bad.length }
+  return { on: allowed(), live: !!readyId, id: readyId, inUse: currentId, base: m ? m.base : '', built: m ? m.built : '', at: s.at || 0, lastCheck, lastResult, bad: s.bad.length, every: EVERY(), checks, fetches, zips }
 }
 
 function start(o = {}) {
   H = o.helpers || H; log = o.log || log; enabled = o.enabled || enabled; onReady = o.onReady || onReady
   try { const p = pick(); if (p) { ready = current = p.d; readyId = currentId = p.m.id; log('live ui: using bundle', p.m.id, '(base ' + p.m.base + ')') } } catch (e) { log('live ui: pick failed', e.message) }
   if (!H || timer) return
-  const first = +(process.env.LUMEN_LIVEUI_FIRST || 15000)
+  const first = +(process.env.LUMEN_LIVEUI_FIRST || 5000)
   setTimeout(() => check().catch(() => {}), first).unref?.()
-  timer = setInterval(() => check().catch(() => {}), HOURS * 3600e3); timer.unref?.()
+  timer = setInterval(() => check().catch(() => {}), EVERY()); timer.unref?.()
 }
 
-module.exports = { start, check, adopt, root, loading, loaded, failed, info, fits, unzip, install, verifyDir, okName, BUILTIN, isLive, markBad, __state: readState }
+module.exports = { start, check, nudge, latest, adopt, root, loading, loaded, failed, info, fits, unzip, install, verifyDir, okName, BUILTIN, isLive, markBad, __state: readState }

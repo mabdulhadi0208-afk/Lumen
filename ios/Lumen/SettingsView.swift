@@ -88,7 +88,6 @@ struct SettingsView: View {
                         SecureField("Anthropic API key", text: $apiKey)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .textContentType(.password)
                         Button("Save Key") {
                             let k = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !k.isEmpty else { return }

@@ -79,8 +79,6 @@ final class BrowserTab: NSObject, ObservableObject, Identifiable, WKUIDelegate, 
         }
     }
 
-    deinit { observers.forEach { $0.invalidate() } }
-
     var isNewTab: Bool { url == nil }
     var isSecure: Bool { url?.scheme?.lowercased() == "https" && hasOnlySecureContent }
 

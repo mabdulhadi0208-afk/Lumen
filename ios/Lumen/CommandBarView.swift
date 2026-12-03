@@ -110,7 +110,11 @@ struct CommandBarView: View {
         .background(Maison.background)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focused = true } }
+        .onAppear {
+            // The App Store screenshots show the list without the keyboard.
+            guard !ProcessInfo.processInfo.arguments.contains("-LumenShot") else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focused = true }
+        }
     }
 
     private func row(_ icon: String, _ title: String, _ detail: String) -> some View {

@@ -56,16 +56,16 @@ enum BlockerRules {
 
     static func rules(entries: [String], exceptions: [String]) -> [[String: Any]] {
         var rules: [[String: Any]] = entries.map { e in
-            ["trigger": ["url-filter": urlFilter(e), "load-type": ["third-party"]],
-             "action": ["type": "block"]]
+            ["trigger": ["url-filter": urlFilter(e), "load-type": ["third-party"]] as [String: Any],
+             "action": ["type": "block"]] as [String: Any]
         }
-        rules.append(["trigger": ["url-filter": ".*"],
-                      "action": ["type": "css-display-none", "selector": hiddenSelectors.joined(separator: ", ")]])
+        rules.append(["trigger": ["url-filter": ".*"] as [String: Any],
+                      "action": ["type": "css-display-none", "selector": hiddenSelectors.joined(separator: ", ")] as [String: Any]])
         let sites = Array(Set(exceptions.map { $0.lowercased() })).sorted()
         if !sites.isEmpty {
             // Last, so it switches off everything above on those sites.
-            rules.append(["trigger": ["url-filter": ".*", "if-top-url": sites.map(topURLPattern)],
-                          "action": ["type": "ignore-previous-rules"]])
+            rules.append(["trigger": ["url-filter": ".*", "if-top-url": sites.map(topURLPattern)] as [String: Any],
+                          "action": ["type": "ignore-previous-rules"] as [String: Any]])
         }
         return rules
     }

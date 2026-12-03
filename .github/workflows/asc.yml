@@ -241,20 +241,24 @@ jobs:
               await api('PATCH', `/v1/appStoreVersionLocalizations/${l.id}`, { type: 'appStoreVersionLocalizations', id: l.id, attributes })
               console.log(`listing (${l.attributes.locale}): filled ${Object.keys(attributes).join(', ')}`)
             }
-            // screenshots: upload store/<platform> pictures to any localization that has none for that display type
-            const SHOTS = { MAC_OS: { dir: 'docs/appstore/mac', type: 'APP_DESKTOP' } }[platform]
-            if (SHOTS) {
-              const fs = await import('node:fs')
-              const files = fs.existsSync(SHOTS.dir) ? fs.readdirSync(SHOTS.dir).filter(f => /\.(png|jpe?g)$/i.test(f)).sort() : []
-              for (const l of (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data) {
-                const sets = (await api('GET', `/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets?include=appScreenshots`)).data
-                let set = sets.find(x => x.attributes.screenshotDisplayType === SHOTS.type)
-                if (set && (set.relationships?.appScreenshots?.data || []).length) { console.log(`screenshots (${l.attributes.locale}): already there`); continue }
-                if (!files.length) { console.log(`::warning::no screenshots in ${SHOTS.dir}`); break }
-                if (!set) set = (await api('POST', '/v1/appScreenshotSets', { type: 'appScreenshotSets', attributes: { screenshotDisplayType: SHOTS.type },
+            // screenshots: docs/appstore/<device> is the truth; a set whose file names differ is replaced
+            const SHOTS = { MAC_OS: [{ dir: 'docs/appstore/mac', type: 'APP_DESKTOP' }],
+              IOS: [{ dir: 'docs/appstore/iphone', type: 'APP_IPHONE_67' }, { dir: 'docs/appstore/ipad', type: 'APP_IPAD_PRO_3GEN_129' }] }[platform]
+            const fs = await import('node:fs')
+            for (const l of (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data) {
+              const res = await api('GET', `/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets?include=appScreenshots&limit[appScreenshots]=50`)
+              const byId = Object.fromEntries((res.included || []).map(x => [x.id, x.attributes]))
+              for (const S of SHOTS) {
+                const files = fs.existsSync(S.dir) ? fs.readdirSync(S.dir).filter(f => /\.(png|jpe?g)$/i.test(f)).sort().slice(0, 10) : []
+                if (!files.length) { console.log(`::warning::no screenshots in ${S.dir}`); continue }
+                let set = res.data.find(x => x.attributes.screenshotDisplayType === S.type)
+                const have = (set?.relationships?.appScreenshots?.data || []).map(x => byId[x.id]?.fileName)
+                if (set && have.join('|') === files.join('|')) { console.log(`screenshots ${S.type} (${l.attributes.locale}): up to date`); continue }
+                if (set) for (const x of set.relationships?.appScreenshots?.data || []) await api('DELETE', `/v1/appScreenshots/${x.id}`)
+                else set = (await api('POST', '/v1/appScreenshotSets', { type: 'appScreenshotSets', attributes: { screenshotDisplayType: S.type },
                   relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: l.id } } } })).data
                 for (const f of files) {
-                  const buf = fs.readFileSync(`${SHOTS.dir}/${f}`)
+                  const buf = fs.readFileSync(`${S.dir}/${f}`)
                   const shot = (await api('POST', '/v1/appScreenshots', { type: 'appScreenshots', attributes: { fileName: f, fileSize: buf.length },
                     relationships: { appScreenshotSet: { data: { type: 'appScreenshotSets', id: set.id } } } })).data
                   for (const op of shot.attributes.uploadOperations) {
@@ -264,8 +268,8 @@ jobs:
                   }
                   await api('PATCH', `/v1/appScreenshots/${shot.id}`, { type: 'appScreenshots', id: shot.id,
                     attributes: { uploaded: true, sourceFileChecksum: crypto.createHash('md5').update(buf).digest('hex') } })
-                  console.log(`screenshots (${l.attributes.locale}): ${f} uploaded`)
                 }
+                console.log(`screenshots ${S.type} (${l.attributes.locale}): ${files.length} uploaded${have.length ? ', ' + have.length + ' old ones removed' : ''}`)
               }
             }
             if (env.NOTES) {

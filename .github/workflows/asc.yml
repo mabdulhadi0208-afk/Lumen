@@ -159,6 +159,8 @@ jobs:
                   const res = await soft('PATCH', `/v1/ageRatingDeclarations/${ar.id}`, { type: 'ageRatingDeclarations', id: ar.id, attributes })
                   const m = res.match(/attribute '(\w+)'\. Expected a (BOOLEAN|STRING)/)
                   if (m) { attributes[m[1]] = m[2] === 'BOOLEAN' ? false : 'NONE'; continue }
+                  const no = res.match(/attribute '(\w+)' cannot be set/)
+                  if (no) { delete attributes[no[1]]; continue }
                   console.log(`age rating (${Object.keys(attributes).length} answers): ${res}`); break
                 }
               }

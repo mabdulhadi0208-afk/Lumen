@@ -47,6 +47,9 @@ jobs:
       BUNDLE_ID: com.getlumen.info.lumen
       PRIVACY_URL: https://getlumen.info/privacy/
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: docs/appstore
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -152,7 +155,12 @@ jobs:
                     attributes[k] = k === 'contests' ? 'NONE' : false
                   } else attributes[k] = 'NONE'
                 }
-                if (Object.keys(attributes).length) console.log(`age rating (${Object.keys(attributes).length} answers): ` + await soft('PATCH', `/v1/ageRatingDeclarations/${ar.id}`, { type: 'ageRatingDeclarations', id: ar.id, attributes }))
+                for (let i = 0; i < 40 && Object.keys(attributes).length; i++) {
+                  const res = await soft('PATCH', `/v1/ageRatingDeclarations/${ar.id}`, { type: 'ageRatingDeclarations', id: ar.id, attributes })
+                  const m = res.match(/attribute '(\w+)'\. Expected a (BOOLEAN|STRING)/)
+                  if (m) { attributes[m[1]] = m[2] === 'BOOLEAN' ? false : 'NONE'; continue }
+                  console.log(`age rating (${Object.keys(attributes).length} answers): ${res}`); break
+                }
               }
             }
             // privacy policy URL on every app info localization that has none
@@ -214,6 +222,33 @@ jobs:
               if (!Object.keys(attributes).length) continue
               await api('PATCH', `/v1/appStoreVersionLocalizations/${l.id}`, { type: 'appStoreVersionLocalizations', id: l.id, attributes })
               console.log(`listing (${l.attributes.locale}): filled ${Object.keys(attributes).join(', ')}`)
+            }
+            // screenshots: upload store/<platform> pictures to any localization that has none for that display type
+            const SHOTS = { MAC_OS: { dir: 'docs/appstore/mac', type: 'APP_DESKTOP' } }[platform]
+            if (SHOTS) {
+              const fs = await import('node:fs')
+              const files = fs.existsSync(SHOTS.dir) ? fs.readdirSync(SHOTS.dir).filter(f => /\.(png|jpe?g)$/i.test(f)).sort() : []
+              for (const l of (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data) {
+                const sets = (await api('GET', `/v1/appStoreVersionLocalizations/${l.id}/appScreenshotSets?include=appScreenshots`)).data
+                let set = sets.find(x => x.attributes.screenshotDisplayType === SHOTS.type)
+                if (set && (set.relationships?.appScreenshots?.data || []).length) { console.log(`screenshots (${l.attributes.locale}): already there`); continue }
+                if (!files.length) { console.log(`::warning::no screenshots in ${SHOTS.dir}`); break }
+                if (!set) set = (await api('POST', '/v1/appScreenshotSets', { type: 'appScreenshotSets', attributes: { screenshotDisplayType: SHOTS.type },
+                  relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: l.id } } } })).data
+                for (const f of files) {
+                  const buf = fs.readFileSync(`${SHOTS.dir}/${f}`)
+                  const shot = (await api('POST', '/v1/appScreenshots', { type: 'appScreenshots', attributes: { fileName: f, fileSize: buf.length },
+                    relationships: { appScreenshotSet: { data: { type: 'appScreenshotSets', id: set.id } } } })).data
+                  for (const op of shot.attributes.uploadOperations) {
+                    const r = await fetch(op.url, { method: op.method, headers: Object.fromEntries(op.requestHeaders.map(h => [h.name, h.value])),
+                      body: buf.subarray(op.offset, op.offset + op.length) })
+                    if (!r.ok) { console.log(`::error::upload ${f} -> ${r.status}`); process.exit(1) }
+                  }
+                  await api('PATCH', `/v1/appScreenshots/${shot.id}`, { type: 'appScreenshots', id: shot.id,
+                    attributes: { uploaded: true, sourceFileChecksum: crypto.createHash('md5').update(buf).digest('hex') } })
+                  console.log(`screenshots (${l.attributes.locale}): ${f} uploaded`)
+                }
+              }
             }
             if (env.NOTES) {
               const locs = await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)

@@ -2,43 +2,112 @@ import SwiftUI
 
 struct TabGridView: View {
     @EnvironmentObject var browser: BrowserStore
-    @Binding var isPresented: Bool
+    @EnvironmentObject var chrome: ChromeState
+    @Environment(\.dismiss) private var dismiss
+    @State private var privateMode = false
+    @State private var confirmCloseAll = false
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: 14)]
+    private let columns = [GridItem(.adaptive(minimum: 160), spacing: 14)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: columns, spacing: 14) {
-                    ForEach(browser.tabs) { tab in
-                        TabCard(tab: tab, selected: tab.id == browser.current?.id) {
-                            browser.select(tab)
-                            isPresented = false
-                        } onClose: {
-                            withAnimation(Maison.spring) { browser.close(tab) }
+                let list = browser.tabs(private: privateMode)
+                if list.isEmpty {
+                    VStack(spacing: 10) {
+                        Text(privateMode ? "No private tabs" : "No tabs")
+                            .font(Maison.serif(34))
+                            .foregroundStyle(privateMode ? Maison.paper : Maison.text)
+                        Text(privateMode ? "Private tabs keep no history and forget their cookies when you close them."
+                                         : "Open a tab to start.")
+                            .font(Maison.ui(15))
+                            .foregroundStyle(privateMode ? Maison.paper.opacity(0.65) : Maison.muted)
+                            .multilineTextAlignment(.center)
+                        Button { newTab() } label: {
+                            Label(privateMode ? "New Private Tab" : "New Tab", systemImage: "plus")
+                                .font(Maison.ui(15, .semibold))
+                                .foregroundStyle(privateMode ? Maison.ink : Maison.background)
+                                .padding(.horizontal, 20).padding(.vertical, 12)
+                                .background(privateMode ? Maison.paper : Maison.text, in: Capsule())
                         }
-                        .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        .buttonStyle(SquishStyle())
+                        .padding(.top, 8)
                     }
+                    .padding(40)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 80)
+                } else {
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(list) { tab in
+                            TabCard(tab: tab, selected: tab.id == browser.current?.id) {
+                                browser.select(tab)
+                                Haptics.select()
+                                dismiss()
+                            } onClose: {
+                                withAnimation(Maison.spring) { browser.close(tab) }
+                                Haptics.tap()
+                            }
+                            .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        }
+                    }
+                    .padding(16)
                 }
-                .padding(16)
             }
-            .background(Maison.background)
-            .navigationTitle("Tabs")
+            .animation(Maison.spring, value: browser.tabs.map(\.id))
+            .background((privateMode ? Maison.privateBar : Maison.background).ignoresSafeArea())
+            .safeAreaInset(edge: .top) { modePicker }
+            .navigationTitle(privateMode ? "Private" : "Tabs")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(privateMode ? Maison.privateBar : Maison.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(privateMode ? .dark : nil, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        withAnimation(Maison.spring) { _ = browser.newTab() }
-                        isPresented = false
-                    } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("New tab")
+                    Button { newTab() } label: { Image(systemName: "plus") }
+                        .accessibilityLabel(privateMode ? "New private tab" : "New tab")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { isPresented = false }
+                    Menu {
+                        Button(role: .destructive) { confirmCloseAll = true } label: {
+                            Label(privateMode ? "Close All Private Tabs" : "Close All Tabs", systemImage: "xmark.square")
+                        }
+                    } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("More")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
                         .font(Maison.ui(16, .semibold))
                 }
             }
+            .confirmationDialog(privateMode ? "Close all private tabs?" : "Close all tabs?",
+                                isPresented: $confirmCloseAll, titleVisibility: .visible) {
+                Button("Close All", role: .destructive) {
+                    withAnimation(Maison.spring) { browser.closeAll(private: privateMode) }
+                    Haptics.tap()
+                    if !privateMode { dismiss() }
+                }
+            }
         }
+        .tint(privateMode ? Maison.paper : Maison.accent)
+        .onAppear { privateMode = browser.isPrivateMode }
+    }
+
+    private var modePicker: some View {
+        Picker("Mode", selection: $privateMode.animation(Maison.spring)) {
+            Text("Tabs \(browser.tabs(private: false).count)").tag(false)
+            Text("Private \(browser.tabs(private: true).count)").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 360)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(privateMode ? Maison.privateBar : Maison.background)
+        .onChange(of: privateMode) { _, _ in Haptics.select() }
+    }
+
+    private func newTab() {
+        chrome.openNewTab(browser, isPrivate: privateMode)
     }
 }
 
@@ -47,53 +116,76 @@ struct TabCard: View {
     let selected: Bool
     let onSelect: () -> Void
     let onClose: () -> Void
+    @State private var drag: CGFloat = 0
 
     var body: some View {
+        let dark = tab.isPrivate
         Button(action: onSelect) {
             VStack(alignment: .leading, spacing: 0) {
                 ZStack {
-                    Maison.surface
+                    (dark ? Maison.privateField : Maison.surface)
                     if let img = tab.snapshot {
                         Image(uiImage: img)
                             .resizable()
                             .scaledToFill()
+                            .frame(maxHeight: .infinity, alignment: .top)
                     } else {
-                        Text(tab.isNewTab ? "Lumen" : URLInput.display(tab.url))
-                            .font(Maison.serif(26))
-                            .foregroundStyle(Maison.muted)
-                            .lineLimit(1)
-                            .padding(10)
+                        VStack(spacing: 8) {
+                            Monogram(name: tab.isNewTab ? "L" : URLInput.display(tab.url), size: 44)
+                            Text(tab.isNewTab ? (dark ? "Private" : "New Tab") : URLInput.display(tab.url))
+                                .font(Maison.serif(22))
+                                .foregroundStyle(dark ? Maison.paper.opacity(0.7) : Maison.muted)
+                                .lineLimit(1)
+                        }
+                        .padding(10)
                     }
                 }
-                .frame(height: 180)
+                .frame(height: 190)
                 .clipped()
-                Maison.hairline.frame(height: 1)
-                Text(tab.displayTitle)
-                    .font(Maison.ui(13, .medium))
-                    .foregroundStyle(Maison.text)
-                    .lineLimit(1)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 9)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Maison.background)
+                (dark ? Color.white.opacity(0.1) : Maison.hairline).frame(height: 1)
+                HStack(spacing: 6) {
+                    if dark { Image(systemName: "eye.slash").font(.system(size: 10, weight: .semibold)) }
+                    Text(tab.displayTitle)
+                        .font(Maison.ui(13, .medium, relativeTo: .footnote))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(dark ? Maison.paper : Maison.text)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(dark ? Maison.privateBar : Maison.background)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(selected ? Maison.accent : Maison.hairline, lineWidth: selected ? 2 : 1)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(selected ? Maison.accent : (dark ? Color.white.opacity(0.12) : Maison.hairline),
+                            lineWidth: selected ? 2.5 : 1)
             )
             .overlay(alignment: .topTrailing) {
                 Button(action: onClose) {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .bold))
                         .foregroundStyle(Maison.paper)
-                        .frame(width: 24, height: 24)
-                        .background(Maison.ink.opacity(0.75), in: Circle())
+                        .frame(width: 26, height: 26)
+                        .background(Maison.ink.opacity(0.8), in: Circle())
+                        .frame(width: 44, height: 44)
                 }
-                .padding(8)
-                .accessibilityLabel("Close tab")
+                .accessibilityLabel("Close \(tab.displayTitle)")
             }
         }
         .buttonStyle(SquishStyle())
+        .offset(x: drag)
+        .opacity(1 - Double(min(abs(drag) / 240, 0.6)))
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onChanged { v in if abs(v.translation.width) > abs(v.translation.height) { drag = v.translation.width } }
+                .onEnded { v in
+                    if abs(v.translation.width) > 110 { onClose() } else { withAnimation(Maison.spring) { drag = 0 } }
+                }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(tab.displayTitle)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAction(named: "Close tab", onClose)
     }
 }

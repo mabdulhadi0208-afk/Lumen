@@ -44,3 +44,24 @@ final class URLInputTests: XCTestCase {
         XCTAssertEqual(URLInput.display(nil), "")
     }
 }
+
+final class URLInputMoreTests: XCTestCase {
+    func testEveryEngineBuildsASearch() {
+        for e in SearchEngine.allCases {
+            let u = URLInput.resolve("lumen browser", engine: e)
+            XCTAssertNotNil(u)
+            XCTAssertTrue(u!.absoluteString.hasPrefix(e.base))
+            XCTAssertTrue(u!.absoluteString.hasSuffix("lumen%20browser"))
+        }
+    }
+
+    func testPortsAndPaths() {
+        XCTAssertEqual(URLInput.resolve("example.com:8080/a", engine: .google)?.absoluteString, "https://example.com:8080/a")
+        XCTAssertEqual(URLInput.resolve("10.0.0.2:8000", engine: .google)?.absoluteString, "http://10.0.0.2:8000")
+    }
+
+    func testQuestionsAreSearches() {
+        XCTAssertTrue(URLInput.resolve("what is swift.org", engine: .google)!.absoluteString.contains("search?q="))
+        XCTAssertNil(URLInput.asAddress("http://"))
+    }
+}

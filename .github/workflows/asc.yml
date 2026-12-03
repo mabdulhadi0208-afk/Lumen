@@ -124,6 +124,37 @@ jobs:
               await api('PATCH', `/v1/builds/${b.id}`, { type: 'builds', id: b.id, attributes: { usesNonExemptEncryption: false } })
               console.log('export compliance: uses no non-exempt encryption')
             }
+            // content rights: Lumen ships no third-party content
+            if (!app.attributes.contentRightsDeclaration) {
+              await api('PATCH', `/v1/apps/${app.id}`, { type: 'apps', id: app.id, attributes: { contentRightsDeclaration: 'DOES_NOT_USE_THIRD_PARTY_CONTENT' } })
+              console.log('content rights: no third-party content')
+            }
+            const soft = async (method, path, data) => {
+              const r = await fetch('https://api.appstoreconnect.apple.com' + path, { method,
+                headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ data }) })
+              return r.ok ? 'set' : `not set, ${r.status} ${(await r.text()).slice(0, 400)}`
+            }
+            for (const info of (await api('GET', `/v1/apps/${app.id}/appInfos?include=primaryCategory`)).data) {
+              const st = info.attributes.state || info.attributes.appStoreState
+              if (['READY_FOR_DISTRIBUTION', 'READY_FOR_SALE'].includes(st)) continue
+              // category: Productivity, then Utilities
+              if (!info.relationships?.primaryCategory?.data) console.log('category: ' + await soft('PATCH', `/v1/appInfos/${info.id}`, { type: 'appInfos', id: info.id,
+                relationships: { primaryCategory: { data: { type: 'appCategories', id: 'PRODUCTIVITY' } }, secondaryCategory: { data: { type: 'appCategories', id: 'UTILITIES' } } } }))
+              // age rating: a browser is Unrestricted Web Access, nothing else; only empty answers are filled
+              const ar = (await api('GET', `/v1/appInfos/${info.id}/ageRatingDeclaration`)).data
+              if (ar) {
+                const attributes = {}
+                for (const [k, val] of Object.entries(ar.attributes)) {
+                  if (val !== null) continue
+                  if (k === 'unrestrictedWebAccess') attributes[k] = true
+                  else if (['gambling', 'lootBox', 'contests', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'userGeneratedContent', 'advertising', 'healthOrWellnessTopics', 'seventeenPlus', 'kidsAgeBand', 'koreaAgeRatingOverride', 'ageRatingOverride'].includes(k)) {
+                    if (['kidsAgeBand', 'koreaAgeRatingOverride', 'ageRatingOverride'].includes(k)) continue
+                    attributes[k] = k === 'contests' ? 'NONE' : false
+                  } else attributes[k] = 'NONE'
+                }
+                if (Object.keys(attributes).length) console.log(`age rating (${Object.keys(attributes).length} answers): ` + await soft('PATCH', `/v1/ageRatingDeclarations/${ar.id}`, { type: 'ageRatingDeclarations', id: ar.id, attributes }))
+              }
+            }
             // privacy policy URL on every app info localization that has none
             for (const info of (await api('GET', `/v1/apps/${app.id}/appInfos`)).data) {
               for (const l of (await api('GET', `/v1/appInfos/${info.id}/appInfoLocalizations`)).data) {

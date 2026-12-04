@@ -192,6 +192,25 @@ jobs:
                 console.log(`privacy policy URL (${l.attributes.locale}, ${info.attributes.state || info.attributes.appStoreState}): ${r.ok ? 'set' : 'not set, ' + r.status}`)
               }
             }
+            // copyright and App Review contact: copy from another version of this app that has them (the owner fills them once)
+            const all = await versions()
+            if (!v.attributes.copyright) {
+              const c = all.find(x => x.attributes.copyright)?.attributes.copyright
+              if (c) { await api('PATCH', `/v1/appStoreVersions/${v.id}`, { type: 'appStoreVersions', id: v.id, attributes: { copyright: c } }); console.log('copyright: copied') }
+            }
+            const detailOf = async x => (await fetch('https://api.appstoreconnect.apple.com' + `/v1/appStoreVersions/${x.id}/appStoreReviewDetail`,
+              { headers: { Authorization: 'Bearer ' + token() } }).then(r => r.ok ? r.json() : null))?.data
+            if (!(await detailOf(v))) {
+              let src = null
+              for (const x of all) if (x.id !== v.id && (src = await detailOf(x))) break
+              if (src) {
+                const keep = ['contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail', 'demoAccountRequired', 'notes']
+                const attributes = Object.fromEntries(keep.filter(k => src.attributes[k] != null).map(k => [k, src.attributes[k]]))
+                await api('POST', '/v1/appStoreReviewDetails', { type: 'appStoreReviewDetails', attributes,
+                  relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: v.id } } } })
+                console.log('App Review contact: copied')
+              }
+            }
             // fill any empty store listing field of this version (never overwrites what is already there)
             const LISTING = {
               MAC_OS: {

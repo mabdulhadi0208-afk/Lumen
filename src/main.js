@@ -12,6 +12,7 @@ const Sync = require('./sync')
 const Importer = require('./importer')
 const Updater = require('./updater')
 const IS_MAS = require('./mas')   // Mac App Store build: no self-updater, no links to apps from outside the store
+const Tips = require('./tips')   // 4.7.6: the tip jar, Mac App Store build only (StoreKit consumables)
 const Fido = require('./fido')
 const ICloudPw = require('./icloudpw')   // 4.7.2: iCloud Passwords, built in and on (src/nativemsg.js talks to macOS)
 const NativeMsg = require('./nativemsg')
@@ -3007,7 +3008,12 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
   try {
     switch (action) {
       case 'aiSetKey': { const k = String(a[0] || '').trim(); if (!k) return { ok: true, ready: AI.setKey('') }; const v = await AI.validate(k); if (v.ok || (a[1] && v.kind === 'offline')) AI.setKey(k); return { ...v, ready: AI.ready() } }
-      case 'aiStatus': return { ready: AI.ready(), tier: AI.tier() }
+      case 'aiStatus': return { ready: AI.ready(), tier: AI.tier(), legacyFree: AI.legacyFree() }
+      // 4.7.6: the tip jar (Mac App Store build only; outside it every call answers { mas: false } and buys nothing)
+      case 'tips': return IS_MAS ? Tips.getState() : { mas: false }
+      case 'tipBuy': return IS_MAS ? Tips.purchase(String(a[0] || '')) : { mas: false }
+      case 'tipRetry': return IS_MAS ? Tips.load(true) : { mas: false }
+      case 'tipDone': return IS_MAS ? Tips.dismiss() : { mas: false }
       case 'settings': return { settings: publicSettings(), engines: Object.fromEntries(Object.entries(SEARCH).map(([k, v]) => [k, v.name])), version: app.getVersion(), platform: process.platform, mas: IS_MAS }
       case 'setSetting': return setSetting(a[0], a[1])
       case 'topSites': return D.topSites(8)
@@ -3666,6 +3672,10 @@ process.on('unhandledRejection', err => { console.error('unhandled', err); log('
 app.whenReady().then(async () => {
   nativeTheme.themeSource = D.settings.get('theme') || 'system'
   Nova.configure({ accent: () => D.settings.get('accent'), motion: () => D.settings.get('motion'), sounds: () => D.settings.get('uiSounds') !== false, dark: () => nativeTheme.shouldUseDarkColors, log })
+  // 4.7.6: the tip jar listens to StoreKit before any window, so a transaction left from last time is finished at once
+  Tips.init({ onChange: s => sendLumenPages('lumen:tips', s) })
+  // 4.7.6: anyone who already has a Claude key keeps Lumen AI free for good (src/ai.js, markLegacyFree)
+  if (AI.ready()) AI.markLegacyFree()
   // 4.7.0: live UI updates, before the first window so a verified bundle from last time serves it
   LiveUI.start({ helpers: Updater.helpers, log, enabled: () => !IS_MAS && !Updater.MAS && D.settings.get('autoUpdate') !== false, onReady: () => liveReady() })
   app.userAgentFallback = chromeUA(app.userAgentFallback)
@@ -3713,4 +3723,4 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __tips: Tips, __ai: AI, __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

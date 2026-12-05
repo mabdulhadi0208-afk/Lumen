@@ -1,0 +1,78 @@
+/* =====================================================================
+   Lumen 4.7.6 for the lumen:// pages. Linked after pages/maison463.css.
+   Support Lumen, the tip jar (Settings, About Lumen; Mac App Store build only), and the free-for-good line under
+   Lumen AI. Maison: paper, hairlines, the serif for prices and the thank-you, one accent on small details only.
+   Only transform and opacity animate; the spinner is the one loop, and only while the App Store sheet is up.
+   ===================================================================== */
+.tipjar { padding: 26px 26px 18px !important; display: flex; flex-direction: column; gap: 18px; scroll-margin: 90px; }
+.tipjar .tj-top { display: flex; align-items: flex-start; gap: 18px; }
+.tipjar .tj-mark { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--m-fg);
+  box-shadow: inset 0 0 0 1px var(--m-line2); background: var(--m-bg2); }
+.tipjar .tj-mark svg { width: 40px; height: 40px; }
+.tipjar .tj-mark .tj-coin { stroke: var(--accent); }
+.tipjar .tj-kick { font: 600 10.5px/1 var(--font); letter-spacing: .14em; color: var(--m-fg3); margin: 6px 0 10px; }
+.tipjar .tj-top h3 { display: block !important; margin: 0 0 10px !important; padding: 0 !important; font-size: 38px !important; line-height: 1.02 !important; }
+.tipjar .tj-top h3::before, .tipjar .tj-top h3::after { display: none !important; content: none !important; }
+.tipjar .tj-lead { margin: 0; max-width: 62ch; font: 400 14px/1.55 var(--font); color: var(--m-fg2); }
+
+/* the three tips: tall paper tiles, the store's price in the serif, the flow fills the whole tile */
+.tipjar .tj-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.tipjar .btn.tipb { display: flex !important; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0;
+  height: auto !important; min-height: 132px; padding: 16px 18px 15px !important; border-radius: 10px !important; text-align: left; white-space: normal;
+  box-shadow: inset 0 0 0 1px var(--m-line2) !important; cursor: pointer; }
+.tipjar .btn.tipb::before { width: 320% !important; }
+.tipjar .tb-size { font: 600 10.5px/1 var(--font); letter-spacing: .14em; text-transform: uppercase; color: var(--m-fg3); }
+.tipjar .tb-price { font: 400 40px/1 var(--display); letter-spacing: -.01em; color: var(--m-fg); margin: 16px 0 10px; font-variant-numeric: lining-nums; }
+.tipjar .tb-line { display: flex; align-items: center; gap: 8px; margin-top: auto; font: 400 12.5px/1.35 var(--font); color: var(--m-fg2); }
+.tipjar .btn.tipb:hover .tb-size, .tipjar .btn.tipb:hover .tb-line { opacity: .86; }
+.tipjar .btn.tipb:active { transform: scale(.98); }
+.tipjar .btn.tipb:focus-visible { outline: 0; box-shadow: inset 0 0 0 1.5px var(--m-fg) !important; }
+
+/* pending: the tile you picked keeps its place with an accent hairline and a small spinner; the others step back */
+.tipjar[data-state="pending"] .btn.tipb { cursor: default; }
+.tipjar[data-state="pending"] .btn.tipb:not(.is-pending) { opacity: .42; pointer-events: none; }
+.tipjar .btn.tipb.is-pending { pointer-events: none; box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
+.tipjar .tj-spin { flex: none; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
+  border: 1.5px solid color-mix(in srgb, var(--m-fg) 16%, transparent); border-top-color: var(--accent); animation: tjSpin .8s linear infinite; }
+@keyframes tjSpin { to { transform: rotate(360deg); } }
+
+/* loading: three quiet placeholders the size of the tiles */
+.tipjar .tj-ph { min-height: 132px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--m-line); padding: 16px 18px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; }
+.tipjar .tj-ph i { display: block; height: 9px; width: 42%; border-radius: 5px; background: var(--m-line); animation: tjPulse 1.4s ease-in-out infinite alternate; }
+.tipjar .tj-ph i:nth-child(2) { height: 30px; width: 58%; }
+.tipjar .tj-ph i:nth-child(3) { width: 74%; margin-top: auto; }
+@keyframes tjPulse { from { opacity: .55; } to { opacity: 1; } }
+
+.tipjar .tj-note { font: 400 12.5px/1.4 var(--font); color: var(--m-fg3); margin-top: -4px; }
+
+/* thanks, failed, not available: one calm panel in place of the tiles */
+.tipjar .tj-panel { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--m-line2); background: var(--m-bg2); }
+.tipjar .tj-panel b { display: block; font: 600 14px/1.3 var(--font); color: var(--m-fg); }
+.tipjar .tj-panel p { margin: 4px 0 0; font: 400 13px/1.5 var(--font); color: var(--m-fg2); }
+.tipjar .tj-panel .btn { flex: none; }
+.tipjar .tj-ok { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.tipjar .tj-ok svg { width: 20px; height: 20px; }
+.tipjar .tj-ok.off { background: transparent; color: var(--m-fg2); box-shadow: inset 0 0 0 1px var(--m-line2); }
+.tipjar .tj-thanks .tj-big { font: 400 34px/1.05 var(--display) !important; letter-spacing: 0; }
+.tipjar .tj-thanks .tj-ok { animation: tjPop .62s var(--flow-ease, cubic-bezier(.2, .8, .2, 1)) both; }
+
+/* a new state slides in: transform and opacity only */
+.tipjar.tj-swap .tj-tiers, .tipjar.tj-swap .tj-panel, .tipjar.tj-swap .tj-note { animation: tjIn .42s var(--flow-ease, cubic-bezier(.2, .8, .2, 1)) both; }
+@keyframes tjIn { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+@keyframes tjPop { 0% { opacity: 0; transform: scale(.6); } 60% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); } }
+
+.tipjar .tj-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 18px; padding-top: 14px; border-top: 1px solid var(--m-line);
+  font: 400 12px/1.4 var(--font); color: var(--m-fg3); }
+.tipjar .tj-count { display: inline-flex; align-items: center; gap: 8px; color: var(--m-fg2); }
+.tipjar .tj-count i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.tipjar.flash { box-shadow: inset 0 0 0 1.5px var(--accent) !important; }
+
+@media (max-width: 760px) { .tipjar .tj-tiers { grid-template-columns: 1fr; } .tipjar .btn.tipb, .tipjar .tj-ph { min-height: 0; } .tipjar .tb-price { margin: 10px 0 6px; } }
+body[data-motion="off"] .tipjar *, body[data-motion="off"] .tipjar { animation: none !important; }
+body[data-motion="off"] .tipjar .tj-spin { animation: tjSpin .8s linear infinite !important; }
+@media (prefers-reduced-motion: reduce) { .tipjar.tj-swap *, .tipjar .tj-ok, .tipjar .tj-ph i { animation: none !important; } }
+
+/* Lumen AI: the free-for-good line, quiet, under the key status */
+.ai4-free { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; font: 500 13px/1.4 var(--font); color: var(--m-fg2); }
+.ai4-free-ic { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.ai4-free-ic svg { width: 12px; height: 12px; }

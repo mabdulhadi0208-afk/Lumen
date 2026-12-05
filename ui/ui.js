@@ -1830,6 +1830,8 @@ addEventListener('keydown', e => {
   updateState = init.update || {}
   // Mac App Store build: the App Store updates Lumen and the store build links to no outside downloads
   if (init.mas) { document.documentElement.dataset.mas = '1'; for (const t of ['Get Koi', 'Check for Updates']) { const i = COMMANDS.findIndex(c => c.t === t); if (i >= 0) COMMANDS.splice(i, 1) } }
+  // 4.7.6: the tip jar lives in the Mac App Store build only; anywhere else nothing about tips appears
+  if (init.mas && !COMMANDS.some(c => c.t === 'Support Lumen')) COMMANDS.push({ t: 'Support Lumen', k: ['support', 'tip', 'tip jar', 'donate', 'thank'], i: 'sparkle', run: () => api.do('openPage', 'settings/about#support') })
   setUpdateButton(init.updateButton)
   applySettings(init.settings)
   sidebarW = init.settings.sidebarWidth || 248

@@ -66,10 +66,13 @@ if (location.protocol === 'lumen:') {
   ipcRenderer.on('lumen:settings', (e, s) => settingsListeners.forEach(fn => fn(s)))
   const icloudListeners = new Set()
   ipcRenderer.on('lumen:icloud', (e, s) => icloudListeners.forEach(fn => fn(s)))
+  const tipsListeners = new Set()   // 4.7.6: the tip jar's state (Mac App Store build only)
+  ipcRenderer.on('lumen:tips', (e, s) => tipsListeners.forEach(fn => fn(s)))
   contextBridge.exposeInMainWorld('lumen', {
     invoke: (action, ...args) => ipcRenderer.invoke('lumen', action, ...args),
     onSettings: fn => { settingsListeners.add(fn) },
     onIcloud: fn => { icloudListeners.add(fn) },
+    onTips: fn => { tipsListeners.add(fn) },
   })
 } else if ((/^https?:$/.test(location.protocol) || (location.protocol === 'about:' && /^https?:/.test(self.origin))) && window !== window.top) {
   // 4.4.23: an iframe (Lumen runs in every frame now) only gets the WebAuthn answers; everything else stays in the top page

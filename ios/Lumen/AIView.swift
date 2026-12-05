@@ -157,6 +157,7 @@ struct AIView: View {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, asking == nil else { return }
         guard let key = Keychain.read() else { error = LumenAI.AIError.noKey.errorDescription; return }
+        AIEntitlement.shared.grant()
         question = ""
         error = nil
         answer = ""

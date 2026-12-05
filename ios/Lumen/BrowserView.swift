@@ -4,7 +4,7 @@ import WebKit
 /// What the chrome is showing on top of the page.
 final class ChromeState: ObservableObject {
     enum Sheet: String, Identifiable {
-        case tabs, settings, library, command, reader, ai
+        case tabs, settings, library, command, reader, ai, tips
         var id: String { rawValue }
     }
 
@@ -122,6 +122,7 @@ struct BrowserView: View {
             if let tab = browser.current { ReaderView(tab: tab) }
         case .ai:
             if let tab = browser.current { AIView(tab: tab) }
+        case .tips: TipJarView()
         }
     }
 
@@ -152,6 +153,7 @@ struct BrowserView: View {
             case "reader": chrome.present(.reader)
             case "library": chrome.showLibrary(.bookmarks)
             case "command": chrome.present(.command)
+            case "tips": chrome.present(.tips)
             case "private":
                 let t = browser.newTab(isPrivate: true)
                 if let u = args.drop(while: { $0 != "-LumenShotURL" }).dropFirst().first, let url = URL(string: u) {

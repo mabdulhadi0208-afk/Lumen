@@ -45,6 +45,62 @@ iPad), back and forward swipes, pull to refresh, Share, the New Tab (clock, gree
   extractor (also run for real in a WKWebView), the blocker rules (also compiled by WebKit), Lumen AI's request and
   stream parsing, and download file names.
 
+## 1.2
+
+- Support Lumen, a tip jar with StoreKit 2 (`TipJar.swift`, `TipJarView.swift`). Three consumables:
+  `com.getlumen.info.lumen.tip.small` (Small tip, 1.99 USD tier), `com.getlumen.info.lumen.tip.medium` (Medium tip,
+  4.99 USD tier) and `com.getlumen.info.lumen.tip.large` (Large tip, 9.99 USD tier). Settings, Support Lumen and the
+  Support Lumen command in the command bar open the sheet. Prices are always StoreKit's localized `displayPrice`.
+  States: loading, not available (a calm Try Again), buying, pending (Ask to Buy), failed, cancelled (quietly back to
+  the list) and a thank-you. Tips unlock nothing. The number of tips is kept on the device (`tipCount` in
+  UserDefaults) and Settings says "Thank you for supporting Lumen." once there is one. Every transaction is finished,
+  and `Transaction.updates` is listened to from launch (Ask to Buy approvals and unfinished transactions).
+- `Lumen.storekit`: the three tips for local testing. XcodeGen wires it to the scheme's Run action
+  (`storeKitConfiguration`), so Run in Xcode buys from it without App Store Connect.
+- The Lumen AI free-for-good flag (`AIEntitlement.swift`), for a future paid built-in AI. See below.
+- `-LumenShot tips` opens the tip sheet for the in-app purchase review screenshot (`iphone-light-7-tips`). In
+  screenshot runs the tips come from `ShowcaseTipBackend` (US prices) instead of the App Store.
+- Unit tests: the tip jar's product ids, price ordering and state machine against a fake store (`TipStoreBackend`),
+  the StoreKit configuration file, and the AI flag's grant, merge, heal and never-revoke rules with in-memory stores.
+
+### Lumen AI stays free, for good: `aiLegacyFree`
+
+The owner's promise: everyone who unlocked Lumen AI for free before a paid built-in AI arrives keeps it free.
+
+- `AIEntitlement.shared.legacyFree` is set the first time someone saves an Anthropic key or asks Lumen AI something,
+  and at launch (and whenever Lumen comes forward) for anyone who already has a key saved, which covers everyone
+  coming from 1.1. It is never cleared, also not when the key is removed or Lumen AI is turned off.
+- It is stored twice: in the Keychain on the device (service `com.getlumen.info.lumen.entitlement`, account
+  `aiLegacyFree`, the value `granted <seconds since 1970>`) and in iCloud key-value storage (`aiLegacyFree` = true,
+  `aiLegacyFreeSince` = seconds since 1970), so it survives a reinstall and reaches the person's other devices. The
+  earliest date found anywhere is the grant date (`grantedAt`) and is written back to any store missing it.
+- Settings, Lumen AI shows "Lumen AI stays free for you, for good." when it is set. Nothing else changes in 1.2.
+
+How a future paid AI must honour it:
+
+1. Before showing any paywall, call `AIEntitlement.shared.refresh()` (and `NSUbiquitousKeyValueStore.default
+   .synchronize()`), then check `legacyFree`. If it is true, Lumen AI is fully unlocked, with no purchase, trial
+   limit or upsell, for good. Never remove the flag or add an expiry.
+2. Grant it before the paid AI ships to anyone who qualifies: keep `check { Keychain.read() != nil }` at launch and
+   `grant()` on key save and on use, so an update that brings the paywall still grants first, then checks.
+3. As a second check, use `AppTransaction.shared`: if its `originalAppVersion` (the build number,
+   `CFBundleVersion`, of the first copy the person got) is older than the build of the paid AI release, treat them as
+   a legacy user too, and call `grant()` so the flag is written. iCloud being off or the Keychain being wiped then
+   cannot lose the promise.
+4. Keep the paid entitlement and `aiLegacyFree` separate: a refund or an expired subscription never touches the flag.
+
+App Store Connect for 1.2:
+
+- In-App Purchases: create the three consumables above (Reference Name and Display Name as listed, a short
+  description such as "A tip that keeps Lumen going. It unlocks nothing."), the price tiers, and the review screenshot
+  (`iphone-light-7-tips` from the screenshots run). Add them to the 1.2 version before submitting it.
+- iCloud: the app now has the `com.apple.developer.ubiquity-kvstore-identifier` entitlement. On
+  developer.apple.com, Identifiers, `com.getlumen.info.lumen`, turn on iCloud (no containers are needed for key-value
+  storage), then regenerate the iOS App Store profile and update `APPLE_IOS_PROVISIONPROFILE`. Without that the
+  upload's export fails because the profile lacks the entitlement.
+- App Privacy stays Data Not Collected: tips are handled by Apple, and the flag never leaves the person's devices
+  and iCloud.
+
 ## Owner checklist
 
 1. App Store Connect, Apps, New App: platform iOS, name Lumen, bundle ID `com.getlumen.info.lumen`, SKU `lumen-ios`.

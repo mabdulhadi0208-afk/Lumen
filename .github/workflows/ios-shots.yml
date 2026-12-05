@@ -75,6 +75,10 @@ jobs:
             scene "$SIM" "$TAG-dark-3-private" dark private '()'
             scene "$SIM" "$TAG-dark-4-command" dark command '("https://getlumen.info/")' 18
             scene "$SIM" "$TAG-dark-5-page" dark none "$WIKI" 18
+            if [ "$TAG" = iphone ]; then
+              # The tip sheet, for the in-app purchase review (1.2).
+              scene "$SIM" "$TAG-light-7-tips" light tips '()'
+            fi
             xcrun simctl shutdown "$SIM" || true
           }
           xcrun simctl list devices available | grep -E "iPhone|iPad" | head -40

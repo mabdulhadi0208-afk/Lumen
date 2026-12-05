@@ -55,7 +55,7 @@ final class TipJar: ObservableObject {
         case idle, loading, ready, unavailable, purchasing(String), pending, thanked, failed
     }
 
-    static let countKey = "tipCount"
+    nonisolated static let countKey = "tipCount"
 
     static let shared: TipJar = {
         // The App Store screenshots show the sheet with the tips in place, without reaching the App Store.

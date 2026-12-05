@@ -21,8 +21,8 @@ protocol LegacyGrantStore: AnyObject {
 
 @MainActor
 final class AIEntitlement: ObservableObject {
-    static let flagKey = "aiLegacyFree"
-    static let sinceKey = "aiLegacyFreeSince"
+    nonisolated static let flagKey = "aiLegacyFree"
+    nonisolated static let sinceKey = "aiLegacyFreeSince"
 
     static let shared = AIEntitlement(stores: [KeychainGrantStore(), KeyValueGrantStore(NSUbiquitousKeyValueStore.default)],
                                       observeCloud: true)

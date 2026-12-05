@@ -36,9 +36,9 @@ final class TipJarTests: XCTestCase {
         UserDefaults().removePersistentDomain(forName: suite)
     }
 
-    private static let small = TipProduct(id: TipID.small, displayName: "Small tip", displayPrice: "1,99 EUR", price: Decimal(string: "1.99")!)
-    private static let medium = TipProduct(id: TipID.medium, displayName: "Medium tip", displayPrice: "4,99 EUR", price: Decimal(string: "4.99")!)
-    private static let large = TipProduct(id: TipID.large, displayName: "Large tip", displayPrice: "9,99 EUR", price: Decimal(string: "9.99")!)
+    nonisolated private static let small = TipProduct(id: TipID.small, displayName: "Small tip", displayPrice: "1,99 EUR", price: Decimal(string: "1.99")!)
+    nonisolated private static let medium = TipProduct(id: TipID.medium, displayName: "Medium tip", displayPrice: "4,99 EUR", price: Decimal(string: "4.99")!)
+    nonisolated private static let large = TipProduct(id: TipID.large, displayName: "Large tip", displayPrice: "9,99 EUR", price: Decimal(string: "9.99")!)
 
     private func jar(_ products: [TipProduct] = [large, small, medium]) -> (TipJar, FakeTipBackend) {
         let b = FakeTipBackend()

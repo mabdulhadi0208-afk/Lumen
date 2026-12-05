@@ -55,13 +55,20 @@ iPad), back and forward swipes, pull to refresh, Share, the New Tab (clock, gree
   the list) and a thank-you. Tips unlock nothing. The number of tips is kept on the device (`tipCount` in
   UserDefaults) and Settings says "Thank you for supporting Lumen." once there is one. Every transaction is finished,
   and `Transaction.updates` is listened to from launch (Ask to Buy approvals and unfinished transactions).
+- iPhone Duo (the foldable, iOS 27): unfolded, Lumen uses the wide layout (top bar and tab strip, as on iPad).
+  The inner screen is about 549 pt wide but keeps a compact size class, so the layout follows the window's size
+  inside the safe area (`LayoutRule` in `Layout.swift`: regular width, or at least 500 x 600 pt), not only the size
+  class. It switches live as the device folds and unfolds, with no tab state lost (the tab screen keeps its identity);
+  the folded outer screen and iPhones in landscape keep the phone layout. The paper runs under the camera strip on
+  the right edge; no control sits there. The keyboard never flips the layout.
 - `Lumen.storekit`: the three tips for local testing. XcodeGen wires it to the scheme's Run action
   (`storeKitConfiguration`), so Run in Xcode buys from it without App Store Connect.
 - The Lumen AI free-for-good flag (`AIEntitlement.swift`), for a future paid built-in AI. See below.
 - `-LumenShot tips` opens the tip sheet for the in-app purchase review screenshot (`iphone-light-7-tips`). In
   screenshot runs the tips come from `ShowcaseTipBackend` (US prices) instead of the App Store.
 - Unit tests: the tip jar's product ids, price ordering and state machine against a fake store (`TipStoreBackend`),
-  the StoreKit configuration file, and the AI flag's grant, merge, heal and never-revoke rules with in-memory stores.
+  the StoreKit configuration file, the AI flag's grant, merge, heal and never-revoke rules with in-memory stores,
+  and the wide-layout decision (iPad, iPhone, iPhone Duo folded and unfolded).
 
 ### Lumen AI stays free, for good: `aiLegacyFree`
 

@@ -14,6 +14,10 @@ struct LumenApp: App {
         _settings = StateObject(wrappedValue: s)
         _library = StateObject(wrappedValue: l)
         _browser = StateObject(wrappedValue: BrowserStore(library: l, settings: s))
+        // Tips: finish every transaction, also ones that complete while Lumen is closed (Ask to Buy).
+        TipJar.shared.listenForTransactions()
+        // Lumen AI stays free for good for anyone who already has a key (1.1) or uses it.
+        AIEntitlement.shared.check { Keychain.read() != nil }
     }
 
     var body: some Scene {
@@ -29,6 +33,9 @@ struct LumenApp: App {
                 .tint(Maison.accent)
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active, !AIEntitlement.shared.legacyFree {
+                AIEntitlement.shared.check { Keychain.read() != nil }
+            }
             if phase == .background {
                 browser.save()
                 library.flush()

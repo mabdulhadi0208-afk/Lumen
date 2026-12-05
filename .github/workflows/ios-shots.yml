@@ -75,11 +75,42 @@ jobs:
             scene "$SIM" "$TAG-dark-3-private" dark private '()'
             scene "$SIM" "$TAG-dark-4-command" dark command '("https://getlumen.info/")' 18
             scene "$SIM" "$TAG-dark-5-page" dark none "$WIKI" 18
+            if [ "$TAG" = iphone ]; then
+              # The tip sheet, for the in-app purchase review (1.2).
+              scene "$SIM" "$TAG-light-7-tips" light tips '()'
+            fi
             xcrun simctl shutdown "$SIM" || true
           }
           xcrun simctl list devices available | grep -E "iPhone|iPad" | head -40
           run_device "$(pick 'iPhone 16 Pro Max' 'iPhone 17 Pro Max' 'iPhone 15 Pro Max')" iphone
           run_device "$(pick 'iPad Pro 13-inch (M4)' 'iPad Pro 13-inch (M5)' 'iPad Pro (12.9-inch) (6th generation)')" ipad
+          # iPhone Duo (the foldable, iOS 27): only when this runner's Xcode has the device type.
+          echo "---- device types ----"
+          xcrun simctl list devicetypes | grep -E "iPhone" | tail -12
+          DUO_TYPE=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo' | head -1 || true)
+          if [ -n "$DUO_TYPE" ]; then
+            RT=$(xcrun simctl list runtimes available -j | python3 -c '
+          import json, sys
+          rts = [r for r in json.load(sys.stdin)["runtimes"] if r.get("platform") == "iOS" and r.get("isAvailable")]
+          rts.sort(key=lambda r: [int(x) for x in r["version"].split(".")])
+          print(rts[-1]["identifier"] if rts else "")
+          ')
+            DUO=$(xcrun simctl create "Lumen Duo" "$DUO_TYPE" "$RT" 2>/dev/null || true)
+            if [ -n "$DUO" ]; then
+              xcrun simctl boot "$DUO" 2>/dev/null || true
+              xcrun simctl bootstatus "$DUO" -b
+              xcrun simctl status_bar "$DUO" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+              xcrun simctl install "$DUO" "$APP"
+              scene "$DUO" duo-light-1-newtab light newtab '()'
+              scene "$DUO" duo-light-2-page light none '("https://en.wikipedia.org/wiki/Aurora")' 18
+              scene "$DUO" duo-dark-3-tabs dark tabs '("https://en.wikipedia.org/wiki/Aurora", "https://news.ycombinator.com/", "https://getlumen.info/")' 22
+              xcrun simctl shutdown "$DUO" || true
+            else
+              echo "iPhone Duo: could not create a simulator with runtime $RT"
+            fi
+          else
+            echo "iPhone Duo: this runner has no iPhone Duo device type, so there are no Duo screenshots"
+          fi
           ls -la shots
 
       - uses: actions/upload-artifact@v4

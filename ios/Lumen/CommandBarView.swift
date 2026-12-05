@@ -53,6 +53,7 @@ struct CommandBarView: View {
                 browser.close(tab)
             })
         }
+        list.append(Action(title: "Support Lumen", icon: "heart", keys: "") { chrome.present(.tips) })
         list.append(Action(title: "Settings", icon: "gearshape", keys: "Cmd ,") { chrome.present(.settings) })
         return list
     }

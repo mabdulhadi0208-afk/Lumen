@@ -11,9 +11,12 @@ struct SettingsView: View {
     @State private var note: String?
     @State private var apiKey = ""
     @State private var hasKey = Keychain.read() != nil
+    @State private var showTips = false
+    @ObservedObject private var tips: TipJar = .shared
+    @ObservedObject private var aiAccess: AIEntitlement = .shared
 
     private var version: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.1"
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2"
         let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
         return "\(v) (\(b))"
     }
@@ -92,6 +95,7 @@ struct SettingsView: View {
                             let k = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
                             guard !k.isEmpty else { return }
                             hasKey = Keychain.save(k)
+                            if hasKey { aiAccess.grant() }
                             apiKey = ""
                         }
                         .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -100,7 +104,41 @@ struct SettingsView: View {
                 } header: {
                     Text("Lumen AI")
                 } footer: {
-                    Text("Optional. Summarize or ask about the page you are reading, using Claude with your own Anthropic API key. The key stays in this device's Keychain. Page text is sent to Anthropic only when you ask.")
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Optional. Summarize or ask about the page you are reading, using Claude with your own Anthropic API key. The key stays in this device's Keychain. Page text is sent to Anthropic only when you ask.")
+                        if aiAccess.legacyFree {
+                            Text("Lumen AI stays free for you, for good.")
+                                .foregroundStyle(Maison.accent)
+                        }
+                    }
+                }
+                Section {
+                    Button { showTips = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "heart")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(Maison.accent)
+                                .frame(width: 30, height: 30)
+                                .background(Maison.accentSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Leave a tip").foregroundStyle(Maison.text)
+                                Text("It unlocks nothing, it just keeps Lumen going.")
+                                    .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .semibold)).foregroundStyle(Maison.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Leave a tip")
+                } header: {
+                    Text("Support Lumen")
+                } footer: {
+                    if tips.tipCount > 0 {
+                        Text("Thank you for supporting Lumen.").foregroundStyle(Maison.accent)
+                    }
                 }
                 Section {
                     Button("Clear history", role: .destructive) { confirmHistory = true }
@@ -128,6 +166,11 @@ struct SettingsView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }.font(Maison.ui(16, .semibold))
                 }
+            }
+            .sheet(isPresented: $showTips) {
+                TipJarView()
+                    .preferredColorScheme(settings.appearance.colorScheme)
+                    .tint(Maison.accent)
             }
             .confirmationDialog("Clear all cookies and website data?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear", role: .destructive) { clearData() }

@@ -4,7 +4,7 @@ import WebKit
 /// What the chrome is showing on top of the page.
 final class ChromeState: ObservableObject {
     enum Sheet: String, Identifiable {
-        case tabs, settings, library, command, reader, ai
+        case tabs, settings, library, command, reader, ai, tips
         var id: String { rawValue }
     }
 
@@ -54,12 +54,20 @@ struct BrowserView: View {
     @EnvironmentObject var downloads: DownloadManager
     @EnvironmentObject var blocker: ContentBlocker
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @State private var area: CGSize = .zero
+
+    /// iPad, and any window with room for it (the unfolded iPhone Duo): top bar and tab strip. Follows the window
+    /// live; the tab screen keeps its identity, so nothing typed or loaded is lost when it switches.
+    private var wide: Bool {
+        area == .zero ? sizeClass == .regular
+            : LayoutRule.isWide(width: area.width, height: area.height, sizeClass: sizeClass)
+    }
 
     var body: some View {
         ZStack(alignment: .top) {
             (browser.isPrivateMode ? Maison.privateBar : Maison.background).ignoresSafeArea()
             if let tab = browser.current {
-                TabScreen(tab: tab, topBar: sizeClass == .regular)
+                TabScreen(tab: tab, topBar: wide)
                     .id(tab.id)
                     .transition(.opacity)
             }
@@ -70,12 +78,24 @@ struct BrowserView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
                     .background(Maison.text, in: Capsule())
-                    .padding(.top, sizeClass == .regular ? 110 : 8)
+                    .padding(.top, wide ? 110 : 8)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
         .animation(Maison.spring, value: browser.selectedID)
+        .animation(Maison.spring, value: wide)
+        .environment(\.wideLayout, wide)
+        .background(
+            // The window's usable size (inside the safe area, so the Duo's camera strip is not counted).
+            GeometryReader { g in
+                Color.clear
+                    .onAppear { area = g.size }
+                    .onChange(of: g.size) { _, s in area = s }
+            }
+            // The keyboard must not flip the layout while typing.
+            .ignoresSafeArea(.keyboard)
+        )
         .sheet(item: sheetBinding) { sheet in
             styled(sheetView(sheet))
                 .modifier(LargeSheet(enabled: sheet != .command))
@@ -109,6 +129,7 @@ struct BrowserView: View {
             .environmentObject(blocker)
             .preferredColorScheme(settings.appearance.colorScheme)
             .tint(Maison.accent)
+            .environment(\.wideLayout, wide)
     }
 
     @ViewBuilder
@@ -122,6 +143,7 @@ struct BrowserView: View {
             if let tab = browser.current { ReaderView(tab: tab) }
         case .ai:
             if let tab = browser.current { AIView(tab: tab) }
+        case .tips: TipJarView()
         }
     }
 
@@ -152,6 +174,7 @@ struct BrowserView: View {
             case "reader": chrome.present(.reader)
             case "library": chrome.showLibrary(.bookmarks)
             case "command": chrome.present(.command)
+            case "tips": chrome.present(.tips)
             case "private":
                 let t = browser.newTab(isPrivate: true)
                 if let u = args.drop(while: { $0 != "-LumenShotURL" }).dropFirst().first, let url = URL(string: u) {

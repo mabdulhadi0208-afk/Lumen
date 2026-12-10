@@ -15,19 +15,13 @@ struct SettingsView: View {
     @ObservedObject private var tips: TipJar = .shared
     @ObservedObject private var aiAccess: AIEntitlement = .shared
 
-    private var version: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.2"
-        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
-        return "\(v) (\(b))"
-    }
-
     var body: some View {
         NavigationStack {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Lumen").font(Maison.serif(40, relativeTo: .largeTitle)).foregroundStyle(Maison.text)
-                        Text("A calm, private browser. Version \(version)")
+                        Text("Lumen Pro. A calm, private browser.")
                             .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.muted)
                     }
                     .padding(.vertical, 6)
@@ -177,7 +171,7 @@ struct SettingsView: View {
                     Text("Lumen collects nothing. Your tabs, bookmarks, history and settings stay on this device. Passwords fill from iCloud Keychain.")
                 }
                 Section("About") {
-                    LabeledContent("Version", value: version)
+                    LabeledContent("Edition", value: "Lumen Pro")
                     Link("getlumen.info", destination: URL(string: "https://getlumen.info")!)
                     LabeledContent("Fonts", value: "Instrument Serif, Geist (OFL)")
                 }

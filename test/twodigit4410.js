@@ -26,13 +26,13 @@ app.whenReady().then(async () => {
   for (const v of ['4.4.10', '12.10.10', '4.5']) {
     await ex(`(() => { Intro.WHATS_NEW.version = ${JSON.stringify(v)}; openWhatsNew(); 1 })()`); await wait(900)
     const m = await ex(MEASURE)
-    ok(!!m && m.text === `What's new in Lumen ${v}`, `the sheet names ${v} (${m && m.text})`)
+    ok(!!m && m.text === `What's new in Lumen`, `the sheet says Lumen, no number, on ${v} (${m && m.text})`)
     if (m) ok(m.fits && !m.clip, `the headline for ${v} fits inside the sheet, not cut off`)
     if (v === '4.4.10') try { fs.mkdirSync('/tmp/lumen-shots', { recursive: true }); fs.writeFileSync('/tmp/lumen-shots/twodigit4410.png', (await w.ui.webContents.capturePage()).toPNG()) } catch {}
     await ex(`closePopover(true); 1`); await wait(400)
     await ex(`__noteUpdated(${JSON.stringify(v)}); 1`); await wait(1200)
     const pm = await ex(PILL)
-    ok(pm.shown && pm.text === `Updated to ${v}` && pm.fits, `the pill reads "Updated to ${v}" and the words fit in it (${JSON.stringify(pm)})`)
+    ok(pm.shown && pm.text === 'Lumen updated' && pm.fits, `the pill reads "Lumen updated" on ${v} and the words fit in it (${JSON.stringify(pm)})`)
     await ex(`endUpdatedNote(true); 1`); await wait(400)
   }
   await ex(`Intro.WHATS_NEW.version = ${JSON.stringify(real)}; 1`)

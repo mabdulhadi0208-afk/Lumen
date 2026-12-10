@@ -9,15 +9,13 @@
   const WHATS_NEW = {
     version: '4.7.5',
     // the sheet's headline and the line under it: both from this release
-    title: 'Fresh, the moment it ships.',
-    tagline: 'Interface refreshes now land in minutes, in the windows you already have open.',
+    title: 'A new Lumen.',
+    tagline: 'A New Tab that feels like a window onto somewhere calm.',
     items: [
-      { icon: 'sparkle', text: 'Interface refreshes arrive within minutes: Lumen looks every 10 minutes and whenever you come back to it, instead of every few hours' },
-      { icon: 'reload', text: 'Windows you already have open switch to a refresh by themselves, the moment you are not using them, with every tab right where it was' },
-      { icon: 'gear', text: 'Open New Tab and Settings pages switch over too, once they are not in front of you, and never while you are typing in one' },
-      { icon: 'shield', text: 'Every refresh is still checked file by file, and one that does not come up is set aside and replaced by the built-in look' },
-      { icon: 'info', text: 'Settings, About shows when Lumen last looked for a refresh, and Check for updates now looks for both' },
-      { icon: 'gear', text: 'YourperDock is no longer offered in Settings: the Get Koi page and the command bar now link to Koi only' },
+      { icon: 'sparkle', text: 'The New Tab is rebuilt around a calm lake photo, with smoked glass for the search, the clock and every widget' },
+      { icon: 'bolt', text: 'A big, clean greeting, the Lumen mark and one sans type family across the whole page' },
+      { icon: 'layers', text: 'Lake is the new background. Prefer the old look? Customize, Wallpaper, Match theme brings it back, and your own photo gets the smoked glass too' },
+      { icon: 'check', text: 'Lumen is simply Lumen now: no more version numbers on the Update button, in What\'s new or in Settings' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

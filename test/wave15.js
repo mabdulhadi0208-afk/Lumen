@@ -104,7 +104,7 @@ app.whenReady().then(async () => {
   L.D.settings.set({ parcelsAuto: null })
   await ex(`__noteUpdated(VERSION); 1`); await wait(900)
   await shot('updated-note')
-  ok(await ex(`(() => { const b = document.getElementById('btn-update'); return b.classList.contains('show') && b.classList.contains('noted') && /^Updated to /.test(b.textContent.trim()) })()`), "the Update pill says Updated to X.Y.Z")
+  ok(await ex(`(() => { const b = document.getElementById('btn-update'); return b.classList.contains('show') && b.classList.contains('noted') && b.textContent.trim() === 'Lumen updated' })()`), "the Update pill says Lumen updated")
   ok(await ex(`!document.getElementById('intro')`) && !w.overlay, 'and nothing covers the page')
   await ex(`document.getElementById('btn-update').click(); 1`); await wait(900)
   await shot('whatsnew')

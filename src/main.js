@@ -557,7 +557,7 @@ async function serveInternal(req) {
     let body = INTERNAL_CACHE.get(file)
     if (!body) { body = await fs.promises.readFile(file); if (body.length < 4e6) INTERNAL_CACHE.set(file, body) }
     const ext = path.extname(file)
-    const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.woff2': 'font/woff2' }[ext] || 'application/octet-stream'
+    const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' }[ext] || 'application/octet-stream'
     const headers = { 'content-type': type + (ext === '.html' || ext === '.css' || ext === '.js' ? '; charset=utf-8' : '') }
     if (ext === '.html') { headers['content-security-policy'] = "frame-ancestors 'none'"; headers['x-frame-options'] = 'DENY' }
     // 4.7.5: once a live UI bundle is in play, lumen://assets/... can mean other bytes than a page in the same renderer

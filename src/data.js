@@ -33,7 +33,7 @@ const settings = new Store('settings', {
   neverTranslate: [],
   alwaysTranslate: [],
   ntpShortcuts: null,        // null = most visited
-  ntpWallpaper: 'lake',       // 4.7.7 Lumen Pro: the lake photo with smoked glass ('theme' = Match theme)
+  ntpWallpaper: 'theme',      // Match theme: the home background follows the browser theme
   ntpClock: true,
   ntpBanner: 'modern',
   sync: { enabled: false, folder: '', lastSync: 0 },

@@ -26,8 +26,6 @@
   // ---------------------------------------------------------------- wallpapers: all of them are made from your accent
   // dark: true means the wallpaper is always dark, so the page switches to light text over it
   const WALLPAPERS = {
-    // 4.7.7 Lumen Pro: a photo behind everything, with smoked glass on top (pages/pro477.css). The default.
-    lake: { name: 'Lake', dark: true, photo: 'lumen://assets/wp-lake.jpg' },
     // 4.6: calm tones in place of the old colour washes (pages/maison46.css); the keys stay so saved choices carry over
     auto: { name: 'Day and night' },
     aurora: { name: 'Linen' },
@@ -751,10 +749,8 @@
     // the Match theme tiles show whatever theme is on now
     document.querySelectorAll('[data-wp="theme"] i').forEach(i => { i.outerHTML = swatch('theme') })
     if (wp === 'custom' && img && !H.private) bg.style.backgroundImage = `url('${img}')`
-    // Lumen Pro: photo wallpapers bring the smoked glass look
-    ntp.classList.toggle('pro', !H.private && !!(meta.photo || (wp === 'custom' && img)))
     if (old && fade && !still()) { bg.classList.add('fadein'); old.after(bg); setTimeout(() => old.remove(), 700) } else { if (old) old.replaceWith(bg); else ntp.prepend(bg) }
-    paintBanner(ntp, bg, H.private ? '' : wp === 'custom' && img ? img : meta.photo || '')
+    paintBanner(ntp, bg, wp === 'custom' && img && !H.private ? img : '')
   }
 
   // 4.5.1: the background is one calm tone (the average of the wallpaper's colours) and the banner is that same tone a
@@ -1101,7 +1097,6 @@
           <div id="clockslot">${clockMarkup(style)}</div>
         </div>
         <div class="hm-hi">
-          ${p ? '' : `<div class="hm-brand" data-in aria-hidden="true"><img src="lumen://assets/icon-default.png" alt=""><b>Lumen</b><span>PRO</span></div>`}
           ${p ? `<span class="hm-badge" data-in>${ICONS.mask}Private window</span>` : `<p class="hm-date" id="date" data-in></p>`}
           ${p ? `<h1 class="hm-greet" id="greet" data-in>Browse <em>privately</em></h1>` : `<h1 class="hm-greet" id="greet" data-in></h1>`}
           <p class="hm-sub" id="hsub" data-in></p>

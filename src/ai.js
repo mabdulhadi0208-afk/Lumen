@@ -16,8 +16,20 @@ const ready = () => !!key()
 function setKey(k) {
   k = String(k || '').trim()
   D.settings.set({ aiKey: k ? D.enc(k) : '' })
+  if (k) markLegacyFree()
   return ready()
 }
+// 4.7.6: free for good. Everyone who unlocked Lumen AI before a paid built-in AI exists keeps it free: saving a key,
+// using Lumen AI, or starting Lumen with a key already saved sets aiLegacyFree (and aiLegacyFreeSince, an ISO date)
+// once. Nothing ever clears it: not removing the key, not Reset, not a settings import (it is not in PUBLIC_SETTINGS,
+// so no page can set or unset it), and src/sync.js carries it to the user's other Macs. A future paid AI must treat
+// aiLegacyFree === true as entitled, with no purchase and no prompt (see CLAUDE.md, the code map).
+function markLegacyFree() {
+  if (D.settings.get('aiLegacyFree') === true) return false
+  D.settings.set({ aiLegacyFree: true, aiLegacyFreeSince: new Date().toISOString() })
+  return true
+}
+const legacyFree = () => D.settings.get('aiLegacyFree') === true
 const tier = () => MODELS[D.settings.get('aiModel')] ? D.settings.get('aiModel') : 'fast'
 const model = () => MODELS[tier()]
 
@@ -52,6 +64,7 @@ function errFor(status, body, h) {
 
 // A failed connection (offline, captive portal, blocked) reads as a plain sentence, not a net:: code.
 async function post(body, signal, withFallback) {
+  markLegacyFree()
   try { return await net.fetch(API(), { method: 'POST', headers: headers(key(), withFallback), signal, body: JSON.stringify(body) }) }
   catch (e) {
     if (e.name === 'AbortError' || (signal && signal.aborted)) { const a = new Error('Stopped'); a.name = 'AbortError'; throw a }
@@ -262,4 +275,4 @@ Reply as: {"groups":[{"name":"Work","color":"green","ids":[1,2]}]}` }],
   })).filter(g => g.ids.length >= 2)
 }
 
-module.exports = { ready, setKey, warm, agentTurn, stream, once, validate, groupTabs, docBlock, SYSTEM, SYSTEM_TOOL, MODELS, TIER_NAMES, tier, model, aiError, MESSAGES }
+module.exports = { ready, setKey, markLegacyFree, legacyFree, warm, agentTurn, stream, once, validate, groupTabs, docBlock, SYSTEM, SYSTEM_TOOL, MODELS, TIER_NAMES, tier, model, aiError, MESSAGES }

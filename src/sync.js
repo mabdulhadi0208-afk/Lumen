@@ -80,9 +80,21 @@ function localSnapshot() {
     passwords: openAll(D.passwords.get(), 'password'),
     settings: Object.fromEntries(SYNC_SETTINGS.map(k => [k, s[k]])),
     settingsAt: s.settingsAt || 0,
+    // 4.7.6: free-for-good Lumen AI travels with the user (never part of the newest-wins settings merge: once set on
+    // any Mac it is set on all of them, and nothing here ever clears it)
+    ...(s.aiLegacyFree === true ? { aiLegacy: { free: true, since: s.aiLegacyFreeSince || '' } } : {}),
     savedAt: Date.now(),
     device: os.hostname(),
   }
+}
+
+// 4.7.6: a Mac that never had Lumen AI picks up aiLegacyFree from the sync file; the earliest date wins
+function mergeLegacy(r) {
+  if (!r || r.free !== true) return
+  const cur = D.settings.get('aiLegacyFree') === true, since = D.settings.get('aiLegacyFreeSince') || ''
+  const rs = typeof r.since === 'string' && !isNaN(Date.parse(r.since)) ? r.since : ''
+  if (!cur) D.settings.set({ aiLegacyFree: true, aiLegacyFreeSince: rs || new Date().toISOString() })
+  else if (rs && (!since || Date.parse(rs) < Date.parse(since))) D.settings.set({ aiLegacyFreeSince: rs })
 }
 
 async function syncNow() {
@@ -101,6 +113,7 @@ async function syncNow() {
     D.bookmarks.replace(mergeLists(local.bookmarks, remote.bookmarks))
     storeSecrets(D.passwords, mergeSecrets(local.passwords, remote.passwords, 'password'), 'password')
     if ((remote.settingsAt || 0) > (local.settingsAt || 0)) D.settings.set({ ...remote.settings, settingsAt: remote.settingsAt })
+    mergeLegacy(remote.aiLegacy)
   }
   const out = localSnapshot()
   // 4.7.4: Lumen keeps no passkeys. Passkeys an older Lumen put in the sync file are carried over as they are, so
@@ -131,4 +144,4 @@ function start() {
   setTimeout(() => syncNow().catch(() => {}), 8000)
 }
 
-module.exports = { _test: { openAll, mergeSecrets, storeSecrets }, syncNow, enable, disable, status, start }
+module.exports = { _test: { openAll, mergeSecrets, storeSecrets, mergeLegacy, localSnapshot }, syncNow, enable, disable, status, start }

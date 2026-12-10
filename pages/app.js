@@ -387,6 +387,7 @@ async function aiPage(m) {
   m.innerHTML = `<h2>Lumen AI</h2><p class="lead">Claude, built into your browser: ask about any page with answers that cite it, compare your tabs, get things done from ${LKeys.caps('Cmd K')}, and fix up anything you write.</p>
   <div class="card ai4-key ${st.ready ? 'is-on' : ''}" id="ai4key"><h3>CLAUDE API KEY</h3>
     <div class="ai4-status"><span class="ai4-orb">${ICONS.sparkle}</span><div class="grow"><div class="t">${st.ready ? 'Connected to Claude' : 'Set up Lumen AI in three steps'}</div><div class="d">${st.ready ? 'Your key is stored encrypted on this device and only ever sent to Anthropic.' : 'Lumen AI uses your own Claude API key, so you pay Anthropic directly for what you use and nobody else sees your chats.'}</div></div>${st.ready ? '<span class="pill ai4-pill">Working</span><button class="btn sm" id="aikeyrm">Remove</button>' : ''}</div>
+    ${st.legacyFree ? `<div class="ai4-free" id="aifree"><span class="ai4-free-ic" aria-hidden="true">${ICONS.check}</span>Lumen AI stays free for you, for good.</div>` : ''}
     ${st.ready ? '' : `<ol class="ai4-steps"><li><b>1</b><div class="grow"><div class="t">Open the Anthropic Console</div><div class="d">Sign in or create an account.</div></div><button class="btn sm" id="aiconsole">Open Console</button></li><li><b>2</b><div class="grow"><div class="t">Create a key</div><div class="d">Go to API Keys and press Create Key. Copy it.</div></div></li><li><b>3</b><div class="grow"><div class="t">Paste it here</div><div class="d">Lumen checks it with Anthropic before saving.</div></div></li></ol>`}
     <div class="row keyfield"><input id="aikey" type="password" placeholder="${st.ready ? 'Paste a new key to replace it' : 'sk-ant-...'}" autocomplete="off" spellcheck="false" aria-label="Claude API key"><button class="btn primary" id="aikeysave">${st.ready ? 'Check and replace' : 'Check and save'}</button></div>
     <div class="ai4-msg" id="aikeymsg" role="status"></div>
@@ -1187,12 +1188,66 @@ async function downloadsPage(m) {
   draw()
 }
 
+// ---------------------------------------------------------------- 4.7.6: Support Lumen, the tip jar
+// Mac App Store build only (src/tips.js). Prices always come from the App Store, localized; nothing here is hardcoded.
+// States: loading, ready, pending (the App Store sheet is up), thanks, failed, unavailable. A cancel goes quietly back.
+const TJ_MARK = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 7.5h14M18.5 7.5v4.2c0 1-.6 1.9-1.5 2.4C12.4 16.6 10 20.6 10 25.5v9.3c0 3.4 2.8 6.2 6.2 6.2h15.6c3.4 0 6.2-2.8 6.2-6.2v-9.3c0-4.9-2.4-8.9-7-11.4-.9-.5-1.5-1.4-1.5-2.4V7.5"/><path class="tj-coin" d="M24 21.5v1.4M24 34.1v1.4M27.4 24.8c-.5-1.1-1.8-1.9-3.4-1.9-2 0-3.4 1-3.4 2.5 0 3.6 7 1.8 7 5.4 0 1.5-1.5 2.6-3.6 2.6-1.7 0-3.1-.8-3.6-2"/></svg>'
+const TJ_LINE = 'Lumen is free and collects nothing. If it makes your day better, you can leave a tip. It unlocks nothing, it just keeps Lumen going.'
+function tipState(t) {
+  if (!t || !t.mas) return 'loading'
+  if (t.pending) return 'pending'
+  if (t.result && (t.result.kind === 'thanks' || t.result.kind === 'failed')) return t.result.kind
+  return t.status === 'ready' ? 'ready' : t.status === 'unavailable' ? 'unavailable' : 'loading'
+}
+function tipCard(t) {
+  const st = tipState(t), prods = (t && t.products) || [], pend = t && t.pending, res = t && t.result
+  const name = id => ((prods.find(p => p.id === id) || {}).name || 'tip').toLowerCase()
+  let body = ''
+  if (st === 'loading') body = `<div class="tj-tiers is-loading" aria-label="Loading tips from the App Store">${[0, 1, 2].map(() => '<div class="tj-ph"><i></i><i></i><i></i></div>').join('')}</div>`
+  else if (st === 'ready' || st === 'pending') body = `<div class="tj-tiers" role="group" aria-label="Leave a tip">${prods.map(p => {
+      const me = pend && pend.id === p.id
+      return `<button class="btn tipb ${me ? 'is-pending' : ''}" data-tip="${esc(p.size)}" ${pend ? 'aria-disabled="true"' : ''} aria-label="${esc(p.name)}, ${esc(p.price)}"><span class="tb-size">${esc(p.name)}</span><span class="tb-price">${esc(p.price)}</span><span class="tb-line">${me ? `<i class="tj-spin" aria-hidden="true"></i>${pend.deferred ? 'Waiting for approval' : 'Waiting for the App Store'}` : esc(p.line)}</span></button>`
+    }).join('')}</div>
+    <div class="tj-note" role="status" aria-live="polite">${pend ? (pend.deferred ? 'This tip needs approval from your family organizer. You can keep browsing.' : 'Finish in the App Store window. You can keep browsing.') : res && res.kind === 'cancelled' ? 'Cancelled. Nothing was charged.' : 'One tap opens the App Store. You confirm there, never here.'}</div>`
+  else if (st === 'thanks') body = `<div class="tj-panel tj-thanks" role="status" aria-live="polite"><span class="tj-ok" aria-hidden="true">${ICONS.check}</span><div class="grow"><b class="tj-big">Thank you.</b><p>Your ${esc(name(res.id))} went through. It means a lot, and it keeps Lumen going.</p></div><button class="btn" data-tipdone>Done</button></div>`
+  else if (st === 'failed') body = `<div class="tj-panel tj-failed" role="status" aria-live="polite"><span class="tj-ok off" aria-hidden="true">${ICONS.close || ''}</span><div class="grow"><b>The tip did not go through</b><p>${esc((res && res.message) || 'Nothing was charged.')}</p></div><button class="btn primary" data-tipdone>Try again</button></div>`
+  else body = `<div class="tj-panel tj-off" role="status" aria-live="polite"><span class="tj-ok off" aria-hidden="true">${ICONS.info || ''}</span><div class="grow"><b>Tips are not available right now</b><p>The App Store could not be reached, or purchases are turned off on this Mac. Lumen stays free either way.</p></div><button class="btn" data-tipretry>Try again</button></div>`
+  const n = (t && t.count) || 0
+  return `<section class="card tipjar" id="support" data-state="${st}" aria-labelledby="tj-h">
+    <div class="tj-top"><span class="tj-mark">${TJ_MARK}</span><div class="grow"><div class="tj-kick">TIP JAR</div><h3 id="tj-h">Support Lumen</h3><p class="tj-lead">${TJ_LINE}</p></div></div>
+    ${body}
+    <div class="tj-foot"><span>Paid through the App Store. Lumen never sees your card or your Apple Account.</span>${n ? `<span class="tj-count"><i></i>${n === 1 ? 'You have left 1 tip. Thank you.' : `You have left ${n} tips. Thank you.`}</span>` : ''}</div>
+  </section>`
+}
+function paintTips(t) {
+  const c = document.getElementById('support'); if (!c) return
+  const was = c.dataset.state, nx = document.createElement('div'); nx.innerHTML = tipCard(t)
+  const card = nx.firstElementChild; if (was !== card.dataset.state) card.classList.add('tj-swap')
+  c.replaceWith(card); bindTips(card)
+}
+function bindTips(card) {
+  card.querySelectorAll('[data-tip]').forEach(b => b.onclick = async () => {
+    if (card.dataset.state !== 'ready' || b.getAttribute('aria-disabled') === 'true') return
+    card.dataset.state = 'pending'
+    paintTips(await L.invoke('tipBuy', b.dataset.tip))
+  })
+  card.querySelectorAll('[data-tipdone]').forEach(b => b.onclick = async () => paintTips(await L.invoke('tipDone')))
+  card.querySelectorAll('[data-tipretry]').forEach(b => b.onclick = async () => { paintTips({ mas: true, status: 'loading' }); paintTips(await L.invoke('tipRetry')) })
+}
+if (L.onTips) L.onTips(s => paintTips(s))
+async function supportCard(m) {
+  if (!MAS()) return
+  const t = await L.invoke('tips'); if (t && t.mas) paintTips(t)
+  if (location.hash === '#support') { const c = document.getElementById('support'); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(() => c.classList.remove('flash'), 2400) } }
+}
+
 async function about(m) {
   const st = await L.invoke('update', 'state')
   const desc = s => !s ? '' : s.status === 'checking' ? 'Checking for updates...' : s.status === 'downloading' ? `Downloading update... ${Math.round(s.progress || 0)}%` : s.status === 'ready' ? `Version ${esc(s.latest)} is ready. Restart to finish updating.` : s.status === 'available' ? (s.reason || `Version ${esc(s.latest)} is available.`) : s.status === 'uptodate' ? 'Lumen is up to date.' : s.status === 'unpacking' ? 'Unpacking the update...' : s.status === 'installing' ? 'Restarting...' : s.status === 'error' ? 'Could not check for updates. ' + esc(s.error || '') : ''
   const title = s => !s ? 'Updates' : s.status === 'ready' ? 'Ready to restart' : s.status === 'downloading' || s.status === 'unpacking' ? 'Getting the update' : s.status === 'checking' ? 'Checking' : s.status === 'uptodate' ? 'You have the latest Lumen' : s.status === 'available' ? 'An update is available' : s.status === 'error' ? 'Updates' : 'Updates'
   m.innerHTML = `<div class="abouthero rise enter" style="--ic:var(--accent)">${heroBack(ICONS.info || '', 'about')}<img class="ahicon" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><div><h2>Lumen</h2><div class="ahver">Version ${esc(VERSION)}</div><p class="lead">A fast, private browser with Chrome's engine and a calmer feel.</p>
     <div class="ahbtns"><button class="btn" id="whatsnew">${ICONS.sparkle}What's new</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Lumen website">${ICONS.globe}getlumen.info</a></div></div></div>
+  ${MAS() ? tipCard(null) : ''}
   ${MAS() ? `<div class="card"><h3>UPDATES</h3>${row('App Store updates', 'This copy of Lumen came from the Mac App Store, which keeps it up to date.', '')}</div>` : `<div class="card"><h3>UPDATES</h3>
     <div class="row updrow"><span class="updorb" id="udorb"></span><div class="grow"><div class="t" id="udt"></div><div class="d"><span id="ud">${desc(st)}</span></div><div class="bar hidden" id="udbar"><i></i></div></div><div class="updbtns"><button class="btn" id="chk">Check for updates</button><button class="btn primary ${st && st.status === 'ready' ? '' : 'hidden'}" id="rst">${ICONS.reload}Restart</button></div></div>
     ${row('Automatic updates', 'Download updates in the background and install them when you quit.', sw('autoUpdate', S.autoUpdate))}
@@ -1215,7 +1270,7 @@ async function about(m) {
     $('#rst').classList.toggle('hidden', !(s && s.status === 'ready'))
     clearTimeout(poll); if (busy && document.getElementById('udorb')) poll = setTimeout(async () => paint(await L.invoke('update', 'state')), 1000)
   }
-  if (MAS()) { $('#whatsnew').onclick = () => L.invoke('whatsNew'); return }
+  if (MAS()) { $('#whatsnew').onclick = () => L.invoke('whatsNew'); supportCard(m); return }
   paint(st)
   // 4.7.0: live UI updates (src/liveui.js): which interface this Lumen serves new windows and pages from
   // 4.7.5: refreshes arrive within minutes; the row says when Lumen last looked, and Check for updates looks for both

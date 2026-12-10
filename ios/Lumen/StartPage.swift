@@ -227,20 +227,10 @@ struct StartPageView: View {
             Image("LumenMark").resizable().frame(width: 30, height: 30)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             Text("Lumen").font(.system(size: 22, weight: .bold)).kerning(-0.4)
-            proTag
             Spacer()
             startMenu
         }
         .accessibilityElement(children: .contain)
-    }
-
-    private var proTag: some View {
-        Text("PRO")
-            .font(.system(size: 10.5, weight: .bold)).kerning(1.2)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.white.opacity(0.5), lineWidth: 1))
-            .accessibilityHidden(true)
     }
 
     private var startMenu: some View {
@@ -690,8 +680,7 @@ struct StartPageView: View {
                     Image("LumenMark").resizable().frame(width: 30, height: 30)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     Text("Lumen").font(.system(size: 22, weight: .bold))
-                    proTag
-                }
+                        }
                 HStack { Spacer(); startMenu }
             }
             .padding(.top, 12)
@@ -736,8 +725,7 @@ struct StartPageView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 10) {
                 Text("Lumen").font(.system(size: 34, weight: .bold)).kerning(-1.2)
-                proTag
-                Spacer()
+                    Spacer()
                 startMenu
             }
             TimelineView(.everyMinute) { ctx in
@@ -993,7 +981,7 @@ struct StartPagePicker: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                group("Lumen Pro picks", StartLayout.featured)
+                group("Featured", StartLayout.featured)
                 group("More layouts", StartLayout.more)
                 VStack(alignment: .leading, spacing: 10) {
                     SectionCaption(text: "Wallpaper")

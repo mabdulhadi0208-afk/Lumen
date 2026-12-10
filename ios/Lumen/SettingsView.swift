@@ -21,7 +21,7 @@ struct SettingsView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Lumen").font(Maison.serif(40, relativeTo: .largeTitle)).foregroundStyle(Maison.text)
-                        Text("Lumen Pro. A calm, private browser.")
+                        Text("A calm, private browser.")
                             .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.muted)
                     }
                     .padding(.vertical, 6)
@@ -171,7 +171,6 @@ struct SettingsView: View {
                     Text("Lumen collects nothing. Your tabs, bookmarks, history and settings stay on this device. Passwords fill from iCloud Keychain.")
                 }
                 Section("About") {
-                    LabeledContent("Edition", value: "Lumen Pro")
                     Link("getlumen.info", destination: URL(string: "https://getlumen.info")!)
                     LabeledContent("Fonts", value: "Instrument Serif, Geist (OFL)")
                 }

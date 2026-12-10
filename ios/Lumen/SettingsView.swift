@@ -68,7 +68,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Cards, Smoked Glass and Bento lead the list, with five more layouts to try.")
                 }
-
+                Section("Appearance") {
                     Picker("Theme", selection: $settings.appearance) {
                         ForEach(Appearance.allCases) { Text($0.name).tag($0) }
                     }

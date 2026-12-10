@@ -31,6 +31,12 @@ struct LumenApp: App {
                 .environmentObject(ContentBlocker.shared)
                 .preferredColorScheme(settings.appearance.colorScheme)
                 .tint(Maison.accent)
+                // Links from other apps once Lumen is the default browser: each opens in a new tab.
+                .onOpenURL { url in
+                    guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
+                    chrome.sheet = nil
+                    browser.newTab(url: url, isPrivate: false)
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, !AIEntitlement.shared.legacyFree {

@@ -146,6 +146,7 @@ struct StartPageView: View {
     @EnvironmentObject var downloads: DownloadManager
     @Environment(\.wideLayout) private var wide
     @State private var query = ""
+    @StateObject private var voice = VoiceSearch()
     @State private var appeared = false
 
     static let defaults = [
@@ -276,7 +277,7 @@ struct StartPageView: View {
     }
 
     /// The search bar: type to search or go; the sparkle opens Lumen AI.
-    private func askBar(height: CGFloat = 58, placeholder: String? = nil) -> some View {
+    private func askBar(height: CGFloat = 58, placeholder: String? = nil, mic: Bool = true) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
             TextField("", text: $query, prompt: Text(placeholder ?? (settings.aiEnabled ? "Search or ask Lumen AI" : "Search or enter website"))
@@ -288,6 +289,19 @@ struct StartPageView: View {
                 .keyboardType(.webSearch)
                 .submitLabel(.go)
                 .onSubmit { let q = query; query = ""; open(q) }
+            if mic {
+                Button {
+                    voice.toggle { said in query = ""; open(said) }
+                } label: {
+                    Image(systemName: voice.listening ? "waveform" : "mic")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.white.opacity(voice.listening ? 1 : 0.85))
+                        .symbolEffect(.variableColor.iterative, isActive: voice.listening)
+                        .frame(width: 34, height: height - 14)
+                }
+                .buttonStyle(SquishStyle())
+                .accessibilityLabel(voice.listening ? "Stop voice search" : "Search by voice")
+            }
             if settings.aiEnabled {
                 Button { chrome.present(.ai); Haptics.tap() } label: {
                     Image(systemName: "sparkles")
@@ -304,6 +318,7 @@ struct StartPageView: View {
         .padding(.trailing, 7)
         .frame(height: height)
         .lumenGlass(height / 2)
+        .onChange(of: voice.text) { _, said in if voice.listening { query = said } }
     }
 
     private func favButton<L: View>(_ fav: Favourite, @ViewBuilder label: () -> L) -> some View {
@@ -556,10 +571,10 @@ struct StartPageView: View {
 
     /// 2. Smoked Glass: the wallpaper behind dark glass panels.
     private var smokedLayout: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             brandRow
-            greeting(size: 44).padding(.top, 8)
-            askBar()
+            greeting(size: 44).padding(.top, 2)
+            askBar(placeholder: settings.aiEnabled ? "Ask Lumen AI anything" : "Search or enter website", mic: true)
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("Favourites").font(.system(size: 15, weight: .semibold))
@@ -572,19 +587,19 @@ struct StartPageView: View {
             .padding(.horizontal, 12).padding(.top, 16).padding(.bottom, 18)
             .lumenGlass(32)
             HStack(spacing: 12) {
-                privacyCard().lumenGlass(28)
-                if resume != nil { resumeCard(height: 130) } else { privacyPlaceholder }
+                privacyCard(height: 132).lumenGlass(28)
+                if resume != nil { resumeCard(height: 132, titleSize: 17) } else { privacyPlaceholder }
             }
             defaultRow
         }
         .padding(.horizontal, 24)
-        .padding(.top, 12)
+        .padding(.top, 8)
         .padding(.bottom, 24)
     }
 
     private var privacyPlaceholder: some View {
         smallTile("Bookmarks", bookmarksDetail, "book") { chrome.showLibrary(.bookmarks) }
-            .frame(height: 130)
+            .frame(height: 132)
     }
 
     /// 3. Bento: everything in tidy boxes.

@@ -208,7 +208,7 @@ enum ScreenshotSeed {
             ("Aurora - Wikipedia", "https://en.wikipedia.org/wiki/Aurora"),
             ("Hacker News", "https://news.ycombinator.com/"),
             ("Lumen", "https://getlumen.info/"),
-            ("Apple", "https://www.apple.com/"),
+            ("Smithsonian", "https://www.si.edu/"),
             ("The Met Collection", "https://www.metmuseum.org/art/collection"),
             ("BBC Weather", "https://www.bbc.com/weather"),
         ]
@@ -216,7 +216,7 @@ enum ScreenshotSeed {
         let visits: [(String, String, Double)] = [
             ("Northern lights forecast", "https://www.swpc.noaa.gov/products/aurora-30-minute-forecast", 0.2),
             ("Instrument Serif - Google Fonts", "https://fonts.google.com/specimen/Instrument+Serif", 1.5),
-            ("Swift.org", "https://www.swift.org/", 3),
+            ("Smithsonian", "https://www.si.edu/", 3),
             ("Aurora - Wikipedia", "https://en.wikipedia.org/wiki/Aurora", 5),
             ("Hacker News", "https://news.ycombinator.com/", 26),
             ("Lumen", "https://getlumen.info/", 30),

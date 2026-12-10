@@ -43,7 +43,32 @@ struct SettingsView: View {
                 } footer: {
                     Text("Suggestions from \(settings.engine.name) appear as you type in the address bar, so what you type is sent to \(settings.engine.name). Bookmarks and history are matched on this device.")
                 }
-                Section("Appearance") {
+                if DefaultBrowser.ready {
+                    Section {
+                        Button { DefaultBrowser.openSettings() } label: {
+                            HStack {
+                                Text("Default Browser App").foregroundStyle(Maison.text)
+                                Spacer()
+                                Image(systemName: "arrow.up.forward.app").foregroundStyle(Maison.muted)
+                            }
+                        }
+                    } footer: {
+                        Text("Opens Lumen's page in the Settings app. Choose Default Browser App, then Lumen, so links from other apps open here.")
+                    }
+                }
+                Section {
+                    NavigationLink { StartPagePicker() } label: {
+                        LabeledContent("Layout", value: settings.startLayout.name)
+                    }
+                    Picker("Wallpaper", selection: $settings.wallpaper) {
+                        ForEach(Wallpaper.allCases) { Text($0.name).tag($0) }
+                    }
+                } header: {
+                    Text("Start Page")
+                } footer: {
+                    Text("Cards, Smoked Glass and Bento lead the list, with five more layouts to try.")
+                }
+
                     Picker("Theme", selection: $settings.appearance) {
                         ForEach(Appearance.allCases) { Text($0.name).tag($0) }
                     }

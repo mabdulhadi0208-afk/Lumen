@@ -12,6 +12,8 @@ final class ChromeState: ObservableObject {
     @Published var libraryPane: LibraryView.Pane = .bookmarks
     @Published var focusTick = 0
     @Published var toast: String?
+    /// True while a normal (not private) New Tab is on screen: the start page is always dark.
+    @Published var onStartPage = false
     var pendingFocus = false
 
     func present(_ s: Sheet) {
@@ -248,6 +250,9 @@ struct TabScreen: View {
     private var dim: Color { priv ? Maison.paper.opacity(0.6) : Maison.muted }
     private var line: Color { priv ? Color.white.opacity(0.12) : Maison.hairline }
     private var typed: Bool { editing && text != original && !text.trimmingCharacters(in: .whitespaces).isEmpty }
+    @Environment(\.colorScheme) private var scheme
+    /// The start page: its backdrop runs under the chrome, which floats on it as dark glass.
+    private var onStart: Bool { tab.isNewTab && !priv }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -258,8 +263,13 @@ struct TabScreen: View {
                 WebContainer(tab: tab)
                     .opacity(tab.isNewTab ? 0 : 1)
                 if tab.isNewTab {
-                    NewTabView(isPrivate: priv) { go($0) }
-                        .transition(.opacity)
+                    if priv {
+                        NewTabView(isPrivate: true) { go($0) }
+                            .transition(.opacity)
+                    } else {
+                        StartPageView { go($0) }
+                            .transition(.opacity)
+                    }
                 }
                 if let err = tab.loadError, !tab.isNewTab {
                     ErrorPanel(message: err, host: URLInput.display(tab.url)) { tab.reload() }
@@ -273,8 +283,13 @@ struct TabScreen: View {
             .animation(Maison.snappy, value: typed)
             if !topBar { bottomChrome }
         }
-        .background(barBG.ignoresSafeArea())
+        .background {
+            if onStart { StartBackdrop(layout: settings.startLayout, wallpaper: settings.wallpaper) }
+            else { barBG.ignoresSafeArea() }
+        }
+        .environment(\.colorScheme, onStart ? .dark : scheme)
         .onAppear {
+            chrome.onStartPage = onStart
             tab.activate()
             if chrome.pendingFocus {
                 chrome.pendingFocus = false
@@ -282,6 +297,7 @@ struct TabScreen: View {
             }
         }
         .onChange(of: chrome.focusTick) { _, _ in editing = true }
+        .onChange(of: onStart) { _, on in chrome.onStartPage = on }
         .task(id: text) { await fetchEngineSuggestions() }
     }
 
@@ -338,14 +354,14 @@ struct TabScreen: View {
             .padding(.bottom, 8)
             TabStrip(isPrivate: priv)
             progressLine
-            line.frame(height: 1)
+            line.frame(height: 1).opacity(onStart ? 0 : 1)
         }
-        .background(barBG)
+        .background(onStart ? Color.clear : barBG)
     }
 
+    /// iPhone: the address bar and a toolbar capsule, floating. Dark glass on the start page, Maison surfaces on pages.
     private var bottomChrome: some View {
-        VStack(spacing: 0) {
-            line.frame(height: 1)
+        VStack(spacing: 8) {
             progressLine
             HStack(spacing: 12) {
                 addressField
@@ -354,13 +370,10 @@ struct TabScreen: View {
                 if editing {
                     Button("Cancel") { editing = false }
                         .font(Maison.ui(15, .medium))
-                        .foregroundStyle(priv ? Maison.paper : Maison.accent)
+                        .foregroundStyle(priv || onStart ? Maison.paper : Maison.accent)
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 10)
-            .padding(.bottom, editing ? 10 : 4)
             if !editing {
                 HStack {
                     barButton("chevron.left", "Back", enabled: tab.canGoBack) { tab.webView.goBack() }
@@ -373,12 +386,16 @@ struct TabScreen: View {
                     Spacer()
                     menuButton
                 }
-                .padding(.horizontal, 26)
-                .padding(.bottom, 2)
+                .padding(.horizontal, 18)
+                .frame(height: 50)
+                .modifier(ChromeSurface(onStart: onStart, fill: fieldBG, line: line, radius: 25))
                 .transition(.opacity)
             }
         }
-        .background(barBG)
+        .padding(.horizontal, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .background(onStart ? Color.clear : barBG)
         .animation(Maison.spring, value: editing)
     }
 
@@ -426,11 +443,10 @@ struct TabScreen: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 44)
-        .background(fieldBG, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .stroke(editing ? Maison.accent : line, lineWidth: editing ? 1.5 : 1))
+        .padding(.horizontal, 16)
+        .frame(minHeight: topBar ? 44 : 48)
+        .modifier(ChromeSurface(onStart: onStart, fill: fieldBG, line: editing ? Maison.accent : line,
+                                radius: topBar ? 14 : 24, lineWidth: editing ? 1.5 : 1))
         .animation(Maison.snappy, value: editing)
         .onAppear { text = editing ? text : URLInput.display(tab.url) }
         .onChange(of: tab.url) { _, url in
@@ -594,6 +610,26 @@ struct TabScreen: View {
         engineSuggestions = []
         tab.load(url)
         browser.save()
+    }
+}
+
+/// A chrome capsule: dark glass on the start page, a Maison surface with a hairline everywhere else.
+struct ChromeSurface: ViewModifier {
+    let onStart: Bool
+    let fill: Color
+    let line: Color
+    let radius: CGFloat
+    var lineWidth: CGFloat = 1
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if onStart {
+            content.lumenGlass(radius)
+        } else {
+            content
+                .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(line, lineWidth: lineWidth))
+        }
     }
 }
 

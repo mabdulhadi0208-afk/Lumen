@@ -32,6 +32,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>LumenDefaultBrowserReady</key>
+	<false/>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>

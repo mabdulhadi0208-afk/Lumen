@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: status, versions, submit or availability
+        description: status, versions, submit, availability or reviewnotes
         required: true
         default: status
       mac_version:
@@ -25,7 +25,7 @@ on:
         description: MAC_OS or IOS (submit action)
         required: false
       notes:
-        description: What's New text for an update (submit action)
+        description: What's New text (submit) or App Review notes (reviewnotes)
         required: false
 
 permissions:
@@ -342,10 +342,22 @@ jobs:
             for (const [k, v] of Object.entries(counts)) console.log(`territories ${k}: ${v.length} (${v.slice(0, 12).join(' ')}${v.length > 12 ? ' ...' : ''})`)
             for (const v of await versions()) console.log(`version ${v.attributes.platform} ${v.attributes.versionString} ${state(v)} releaseType=${v.attributes.releaseType} earliest=${v.attributes.earliestReleaseDate}`)
           }
-          if (env.ACTION === 'availability') await availability()
+          async function reviewNotes() {
+            const platform = env.PLATFORM
+            const list = await versions()
+            const v = editable(list, platform) || list.find(x => x.attributes.platform === platform && ['WAITING_FOR_REVIEW', 'IN_REVIEW'].includes(state(x)))
+            if (!v || !env.NOTES) { console.log(`::error::need PLATFORM with an open version and NOTES`); process.exit(1) }
+            const r = await fetch('https://api.appstoreconnect.apple.com' + `/v1/appStoreVersions/${v.id}/appStoreReviewDetail`, { headers: { Authorization: 'Bearer ' + token() } })
+            const d = r.ok ? (await r.json()).data : null
+            if (d) await api('PATCH', `/v1/appStoreReviewDetails/${d.id}`, { type: 'appStoreReviewDetails', id: d.id, attributes: { notes: env.NOTES } })
+            else await api('POST', '/v1/appStoreReviewDetails', { type: 'appStoreReviewDetails', attributes: { notes: env.NOTES }, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: v.id } } } })
+            console.log(`${platform} ${v.attributes.versionString}: App Review notes set (${env.NOTES.length} characters)`)
+          }
+          if (env.ACTION === 'reviewnotes') await reviewNotes()
+          else if (env.ACTION === 'availability') await availability()
           else if (env.ACTION === 'versions') { await setVersion('MAC_OS', env.MAC_VERSION); await setVersion('IOS', env.IOS_VERSION) }
           else if (env.ACTION === 'submit') await submit()
-          else if (!['status', 'availability'].includes(env.ACTION)) { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
+          else if (!['status', 'availability', 'reviewnotes'].includes(env.ACTION)) { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
           await status()
           EOF
           node asc.mjs

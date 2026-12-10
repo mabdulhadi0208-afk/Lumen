@@ -26,6 +26,8 @@
   // ---------------------------------------------------------------- wallpapers: all of them are made from your accent
   // dark: true means the wallpaper is always dark, so the page switches to light text over it
   const WALLPAPERS = {
+    // Lumen (a live refresh on 4.7.5): a photo behind everything, with smoked glass on top (pages/pro477.css)
+    lake: { name: 'Lake', dark: true, photo: 'lumen://assets/wp-lake.png' },
     // 4.6: calm tones in place of the old colour washes (pages/maison46.css); the keys stay so saved choices carry over
     auto: { name: 'Day and night' },
     aurora: { name: 'Linen' },
@@ -329,6 +331,7 @@
     ])
     H.home = home; H.private = !!home.private
     H.sites = custom ? S.ntpShortcuts : top.map(s => ({ url: s.url, title: s.host.replace(/^www\./, '') }))
+    H.top = custom ? [] : top
     const seen = new Set(); H.recent = []
     for (const h of hist) { const k = hostOf(h.url); if (!k || seen.has(k) || !/^https?:/.test(h.url)) continue; seen.add(k); H.recent.push(h); if (H.recent.length === 4) break }
     H.parcels = parcels.filter(p => p.status !== 'delivered' || Date.now() - p.delivered < 864e5).slice(0, 4)
@@ -693,6 +696,7 @@
     await L.invoke('setSetting', 'ntpShortcuts', list)
     if (!quiet) rerender('shortcuts')
     else { const t = qs('#tiles'); if (t) [...t.querySelectorAll('.tile:not(.add)')].forEach((e, i) => e.dataset.i = i); const n = qs('.w-shortcuts .hm-h b'); if (n) n.textContent = 'Your shortcuts' }
+    paintFavs()
   }
   async function setWallpaper(k) {
     S.ntpWallpaper = k; await L.invoke('setSetting', 'ntpWallpaper', k)
@@ -749,8 +753,13 @@
     // the Match theme tiles show whatever theme is on now
     document.querySelectorAll('[data-wp="theme"] i').forEach(i => { i.outerHTML = swatch('theme') })
     if (wp === 'custom' && img && !H.private) bg.style.backgroundImage = `url('${img}')`
+    // Lumen: photo wallpapers bring the smoked glass look
+    ntp.classList.toggle('pro', !H.private && !!(meta.photo || (wp === 'custom' && img)))
+    // the photo lives in the hero card (pages/pro477.css), the page around it is dark
+    if (!H.private && (meta.photo || (wp === 'custom' && img))) ntp.style.setProperty('--pro-photo', `url('${meta.photo || img}')`)
+    else ntp.style.removeProperty('--pro-photo')
     if (old && fade && !still()) { bg.classList.add('fadein'); old.after(bg); setTimeout(() => old.remove(), 700) } else { if (old) old.replaceWith(bg); else ntp.prepend(bg) }
-    paintBanner(ntp, bg, wp === 'custom' && img && !H.private ? img : '')
+    paintBanner(ntp, bg, H.private ? '' : wp === 'custom' && img ? img : meta.photo || '')
   }
 
   // 4.5.1: the background is one calm tone (the average of the wallpaper's colours) and the banner is that same tone a
@@ -1086,6 +1095,14 @@
     try { H.home = (await L.invoke('home')) || null } catch { H.home = null }
     H.private = !!(H.home && H.home.private); H.ready = false
     H.sites = H.sites || []; H.apps = H.apps || []; H.parcels = H.parcels || []; H.laterCount = H.laterCount || 0
+    // Lumen: Lake becomes the background once, for everyone on the old default (Match theme). It is a live
+    // refresh, so the page does it (the shell's default stays 'theme'); pick Match theme again and it stays.
+    try {
+      if (!H.private && !localStorage.getItem('lumenPro')) {
+        localStorage.setItem('lumenPro', '1')
+        if (!S.ntpWallpaper || S.ntpWallpaper === 'theme') { S.ntpWallpaper = 'lake'; L.invoke('setSetting', 'ntpWallpaper', 'lake') }
+      }
+    } catch {}
     H.wp = wpKey()
     const style = clockStyle(), p = H.private, eng = ENGINES[S.searchEngine] || 'Google'
     root.innerHTML = `<div class="ntp home${p ? ' private' : ''}" id="ntp" data-nolens>
@@ -1097,6 +1114,7 @@
           <div id="clockslot">${clockMarkup(style)}</div>
         </div>
         <div class="hm-hi">
+          ${p ? '' : `<div class="hm-brand" data-in aria-hidden="true"><img src="lumen://assets/icon-default.png" alt=""><b>Lumen</b></div>`}
           ${p ? `<span class="hm-badge" data-in>${ICONS.mask}Private window</span>` : `<p class="hm-date" id="date" data-in></p>`}
           ${p ? `<h1 class="hm-greet" id="greet" data-in>Browse <em>privately</em></h1>` : `<h1 class="hm-greet" id="greet" data-in></h1>`}
           <p class="hm-sub" id="hsub" data-in></p>
@@ -1110,6 +1128,7 @@
         <button type="button" class="hm-k" id="kcmd" title="Open the command bar" aria-label="${LKeys.text('Cmd K')}">${LKeys.caps('Cmd K')}</button>
         <button type="button" class="hm-ask" id="kask" title="Ask Lumen AI">${ICONS.sparkle}<span>Ask</span></button>
       </form><div class="hm-sug hm-glass" id="sug" role="listbox"></div><div class="hm-engs hm-glass" id="engs" role="listbox" aria-label="Search engine"></div></div>
+      ${p ? '' : '<section class="hm-favs" id="favs" aria-label="Favourites"></section>'}
       <section class="hm-pulse" id="pulse" aria-label="Your day">
         <div class="hm-stat hm-ringt hm-lq" data-in><div class="hm-ring" id="ring" aria-label="How much of today has gone"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--rc0)"/><stop offset=".55" style="stop-color:var(--rc1)"/><stop offset="1" style="stop-color:var(--rc2)"/></linearGradient></defs><circle class="rt" cx="60" cy="60" r="48"/><circle class="rp" cx="60" cy="60" r="48" pathLength="100"/></svg><b></b><span>of today</span></div></div>
         <div class="hm-pulsex" id="pulsex"></div>
@@ -1139,6 +1158,7 @@
     await loadData(); H.ready = true
     if (!qs('#ntp')) return
     if (!p) { root.insertAdjacentHTML('beforeend', drawerHTML()) }
+    paintFavs()
     heroText(); focusTick()
     const acts = qs('#acts')
     springChips(acts)
@@ -1184,6 +1204,38 @@
     // the browser went dark), and the repaint waits a frame so the new colours are already in the styles it reads.
     if (!newTab.mq) { newTab.mq = matchMedia('(prefers-color-scheme: dark)'); newTab.mq.addEventListener('change', () => requestAnimationFrame(() => { if (qs('#ntp')) paintWallpaper(false) })) }
     if (!newTab.th && L.onSettings) { newTab.th = true; L.onSettings(s => { if (qs('#ntp') && isThemeKey(H.wp) && themeSig() !== H.themeSeen) paintWallpaper(true); if (s && qs('#ntp')) { S.ntpBanner = s.ntpBanner; applyHeroLayout() } }) }
+  }
+
+  // ---------------------------------------------------------------- favourites (the photo New Tab, pages/pro477.css)
+  // Your shortcuts, else your most visited sites, else the sites you were on last: up to 8 big tiles under the search.
+  // a site's short name: its page title up to the first " - ", "|", ":" or "·", else its address without www.
+  function favName(title, url) {
+    const h = (hostOf(url) || '').replace(/^www\./, '')
+    const t = String(title || '').split(/\s+[-|:\u00b7\u2013\u2014]\s+|\s*\|\s*/)[0].trim()
+    return t && t.length <= 22 && !/^https?:/.test(t) && t !== h ? t : h
+  }
+  function favList() {
+    const out = [], seen = new Set()
+    const add = (url, title) => { const h = hostOf(url); if (!h || seen.has(h) || !/^https?:/.test(url)) return; seen.add(h); out.push({ url, title: favName(title, url) }) }
+    if (H.custom) for (const x of H.sites || []) add(x.url, x.title)
+    else {
+      for (const x of H.top || []) add(x.url, x.title)
+      for (const x of H.recent || []) { try { add(new URL(x.url).origin + '/', x.title) } catch {} }
+    }
+    return out.slice(0, 8)
+  }
+  function paintFavs() {
+    const box = qs('#favs'); if (!box) return
+    const list = favList()
+    if (!list.length) { box.hidden = true; return }
+    box.hidden = false
+    box.innerHTML = `<div class="fv-h"><b>Favourites</b><button type="button" class="fv-edit" id="fvedit">Edit</button></div><div class="fv-row">${list.map((x, i) => `<a class="fv" href="${esc(x.url)}" data-url="${esc(x.url)}" style="--i:${i}" title="${esc(x.url)}"><span class="fv-ic">${siteFace(x.url)}</span><span class="fv-t">${esc(x.title)}</span></a>`).join('')}</div>`
+    box.onclick = e => {
+      if (e.target.closest('#fvedit')) { const c = qs('[data-w="shortcuts"]'); if (c) c.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'center' }); return }
+      const a = e.target.closest('a.fv'); if (!a) return
+      e.preventDefault(); if (window.Jelly) Jelly.kick(a, .5, .2)
+      if (e.metaKey || e.ctrlKey) L.invoke('open', a.dataset.url, true); else L.invoke('navigate', a.dataset.url)
+    }
   }
 
   // ---------------------------------------------------------------- add a shortcut

@@ -82,7 +82,9 @@ app.whenReady().then(async () => {
   }, async () => { await wait(5000) })
   // the New Tab under them: its background and banner follow too (they were pinned to the theme the page opened in)
   {
+    // the photo New Tab is always dark: pick Match theme once it has switched to Lake, as a person would in Customize
     const nt = w.createTab('lumen://newtab', { active: true }); await wait(4500)
+    L.D.settings.set({ ntpWallpaper: 'theme' }); nt.view.webContents.reload(); await wait(4500)
     const rd = () => nt.view.webContents.executeJavaScript(`(() => { const n = document.querySelector('#ntp'), b = [...n.querySelectorAll('.ntp-bg')].pop(); return { bgc: getComputedStyle(b).backgroundColor, cls: n.className } })()`)
     const lumOf = c => { const p = c.match(/[\d.]+/g).map(Number).slice(0, 3).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * p[0] + .7152 * p[1] + .0722 * p[2] }
     for (const [from, to] of [['light', 'dark'], ['dark', 'light'], ['light', 'dark']]) {

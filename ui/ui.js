@@ -214,7 +214,7 @@ let upShown = false, upSpring = null
 function setUpdateButton(b) {
   const el = $('#btn-update'), show = !!(b && b.show)
   if (upNote && !(b && b.note)) { if (!show) return; endUpdatedNote(false, true) }   // the note holds; a newer staged update takes the pill back
-  if (show && !b.note) el.title = `Lumen ${b.version} is ready. Restart to update`
+  if (show && !b.note) el.title = 'A new Lumen is ready. Restart to update'
   if (show === upShown) return
   upShown = show; el.classList.toggle('show', show)
   if (!show) { el.style.transform = ''; el.style.opacity = ''; return }
@@ -1427,11 +1427,11 @@ async function openMainMenu() {
 }
 function mainMenuHTML(info) {
   const up = info.update || {}
-  const updateLine = up.status === 'ready' ? `<div class="mm-update" data-mm="install">${ICONS.download}<span>Lumen ${esc(String(up.latest || '').replace(/^v/, ''))} is ready</span><b>Restart</b></div>`
+  const updateLine = up.status === 'ready' ? `<div class="mm-update" data-mm="install">${ICONS.download}<span>A new Lumen is ready</span><b>Restart</b></div>`
     : up.status === 'downloading' ? `<div class="mm-update quiet">${ICONS.download}<span>Downloading update  ${Math.round((up.progress || 0))}%</span></div>` : ''
   const item = (act, icon, label, keys, extra = '') => `<div class="item mm" data-mm="${act}"><span class="ri">${ICONS[icon]}</span><div class="grow">${label}</div>${extra}${keys ? LKeys.caps(keys) : ''}</div>`
   const html = `
-    <div class="mm-head chero">${heroBits('sparkle')}<img class="mm-logo img" src="../pages/icon-${esc(settings.appIcon || 'default')}.png" alt=""><div class="grow"><div class="mm-title">Lumen${info.incognito ? ' <span class="mm-pill">Private</span>' : ''}</div><div class="mm-sub">Version ${esc(info.version || '')}</div></div><button class="ib sm" data-mm="settings" title="Settings">${ICONS.gear}</button></div>
+    <div class="mm-head chero">${heroBits('sparkle')}<img class="mm-logo img" src="../pages/icon-${esc(settings.appIcon || 'default')}.png" alt=""><div class="grow"><div class="mm-title">Lumen${info.incognito ? ' <span class="mm-pill">Private</span>' : ''}</div><div class="mm-sub">Fast, private, calm</div></div><button class="ib sm" data-mm="settings" title="Settings">${ICONS.gear}</button></div>
     ${updateLine}
     <div class="mm-tiles">
       <button class="mm-tile" data-mm="newtab">${ICONS.plus}<span>New Tab</span></button>
@@ -1851,7 +1851,7 @@ let VERSION = ''
 // (ui/intro.js), this version's changes only. Same sheet as Keyboard shortcuts: centred, one spring in, Esc closes.
 function openWhatsNew() {
   const W = Intro.WHATS_NEW, v = String(W.version || VERSION).replace(/(\.0)+$/, '')
-  const html = `<div class="sc-head chero wn-head">${heroBits('sparkle')}<span class="sc-orb">${ICONS.sparkle}</span><div class="grow"><b>What's new in Lumen ${esc(v)}</b><div class="sc-sub">${esc(W.title)} ${esc(W.tagline)}</div></div><button class="ib sm" data-wn="close" title="Close">${ICONS.close}</button></div><ol class="wn-list">${W.items.map((it, i) => `<li class="wn-row"><span class="wn-ic">${ICONS[it.icon] || ICONS.sparkle}</span><span class="wn-t">${esc(it.text)}</span><span class="wn-n">${String(i + 1).padStart(2, '0')}</span></li>`).join('')}</ol><div class="wn-foot">You are on Lumen ${esc(VERSION || v)}.<button class="btn" data-wn="close">Done</button></div>`
+  const html = `<div class="sc-head chero wn-head">${heroBits('sparkle')}<span class="sc-orb">${ICONS.sparkle}</span><div class="grow"><b>What's new in Lumen</b><div class="sc-sub">${esc(W.title)} ${esc(W.tagline)}</div></div><button class="ib sm" data-wn="close" title="Close">${ICONS.close}</button></div><ol class="wn-list">${W.items.map((it, i) => `<li class="wn-row"><span class="wn-ic">${ICONS[it.icon] || ICONS.sparkle}</span><span class="wn-t">${esc(it.text)}</span><span class="wn-n">${String(i + 1).padStart(2, '0')}</span></li>`).join('')}</ol><div class="wn-foot">You are on Lumen.<button class="btn" data-wn="close">Done</button></div>`
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
   pop.classList.add('wide', 'sheet', 'wn'); pop.classList.remove('mini', 'sc-empty', 'clipz')
@@ -1882,8 +1882,8 @@ function noteUpdated(v) {
   upNote = { t: setTimeout(() => endUpdatedNote(), 7000) }
   el.classList.add('noted')
   el.querySelector('.up-orb').innerHTML = ICONS.check
-  el.querySelector('.up-l').textContent = `Updated to ${ver}`
-  el.title = `Lumen ${ver} is installed. Click to see what is new`
+  el.querySelector('.up-l').textContent = 'Lumen updated'
+  el.title = 'Lumen is updated. Click to see what is new'
   setUpdateButton({ show: true, version: ver, note: true })
 }
 function endUpdatedNote(instant, keep) {

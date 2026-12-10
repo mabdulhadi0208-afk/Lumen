@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: status, versions or submit
+        description: status, versions, submit or availability
         required: true
         default: status
       mac_version:
@@ -311,9 +311,41 @@ jobs:
             await api('PATCH', `/v1/reviewSubmissions/${sub.data.id}`, { type: 'reviewSubmissions', id: sub.data.id, attributes: { submitted: true } })
             console.log(`${platform} ${vs}: submitted for review`)
           }
-          if (env.ACTION === 'versions') { await setVersion('MAC_OS', env.MAC_VERSION); await setVersion('IOS', env.IOS_VERSION) }
+          async function availability() {
+            const r = await fetch('https://api.appstoreconnect.apple.com' + `/v1/apps/${app.id}/appAvailabilityV2`, { headers: { Authorization: 'Bearer ' + token() } })
+            let av = r.ok ? (await r.json()).data : null
+            if (!av) {
+              console.log('availability: none set, making Lumen available everywhere except China mainland')
+              const terr = []
+              let next = '/v1/territories?limit=200'
+              while (next) { const p = await api('GET', next); terr.push(...p.data.map(t => t.id)); next = p.links?.next ? p.links.next.replace('https://api.appstoreconnect.apple.com', '') : null }
+              const inc = terr.map(t => ({ type: 'territoryAvailabilities', id: '${' + t + '}', attributes: { available: t !== 'CHN' }, relationships: { territory: { data: { type: 'territories', id: t } } } }))
+              const res = await fetch('https://api.appstoreconnect.apple.com/v2/appAvailabilities', { method: 'POST', headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: { type: 'appAvailabilities', attributes: { availableInNewTerritories: true }, relationships: { app: { data: { type: 'apps', id: app.id } },
+                  territoryAvailabilities: { data: inc.map(i => ({ type: i.type, id: i.id })) } } }, included: inc }) })
+              const t = await res.text()
+              if (!res.ok) { console.log(`::error::create availability -> ${res.status} ${t.slice(0, 1500)}`); process.exit(1) }
+              av = JSON.parse(t).data
+              console.log('availability: created')
+            }
+            console.log(`availableInNewTerritories: ${av.attributes?.availableInNewTerritories}`)
+            const counts = {}
+            let next = `/v2/appAvailabilities/${av.id}/territoryAvailabilities?limit=200&include=territory`
+            while (next) {
+              const p = await api('GET', next)
+              for (const t of p.data) {
+                const k = `${t.attributes.available ? 'available' : 'not available'} | ${(t.attributes.contentStatuses || []).join(',') || '-'}`
+                ;(counts[k] ||= []).push(t.relationships?.territory?.data?.id || '?')
+              }
+              next = p.links?.next ? p.links.next.replace('https://api.appstoreconnect.apple.com', '') : null
+            }
+            for (const [k, v] of Object.entries(counts)) console.log(`territories ${k}: ${v.length} (${v.slice(0, 12).join(' ')}${v.length > 12 ? ' ...' : ''})`)
+            for (const v of await versions()) console.log(`version ${v.attributes.platform} ${v.attributes.versionString} ${state(v)} releaseType=${v.attributes.releaseType} earliest=${v.attributes.earliestReleaseDate}`)
+          }
+          if (env.ACTION === 'availability') await availability()
+          else if (env.ACTION === 'versions') { await setVersion('MAC_OS', env.MAC_VERSION); await setVersion('IOS', env.IOS_VERSION) }
           else if (env.ACTION === 'submit') await submit()
-          else if (env.ACTION !== 'status') { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
+          else if (!['status', 'availability'].includes(env.ACTION)) { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
           await status()
           EOF
           node asc.mjs

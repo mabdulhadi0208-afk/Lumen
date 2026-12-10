@@ -374,30 +374,37 @@ struct StartPageView: View {
             Button {
                 if let t = r.tab { browser.select(t) } else if let u = r.url { open(u.absoluteString) }
             } label: {
-                ZStack(alignment: .bottomLeading) {
-                    Group {
-                        if let img = r.image {
-                            Image(uiImage: img).resizable().scaledToFill()
-                        } else if let w = (settings.wallpaper.image ?? Wallpaper.lake.image) {
-                            Image(w).resizable().scaledToFill()
+                Color.clear
+                    .frame(maxWidth: .infinity)
+                    .frame(height: height)
+                    .overlay {
+                        Group {
+                            if let img = r.image {
+                                Image(uiImage: img).resizable().scaledToFill()
+                            } else if let w = (settings.wallpaper.image ?? Wallpaper.lake.image) {
+                                Image(w).resizable().scaledToFill()
+                            }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .clipped()
+                        .allowsHitTesting(false)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .overlay(LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom))
+                    .overlay(alignment: .bottomLeading) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(r.tab == nil ? "RECENTLY VISITED" : "CONTINUE READING")
+                                .font(.system(size: 9.5, weight: .bold)).kerning(0.8)
+                                .padding(.horizontal, 8).padding(.vertical, 4)
+                                .background(Color.white.opacity(0.16), in: Capsule())
+                            Spacer(minLength: 0)
+                            Text(r.title).font(.system(size: titleSize, weight: .bold)).lineLimit(3).multilineTextAlignment(.leading)
+                                .minimumScaleFactor(0.85)
+                            Text(r.site).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    }
                     .clipped()
-                    LinearGradient(colors: [.clear, .black.opacity(0.88)], startPoint: .center, endPoint: .bottom)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(r.tab == nil ? "RECENTLY VISITED" : "CONTINUE READING")
-                            .font(.system(size: 9.5, weight: .bold)).kerning(0.8)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(Color.white.opacity(0.16), in: Capsule())
-                        Spacer()
-                        Text(r.title).font(.system(size: titleSize, weight: .bold)).lineLimit(2).multilineTextAlignment(.leading)
-                        Text(r.site).font(.system(size: 11.5, weight: .medium)).foregroundStyle(.white.opacity(0.72)).lineLimit(1)
-                    }
-                    .padding(14)
-                }
-                .frame(height: height)
-                .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(Color.white.opacity(0.22), lineWidth: 1))
             }
@@ -885,8 +892,8 @@ struct StartPageView: View {
                 VStack(spacing: 0) {
                     Text(ctx.date, format: .dateTime.weekday(.wide).day().month(.wide))
                         .font(.system(size: 18, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-                    Text(ctx.date, format: .dateTime.hour().minute())
-                        .font(.system(size: 104, weight: .semibold)).kerning(-4)
+                    Text(ctx.date, format: .dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+                        .font(.system(size: 108, weight: .semibold)).kerning(-3)
                         .lineLimit(1).minimumScaleFactor(0.6)
                         .contentTransition(.numericText())
                         .foregroundStyle(.white.opacity(0.95))
@@ -931,7 +938,7 @@ struct StartPageView: View {
 
     private func gauge<V: View>(_ label: String, value: Double, inner: V, run: @escaping () -> Void) -> some View {
         Button(action: run) {
-            VStack(spacing: 6) {
+            VStack(spacing: 12) {
                 ZStack {
                     Circle().trim(from: 0, to: value).stroke(Color.white, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                         .rotationEffect(.degrees(-90)).padding(5)

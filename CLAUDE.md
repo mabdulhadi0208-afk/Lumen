@@ -63,6 +63,10 @@ Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. S
 - Like BarDock: every Wisp update is also built on the owner's Mac right away (`npx electron-builder --mac dir --arm64 --publish never` in a worktree of the release commit, node_modules symlinked), signed, and put into `/Applications/Lumen.app` by `fast-install.sh` the moment Lumen quits (it never swaps a running app), so the owner has it in minutes without waiting for CI.
 - Fast mode never replaces the real release: the same commit still ships to `main` (suite green), so everyone else gets it through the Update button. The Update button and the updater must keep working in a fast-mode build.
 
+## GitHub is only for the DMG (the owner, 2026-12-11)
+
+- "FOR THE APPS DONT USE GITHUB FOR UPDATING OR ANYTHING ITS ONLY THERE FOR DMG": GitHub hosts the Mac DMG and Windows installer (release.yml, the Update button's downloads, the live UI bundle). The App Store apps (iPhone `ios/` and the Mac App Store build) are built, uploaded and submitted from the owner's Mac (xcodebuild archive and export with upload, electron-builder mas), not through ios.yml, mas.yml or asc.yml.
+
 ## How to release
 
 1. Bump `version` in `package.json` and push to `main`. Only a `package.json` change on `main` starts a release.

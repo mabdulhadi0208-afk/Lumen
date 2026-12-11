@@ -2,7 +2,7 @@
   "name": "lumen",
   "productName": "Lumen",
   "version": "4.7.6",
-  "description": "Lumen - a fast, private browser",
+  "description": "Wisp - a fast, private browser",
   "main": "src/main.js",
   "author": "Nauman Munir",
   "license": "UNLICENSED",
@@ -38,7 +38,7 @@
       "ui/**/*",
       "pages/**/*",
       "build/icon.png",
-      "build/icons/*.png",
+      "assets/wisp-icons/**/*",
       "package.json"
     ],
     "asar": true,
@@ -71,7 +71,7 @@
     ],
     "mac": {
       "category": "public.app-category.productivity",
-      "icon": "build/icon.png",
+      "icon": "build/icon.icns",
       "identity": null,
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
@@ -105,11 +105,20 @@
         "NSAppTransportSecurity": {
           "NSAllowsArbitraryLoads": true
         },
-        "LSApplicationCategoryType": "public.app-category.productivity"
-      }
+        "LSApplicationCategoryType": "public.app-category.productivity",
+        "CFBundleDisplayName": "Wisp",
+        "CFBundleName": "Wisp",
+        "LSHasLocalizedDisplayName": true
+      },
+      "extraResources": [
+        {
+          "from": "build/en.lproj",
+          "to": "en.lproj"
+        }
+      ]
     },
     "dmg": {
-      "title": "Lumen",
+      "title": "Wisp",
       "artifactName": "Lumen-mac-${arch}.${ext}",
       "contents": [
         {
@@ -132,7 +141,7 @@
       "iconTextSize": 13
     },
     "win": {
-      "icon": "build/icon.png",
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -149,13 +158,14 @@
       "allowElevation": true,
       "runAfterFinish": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Lumen",
+      "shortcutName": "Wisp",
       "installerIcon": "build/nsis/installerIcon.ico",
       "uninstallerIcon": "build/nsis/uninstallerIcon.ico",
       "installerHeaderIcon": "build/nsis/installerIcon.ico",
       "installerSidebar": "build/nsis/installerSidebar.bmp",
       "uninstallerSidebar": "build/nsis/uninstallerSidebar.bmp",
-      "installerHeader": "build/nsis/installerHeader.bmp"
+      "installerHeader": "build/nsis/installerHeader.bmp",
+      "uninstallDisplayName": "Wisp"
     }
   }
 }

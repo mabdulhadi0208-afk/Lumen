@@ -639,7 +639,7 @@ if (location.protocol === 'lumen:') {
       const words = text.split(/\s+/).length
       const acts = [['explain', 'Explain'], words <= 4 ? ['define', 'Define'] : words >= 25 ? ['summarize', 'Summarize'] : null, ['translate', 'Translate'], ['rewrite', 'Rewrite'], ['ask', 'Ask']].filter(Boolean)
       const { host, sh } = surface()
-      sh.innerHTML = `<style>${CSS()}</style><div class="nv"><div class="bub glass" role="toolbar" aria-label="Lumen AI"><span class="orb tile">${svg(IC.spark)}</span>${acts.map(([k, l], i) => `${i === acts.length - 1 ? '<span class="sep"></span>' : ''}<button data-a="${k}" title="${l} with Lumen AI">${svg(IC[k])}${l}</button>`).join('')}</div></div>`
+      sh.innerHTML = `<style>${CSS()}</style><div class="nv"><div class="bub glass" role="toolbar" aria-label="Wisp AI"><span class="orb tile">${svg(IC.spark)}</span>${acts.map(([k, l], i) => `${i === acts.length - 1 ? '<span class="sep"></span>' : ''}<button data-a="${k}" title="${l} with Wisp AI">${svg(IC[k])}${l}</button>`).join('')}</div></div>`
       const bub = sh.querySelector('.bub')
       host.style.visibility = 'hidden'
       document.documentElement.appendChild(host)
@@ -693,7 +693,7 @@ if (location.protocol === 'lumen:') {
         func: () => {
           try {
             const SWC = window.ServiceWorkerContainer
-            if (SWC) SWC.prototype.register = function () { return Promise.reject(new DOMException('Service workers are turned off for this site in Lumen.', 'SecurityError')) }
+            if (SWC) SWC.prototype.register = function () { return Promise.reject(new DOMException('Service workers are turned off for this site in Wisp.', 'SecurityError')) }
             if (navigator.serviceWorker) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {})
           } catch {}
         },
@@ -793,7 +793,7 @@ if (location.protocol === 'lumen:') {
     const site = location.hostname.replace(/^www\./, '')
     const pick = i => { const pw = anchor.type === 'password' ? anchor : pwFields(anchor.form || document)[0]; if (pw) fill(list[i], pw); closeMenu(true) }
     const m = accountMenu(anchor, {
-      kind: 'password', title: 'Lumen Passwords',
+      kind: 'password', title: 'Wisp Passwords',
       sub: (list.length === 1 ? '1 saved account' : list.length + ' saved accounts') + (site ? ' for ' + site : ''),
       rows: list.map(c => ({ name: c.username })),
       onPick: pick,

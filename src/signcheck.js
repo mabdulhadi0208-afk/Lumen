@@ -34,7 +34,7 @@ function verdict(cur, next) {
   if (next.invalid) return { ok: false, why: 'its signature is broken' }
   if (!next.signed) return { ok: false, why: 'it is not signed' }
   if (next.team && next.team !== TEAM) return { ok: false, why: `it is signed by another developer (${next.team})` }
-  if (cur && cur.team === TEAM && next.team !== TEAM) return { ok: false, why: 'it is not signed with Lumen\'s Developer ID' }
+  if (cur && cur.team === TEAM && next.team !== TEAM) return { ok: false, why: 'it is not signed with Wisp\'s Developer ID' }
   if (next.team === TEAM) return { ok: true, why: `Developer ID ${TEAM}` }
   return { ok: true, why: next.adhoc ? 'ad-hoc' : 'signed' }
 }

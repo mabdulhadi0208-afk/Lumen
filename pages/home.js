@@ -26,6 +26,8 @@
   // ---------------------------------------------------------------- wallpapers: all of them are made from your accent
   // dark: true means the wallpaper is always dark, so the page switches to light text over it
   const WALLPAPERS = {
+    // Wisp: your app icon's colours, a rich gradient (pages/wisp480.css). The default.
+    wisp: { name: 'Your icon', wisp: true },
     // Lumen (a live refresh on 4.7.5): a photo behind everything, with smoked glass on top (pages/pro477.css)
     lake: { name: 'Lake', dark: true, photo: 'lumen://assets/wp-lake.png' },
     // 4.6: calm tones in place of the old colour washes (pages/maison46.css); the keys stay so saved choices carry over
@@ -381,14 +383,14 @@
       <span class="pc-ico">${ICONS.box}</span><span class="pc-b"><b>${esc(p.name || p.carrierName || 'Parcel')}</b><i>${esc(ARRIVE(p) || p.statusText || (PSTAT[p.status] || PSTAT.placed)[0])}${p.carrierName ? '  ·  ' + esc(p.carrierName) : p.shop ? '  ·  ' + esc(p.shop) : ''}</i>
       <span class="pc-steps">${[0, 1, 2, 3].map(i => `<s class="${i <= (PSTEP[p.status] || 0) ? 'on' : ''}"></s>`).join('')}</span></span></a>`).join('')}
     <a class="pcard add" href="#" data-pcadd><span class="pc-ico">${ICONS.plus}</span><span class="pc-b"><b>Track a parcel</b><i>${auto ? 'Orders you place show up here' : 'Paste a tracking number'}</i></span></a>
-    ${!auto && S.parcelsAuto !== false && !list.length ? `<a class="pcard auto" href="#" data-pcauto><span class="pc-ico">${ICONS.bolt}</span><span class="pc-b"><b>Save my orders</b><i>Lumen remembers orders you place</i></span></a>` : ''}
+    ${!auto && S.parcelsAuto !== false && !list.length ? `<a class="pcard auto" href="#" data-pcauto><span class="pc-ico">${ICONS.bolt}</span><span class="pc-b"><b>Save my orders</b><i>Wisp remembers orders you place</i></span></a>` : ''}
     </div>`
   }
   const appState = a => a.running ? ['Running', 'on'] : a.enabled ? ['Starting after restart', 'wait'] : ['Off', 'off']
   R.apps = () => `${head('apps', 'Koi', `<a class="hm-more hm-icob" href="lumen://settings/apps" title="Get Koi" aria-label="Get Koi">${ICONS.gear}</a>`)}<div class="ap-list" id="apps">${H.apps.map(a => { const [t, c] = appState(a); return `<button class="ap ${c}" data-app="${esc(a.id)}"><span class="ap-logo">${appLogo(a.id)}</span><span class="ap-b"><b>${esc(a.name)}</b><i class="ap-st"><s></s>${t}</i></span></button>` }).join('')}</div>`
   R.weather = () => {
     const w = H.weather, city = (S.ntpWeather || '').trim()
-    if (!city || (w && w.error === 'notfound')) return `${head('weather')}<form class="wx-set" id="wxform"><p>${w && w.error === 'notfound' ? `No place called ${esc(city)}. Try another spelling.` : 'Type your city. Lumen asks Open-Meteo for its weather; it never uses your location.'}</p><div><input id="wxcity" placeholder="City" value="${esc(city)}" spellcheck="false" autocomplete="off" maxlength="80"><button class="btn primary">Show</button></div></form>`
+    if (!city || (w && w.error === 'notfound')) return `${head('weather')}<form class="wx-set" id="wxform"><p>${w && w.error === 'notfound' ? `No place called ${esc(city)}. Try another spelling.` : 'Type your city. Wisp asks Open-Meteo for its weather; it never uses your location.'}</p><div><input id="wxcity" placeholder="City" value="${esc(city)}" spellcheck="false" autocomplete="off" maxlength="80"><button class="btn primary">Show</button></div></form>`
     if (!w || w.error) return `${head('weather')}<div class="wx-err"><p>Weather is not available right now.</p><button class="btn" id="wxretry">Try again</button></div>`
     const k = wxKind(w.code, w.day)
     return `${head('weather', w.name, '<button class="hm-more" id="wxedit">Change</button>')}<div class="wx"><span class="wx-ic wx-${k}">${wxIcon(k)}</span><div><b class="wx-t">${w.temp}<sup>°${w.unit}</sup></b><span class="wx-d">${esc(WX[k][0])}</span><span class="wx-hl">High ${w.hi}°  ·  Low ${w.lo}°</span></div></div>`
@@ -636,7 +638,7 @@
       await loadWeather(); rerender('weather'); heroText()
     }
     const wr = qs('#wxretry'); if (wr) wr.onclick = async () => { await loadWeather(); rerender('weather'); heroText() }
-    const we = qs('#wxedit'); if (we) we.onclick = () => { const el = qs('.w-weather'); el.innerHTML = `${head('weather')}<form class="wx-set" id="wxform"><p>Type your city. Lumen asks Open-Meteo for its weather; it never uses your location.</p><div><input id="wxcity" placeholder="City" value="${esc(S.ntpWeather || '')}" spellcheck="false" autocomplete="off" maxlength="80"><button class="btn primary">Show</button></div></form>`; bindGrid(); qs('#wxcity').focus(); qs('#wxcity').select() }
+    const we = qs('#wxedit'); if (we) we.onclick = () => { const el = qs('.w-weather'); el.innerHTML = `${head('weather')}<form class="wx-set" id="wxform"><p>Type your city. Wisp asks Open-Meteo for its weather; it never uses your location.</p><div><input id="wxcity" placeholder="City" value="${esc(S.ntpWeather || '')}" spellcheck="false" autocomplete="off" maxlength="80"><button class="btn primary">Show</button></div></form>`; bindGrid(); qs('#wxcity').focus(); qs('#wxcity').select() }
     const rcseg = qs('#rcseg'); if (rcseg) rcseg.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; H.recentTab = b.dataset.v; rerender('recent') }
     // focus
     const fl = qs('#fclen'); if (fl) fl.onclick = e => {
@@ -740,8 +742,11 @@
     const wp = H.wp === 'auto' ? H.sky : H.wp, img = wp === 'custom' ? await L.invoke('wallpaper') : ''
     const look = H.private ? null : themeOf(wp)
     const meta = WALLPAPERS[wp] || {}
+    paintWisp()
+    const wisp = !H.private && wp === 'wisp'
+    ntp.classList.toggle('wisp', wisp); ntp.classList.toggle('wisp-dark', wisp && wispDark())
     // a theme background brings its own light or dark; the others are dark when the wallpaper always is
-    const onDark = H.private || wp === 'custom' || (look ? look.dark : !!meta.dark)
+    const onDark = H.private || wp === 'custom' || (wisp ? wispDark() : look ? look.dark : !!meta.dark)
     ntp.classList.toggle('on-dark', onDark)
     ntp.classList.toggle('on-light', !!(look && !look.dark))
     for (const k of [...ntp.classList]) if (k.startsWith('wp-')) ntp.classList.remove(k)
@@ -754,11 +759,12 @@
     document.querySelectorAll('[data-wp="theme"] i').forEach(i => { i.outerHTML = swatch('theme') })
     if (wp === 'custom' && img && !H.private) bg.style.backgroundImage = `url('${img}')`
     // Lumen: photo wallpapers bring the smoked glass look
-    ntp.classList.toggle('pro', !H.private && !!(meta.photo || (wp === 'custom' && img)))
+    ntp.classList.toggle('pro', !H.private && !!(meta.photo || wisp || (wp === 'custom' && img)))
     // the photo lives in the hero card (pages/pro477.css), the page around it is dark
     if (!H.private && (meta.photo || (wp === 'custom' && img))) ntp.style.setProperty('--pro-photo', `url('${meta.photo || img}')`)
     else ntp.style.removeProperty('--pro-photo')
     if (old && fade && !still()) { bg.classList.add('fadein'); old.after(bg); setTimeout(() => old.remove(), 700) } else { if (old) old.replaceWith(bg); else ntp.prepend(bg) }
+    if (wisp) return   // the colour New Tab draws its own page, hero and cards (pages/wisp480.css)
     paintBanner(ntp, bg, H.private ? '' : wp === 'custom' && img ? img : meta.photo || '')
   }
 
@@ -818,7 +824,7 @@
       const add = (it, ic, title, sub, kind) => { items.push(it); rows.push(`<button type="button" class="sg" data-n="${items.length - 1}"><span class="sg-ic">${ic}</span><span class="sg-b"><b>${title}</b>${sub ? `<i>${sub}</i>` : ''}</span>${kind ? `<em>${kind}</em>` : ''}</button>`) }
       const hl = s => { const i = s.toLowerCase().indexOf(text.toLowerCase()); return i < 0 || !text ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + text.length)) + '</mark>' + esc(s.slice(i + text.length)) }
       const question = text && (/\?$/.test(text) || /^(how|why|what|who|when|where|which|can|should|explain|write|summarize|compare)\b/i.test(text)) && text.split(/\s+/).length >= 3
-      if (question) add({ ask: text }, ICONS.sparkle, hl(text), '', 'Ask Lumen AI')
+      if (question) add({ ask: text }, ICONS.sparkle, hl(text), '', 'Ask Wisp AI')
       if (text) add({ text }, ICONS.search, hl(text), '', ENGINES[S.searchEngine] || 'Google')
       for (const s of (r.search || []).filter(x => x.toLowerCase() !== text.toLowerCase()).slice(0, 4)) add({ text: s }, ICONS.search, hl(s), '', '')
       for (const b of (r.bookmarks || []).slice(0, 2)) add({ url: b.url }, ICONS.star, hl(b.title || hostOf(b.url)), esc(hostOf(b.url)), 'Bookmark')
@@ -1087,6 +1093,34 @@
     })
   }
 
+  // Wisp: each app icon's palette, sampled from the icons: the W's gradient (light, dark) and the tile's tints (light, dark).
+  // New Tab wears the colour of the icon you picked (Settings, Appearance, App icon), in light and dark mode.
+  const WISP_PAL = {
+    sunset: ['#e11d48,#ff7a2f,#ffd24a', '#ff4f6d,#ff9a4f,#ffe27a', '#ffeccc,#ffd3db', '#2e1712,#12090d'],
+    teal: ['#3b4fe0,#1fa3d8,#2ee6c8', '#6f86ff,#4cc0f0,#6ff2dc', '#d6f7f0,#d8e0ff', '#0d2229,#0a0e22'],
+    violet: ['#3730a3,#8b5cf6,#d79cff', '#7c6cff,#b28bff,#f0d0ff', '#f1dfff,#dcd8ff', '#211633,#0e0b1c'],
+    emerald: ['#065f46,#10b981,#5eeaa8', '#1fbf86,#4fe0a8,#a6f5cf', '#dbfbea,#cfeee1', '#0c241a,#06120d'],
+    rose: ['#be123c,#ec4899,#f9a8d4', '#ff5c8a,#ff7ac0,#ffc4e4', '#ffe4ee,#ffd9f0', '#2e1220,#13070e'],
+    gold: ['#c2410c,#f59e0b,#fde047', '#ff8a3d,#ffc24d,#fff07a', '#fff6d6,#ffe9c2', '#2a1c08,#120c04'],
+    ocean: ['#1e3a8a,#2563eb,#38bdf8', '#5b7cff,#4f8dff,#7fd6ff', '#dde9ff,#d6f0ff', '#0b1730,#050a18'],
+    candy: ['#ec4899,#a855f7,#3b82f6', '#ff6fb5,#c084fc,#6fa8ff', '#ffe0f2,#dfe6ff', '#24112e,#0c0816'],
+    berry: ['#7e22ce,#db2777,#fb923c', '#a855f7,#f0508f,#ffb070', '#f6e0ff,#ffe2e0', '#26102a,#100710'],
+    lime: ['#047857,#65c32a,#facc15', '#22c38a,#8ee04a,#ffe04d', '#e8fbd8,#fbf6cf', '#0e2410,#060f06'],
+    glacier: ['#4338ca,#06b6d4,#a5f3fc', '#7a70ff,#35d3ee,#c8fbff', '#e2f7ff,#e4e4ff', '#0b1c2a,#060b16'],
+    graphite: ['#18181b,#52525b,#a1a1aa', '#a1a1aa,#e4e4e7,#ffffff', '#f4f4f5,#e4e4e7', '#1c1c20,#0b0b0d'],
+  }
+  const wispId = () => WISP_PAL[S.appIcon] ? S.appIcon : 'violet'
+  const wispDark = () => matchMedia('(prefers-color-scheme: dark)').matches
+  const wispIconUrl = () => `lumen://assets/icons/${wispId()}-${wispDark() ? 'dark' : 'light'}.png`
+  // the colours go on <html> as --w1..--w3 (the W, by mode), --wl1/--wl2 (light tints), --wd1/--wd2 (dark tints), so
+  // the page, its cards and the wallpaper swatches all read them; the brand mark follows the icon
+  function paintWisp() {
+    const id = wispId(), [l, d, lt, dt] = WISP_PAL[id].map(x => x.split(',')), dk = wispDark(), w = dk ? d : l, st = document.documentElement.style
+    ;[['--w1', w[0]], ['--w2', w[1]], ['--w3', w[2]], ['--wl1', lt[0]], ['--wl2', lt[1]], ['--wd1', dt[0]], ['--wd2', dt[1]]].forEach(([k, v]) => st.setProperty(k, v))
+    document.documentElement.dataset.wisp = id
+    const b = qs('.hm-brand img'); if (b) b.src = wispIconUrl()
+    H.wispSeen = id + (dk ? 'd' : 'l')
+  }
   async function newTab() {
     document.title = 'New Tab'
     document.body.classList.add('home-page')
@@ -1097,6 +1131,14 @@
     H.sites = H.sites || []; H.apps = H.apps || []; H.parcels = H.parcels || []; H.laterCount = H.laterCount || 0
     // Lumen: Lake becomes the background once, for everyone on the old default (Match theme). It is a live
     // refresh, so the page does it (the shell's default stays 'theme'); pick Match theme again and it stays.
+    // Wisp: the icon colour gradient becomes the New Tab once, for everyone on the old defaults (Match theme or Lake);
+    // a photo or picture you picked yourself stays. Pick another wallpaper later and it stays too.
+    try {
+      if (!H.private && !localStorage.getItem('wispNtp')) {
+        localStorage.setItem('wispNtp', '1'); localStorage.setItem('lumenPro', '1')
+        if (!S.ntpWallpaper || S.ntpWallpaper === 'theme' || S.ntpWallpaper === 'lake') { S.ntpWallpaper = 'wisp'; L.invoke('setSetting', 'ntpWallpaper', 'wisp') }
+      }
+    } catch {}
     try {
       if (!H.private && !localStorage.getItem('lumenPro')) {
         localStorage.setItem('lumenPro', '1')
@@ -1114,11 +1156,11 @@
           <div id="clockslot">${clockMarkup(style)}</div>
         </div>
         <div class="hm-hi">
-          ${p ? '' : `<div class="hm-brand" data-in aria-hidden="true"><img src="lumen://assets/icon-default.png" alt=""><b>Lumen</b></div>`}
+          ${p ? '' : `<div class="hm-brand" data-in aria-hidden="true"><img src="${wispIconUrl()}" alt=""><b>Wisp</b></div>`}
           ${p ? `<span class="hm-badge" data-in>${ICONS.mask}Private window</span>` : `<p class="hm-date" id="date" data-in></p>`}
           ${p ? `<h1 class="hm-greet" id="greet" data-in>Browse <em>privately</em></h1>` : `<h1 class="hm-greet" id="greet" data-in></h1>`}
           <p class="hm-sub" id="hsub" data-in></p>
-          ${p ? '' : `<div class="hm-acts" id="acts"><button class="hm-act pri" data-act="ask" style="--i:0">${ICONS.sparkle}Ask Lumen</button><button class="hm-act" data-act="cmd" style="--i:1" title="Command bar (${LKeys.text('Cmd K')})">${ICONS.search}Commands</button><button class="hm-act" data-act="focus" style="--i:2">${ic('hourglass')}Focus</button><a class="hm-act" href="lumen://readlater" style="--i:3">${ICONS.book}Read later</a></div>`}
+          ${p ? '' : `<div class="hm-acts" id="acts"><button class="hm-act pri" data-act="ask" style="--i:0">${ICONS.sparkle}Ask Wisp</button><button class="hm-act" data-act="cmd" style="--i:1" title="Command bar (${LKeys.text('Cmd K')})">${ICONS.search}Commands</button><button class="hm-act" data-act="focus" style="--i:2">${ic('hourglass')}Focus</button><a class="hm-act" href="lumen://readlater" style="--i:3">${ICONS.book}Read later</a></div>`}
         </div>
       </header>
       <div class="hm-sbox" data-in><form class="hm-search hm-lq" id="sf" role="search">
@@ -1126,7 +1168,7 @@
         <input id="q" autofocus placeholder="${p ? 'Search privately' : 'Search ' + esc(eng)} or type an address" spellcheck="false" autocomplete="off" aria-label="Search or type an address">
         <button type="button" class="hm-eng" id="keng" title="Search engine" aria-haspopup="listbox"><span>${esc(eng)}</span>${XI.chev}</button>
         <button type="button" class="hm-k" id="kcmd" title="Open the command bar" aria-label="${LKeys.text('Cmd K')}">${LKeys.caps('Cmd K')}</button>
-        <button type="button" class="hm-ask" id="kask" title="Ask Lumen AI">${ICONS.sparkle}<span>Ask</span></button>
+        <button type="button" class="hm-ask" id="kask" title="Ask Wisp AI">${ICONS.sparkle}<span>Ask</span></button>
       </form><div class="hm-sug hm-glass" id="sug" role="listbox"></div><div class="hm-engs hm-glass" id="engs" role="listbox" aria-label="Search engine"></div></div>
       ${p ? '' : '<section class="hm-favs" id="favs" aria-label="Favourites"></section>'}
       <section class="hm-pulse" id="pulse" aria-label="Your day">
@@ -1203,7 +1245,7 @@
     // unreferenced MediaQueryList can be collected, and its handler with it, which left the New Tab in paper after
     // the browser went dark), and the repaint waits a frame so the new colours are already in the styles it reads.
     if (!newTab.mq) { newTab.mq = matchMedia('(prefers-color-scheme: dark)'); newTab.mq.addEventListener('change', () => requestAnimationFrame(() => { if (qs('#ntp')) paintWallpaper(false) })) }
-    if (!newTab.th && L.onSettings) { newTab.th = true; L.onSettings(s => { if (qs('#ntp') && isThemeKey(H.wp) && themeSig() !== H.themeSeen) paintWallpaper(true); if (s && qs('#ntp')) { S.ntpBanner = s.ntpBanner; applyHeroLayout() } }) }
+    if (!newTab.th && L.onSettings) { newTab.th = true; L.onSettings(s => { if (s && qs('#ntp') && (WISP_PAL[s.appIcon] ? s.appIcon : 'violet') + (wispDark() ? 'd' : 'l') !== H.wispSeen) { S.appIcon = s.appIcon; if (H.wp === 'wisp') paintWallpaper(true); else paintWisp() } if (s && s.ntpWallpaper === 'wisp' && H.wp !== 'wisp' && qs('#ntp')) { S.ntpWallpaper = 'wisp'; H.wp = 'wisp'; paintWallpaper(true) } if (qs('#ntp') && isThemeKey(H.wp) && themeSig() !== H.themeSeen) paintWallpaper(true); if (s && qs('#ntp')) { S.ntpBanner = s.ntpBanner; applyHeroLayout() } }) }
   }
 
   // ---------------------------------------------------------------- favourites (the photo New Tab, pages/pro477.css)

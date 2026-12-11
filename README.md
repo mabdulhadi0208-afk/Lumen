@@ -1,4 +1,6 @@
-# Lumen
+# Wisp
+
+Wisp is the browser people know; inside, it is still Lumen: the repo, the bundle (`Lumen.app`, Finder shows Wisp), the `lumen://` pages, the settings folder and the release files keep that name.
 
 A fast, private desktop browser for Mac and Windows. Chromium engine, so every site works like it does in Chrome, with a calmer, springy interface on top.
 
@@ -34,13 +36,13 @@ npm install
 npm run dist:mac
 ```
 
-The DMG and ZIP land in `dist/`. Builds are ad-hoc signed. The first time, right-click Lumen in Applications and choose Open.
+The DMG and ZIP land in `dist/`. Builds are ad-hoc signed. The first time, right-click Wisp in Applications and choose Open.
 If macOS says the app is damaged, run `xattr -cr /Applications/Lumen.app` once.
 
 ## Releases and auto-update
 
 Bump `version` in package.json and push to main (or push a tag like `v1.0.1`). The GitHub workflow builds Mac (Apple Silicon and Intel) and Windows, then publishes a release.
-Installed copies of Lumen check `mabdulhadi0208-afk/lumen` releases and update themselves.
+Installed copies of Wisp check `mabdulhadi0208-afk/lumen` releases and update themselves.
 
 ## Shortcuts
 

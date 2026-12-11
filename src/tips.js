@@ -15,7 +15,7 @@ const IS_MAS = require('./mas')
 const PRODUCTS = [
   { id: 'com.getlumen.info.lumen.tip.small', size: 'small', name: 'Small tip', line: 'A coffee for the road' },
   { id: 'com.getlumen.info.lumen.tip.medium', size: 'medium', name: 'Medium tip', line: 'Lunch for the late nights' },
-  { id: 'com.getlumen.info.lumen.tip.large', size: 'large', name: 'Large tip', line: 'Keeps Lumen going for weeks' },
+  { id: 'com.getlumen.info.lumen.tip.large', size: 'large', name: 'Large tip', line: 'Keeps Wisp going for weeks' },
 ]
 const IDS = PRODUCTS.map(p => p.id)
 const CANCELLED = 2   // SKErrorPaymentCancelled

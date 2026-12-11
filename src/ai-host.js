@@ -121,7 +121,7 @@ async function ask(w, req) {
     } else {
       const v = await docsFor(w, req)
       docs = v.docs
-      if (req.ctx === 'page' && !docs.length && ['summarize', 'keypoints'].includes(mode)) throw AI.aiError('nopage', 'Open a web page first, then ask Lumen AI about it.')
+      if (req.ctx === 'page' && !docs.length && ['summarize', 'keypoints'].includes(mode)) throw AI.aiError('nopage', 'Open a web page first, then ask Wisp AI about it.')
       prompt = PROMPTS[mode] ? PROMPTS[mode](text) : clip(text, 8000)
       const history = (req.history || []).slice(-16).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content)
         .map(m => ({ role: m.role, content: clip(m.content, 12000) }))
@@ -247,7 +247,7 @@ ${hist.map(h => `${String(h.title || '').slice(0, 80)}\t${h.url.slice(0, 160)}`)
   try { out = await AI.once({ system: PLAN_SYSTEM, messages: [{ role: 'user', content: body }], maxTokens: 4000 }) }
   catch (e) { return { error: e.message, kind: e.kind || 'other', retryAfter: e.retryAfter || 0 } }
   let j
-  try { const m = out.match(/\{[\s\S]*\}/); j = JSON.parse(m ? m[0] : out) } catch { return { error: 'Lumen AI could not work out what to do. Try saying it another way.' } }
+  try { const m = out.match(/\{[\s\S]*\}/); j = JSON.parse(m ? m[0] : out) } catch { return { error: 'Wisp AI could not work out what to do. Try saying it another way.' } }
   const byId = new Map(tabs.map(t => [t.id, t]))
   const ids = a => [...new Set((Array.isArray(a) ? a : [a]).map(Number))].filter(id => byId.has(id))
   const COLORS = ['blue', 'purple', 'pink', 'orange', 'yellow', 'green', 'teal', 'gray']

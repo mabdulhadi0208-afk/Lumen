@@ -66,7 +66,7 @@ const migratedFlag = () => path.join(app.getPath('userData'), 'migrated-' + app.
 const log = (...a) => { try { fs.appendFileSync(path.join(app.getPath('logs'), 'lumen.log'), `[${new Date().toISOString()}] updater: ${a.join(' ')}\n`) } catch {} }
 const updDir = () => path.join(app.getPath('userData'), 'update')
 function clearStaged() { try { fs.rmSync(updDir(), { recursive: true, force: true }) } catch {} state.staged = null; state.stagedTag = null }
-function snapshot() { let appIcon = 'default', accent = '#5b8cff'; try { appIcon = (C && C.appIcon && C.appIcon()) || 'default' } catch {} try { const a = C && C.accent && C.accent(); if (/^#[0-9a-f]{6}$/i.test(a || '')) accent = a } catch {} let sounds = false; try { sounds = !!(C && C.sounds && C.sounds()) } catch {} return { ...state, appIcon, accent, sounds, current: app.getVersion(), lastCheck, version: app.getVersion() } }
+function snapshot() { let appIcon = 'violet', accent = '#5b8cff'; try { appIcon = (C && C.appIcon && C.appIcon()) || 'violet' } catch {} try { const a = C && C.accent && C.accent(); if (/^#[0-9a-f]{6}$/i.test(a || '')) accent = a } catch {} let sounds = false; try { sounds = !!(C && C.sounds && C.sounds()) } catch {} return { ...state, appIcon, accent, sounds, current: app.getVersion(), lastCheck, version: app.getVersion() } }
 function push() {
   const s = snapshot()
   for (const fn of listeners) { try { fn(s) } catch {} }
@@ -125,7 +125,7 @@ function dismiss() { set({ hidden: true }); return snapshot() }
 // one check at a time: a manual check while the startup or wake check is still talking to GitHub joins it
 let inflight = null
 function check(manual) {
-  if (inflight) { if (manual) inflight.then(s => { if (s.status === 'uptodate') C.toast(`Lumen ${app.getVersion()} is up to date`) }).catch(() => {}); return inflight }
+  if (inflight) { if (manual) inflight.then(s => { if (s.status === 'uptodate') C.toast('Wisp is up to date') }).catch(() => {}); return inflight }
   inflight = runCheck(manual).finally(() => { inflight = null })
   return inflight
 }
@@ -136,7 +136,7 @@ async function runCheck(manual) {
     const latest = await latestTag(); if (!latest) throw new Error('GitHub did not answer')
     const cur = app.getVersion()
     if (!newer(latest, cur) && adhoc && same(latest, cur) && !fs.existsSync(migratedFlag()) && (await probe(`https://github.com/${REPO}/releases/download/${latest}/Lumen-identity.txt`)).ok) { migrate = true; log('identity switch: fetching the cert-signed build of', latest) }
-    else if (!newer(latest, cur)) { if (state.staged) clearStaged(); set({ status: 'uptodate', latest }); if (manual) C.toast(`Lumen ${cur} is up to date`); return snapshot() }
+    else if (!newer(latest, cur)) { if (state.staged) clearStaged(); set({ status: 'uptodate', latest }); if (manual) C.toast('Wisp is up to date'); return snapshot() }
     if (!manual && !migrate && skipVersion === latest) { set({ status: 'uptodate', latest }); return snapshot() }
     if (state.staged) { const sv = IS_WIN ? state.stagedTag : stagedVersion(state.staged); if (!sv || !same(sv, latest)) { log('discard stale staged', sv); clearStaged() } }
     if (state.staged) { set({ status: 'ready', latest }); if (!migrate) announce(manual); return snapshot() }
@@ -236,7 +236,7 @@ async function install(relaunch = true, { fromQuit = false } = {}) {
   const target = bundlePath(); if (!target) { set({ status: 'error', error: 'Not running from an .app bundle' }); return snapshot() }
   // run from the DMG, App Translocation, or an admin-owned copy: Lumen cannot swap itself, so stay open and say why
   try { fs.accessSync(path.dirname(target), fs.constants.W_OK); fs.accessSync(target, fs.constants.W_OK) }
-  catch { log('install blocked: no write access to', target); set({ status: 'error', error: 'Lumen cannot update itself from this location. Move Lumen to your Applications folder and open it from there.' }); return snapshot() }
+  catch { log('install blocked: no write access to', target); set({ status: 'error', error: 'Wisp cannot update itself from this location. Move Wisp to your Applications folder and open it from there.' }); return snapshot() }
   const logf = path.join(app.getPath('logs'), 'update.log'), script = path.join(updDir(), 'swap.sh')
   fs.writeFileSync(script, `#!/bin/bash
 exec >> "${logf}" 2>&1

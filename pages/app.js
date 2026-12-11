@@ -101,6 +101,7 @@ function applyLook(s) {
   document.documentElement.style.setProperty('--accent', s.accent || WISP_ACCENT[s.appIcon] || WISP_ACCENT.violet)
   document.body.dataset.motion = s.motion
   document.documentElement.classList.toggle('liquid', s.browserTheme === 'liquid')
+  if (s.browserTheme === 'liquid' && window.ensureLiquidGlass) ensureLiquidGlass()
   Jelly.setMode(s.motion === 'lively' ? 'jelly' : s.motion)
   const was = window.Glass && Glass.on
   if (window.Glass) { Glass.setMode(page === 'newtab' || !page ? Jelly.getMode() : 'off'); if (was !== Glass.on && typeof buildClock === 'function' && document.getElementById('clock')) buildClock() }

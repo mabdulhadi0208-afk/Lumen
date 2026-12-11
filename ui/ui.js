@@ -1785,6 +1785,7 @@ function applyTheme() {
   b.classList.toggle('themed', !!th.bg)
   b.classList.toggle('glass', !!th.glass)
   b.classList.toggle('liquid', !!th.liquid)
+  if (th.liquid && window.ensureLiquidGlass) ensureLiquidGlass()
   b.classList.toggle('chrome-dark', th.dark === true)
   b.classList.toggle('chrome-light', th.dark === false)
   document.documentElement.style.setProperty('--theme-bg', th.bg || 'none')

@@ -41,3 +41,32 @@ window.flatColor = (css, fallback) => {
   return `rgb(${c(r)}, ${c(g)}, ${c(b)})`
 }
 window.lumaOf = c => { const m = String(c || '').match(/[\d.]+/g); if (!m) return 1; const f = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(+m[0]) + .7152 * f(+m[1]) + .0722 * f(+m[2]) }
+
+// Wisp Liquid Glass: a real lens, not frost. One SVG filter for backdrop-filter: a displacement map that is neutral
+// grey in the middle and ramps at the rims, so whatever is behind a glass control bends at its edges like a thick
+// clear pane, then a hair of blur and a little extra colour. Chromium only (backdrop-filter: url()), which is us.
+window.ensureLiquidGlass = () => {
+  if (document.getElementById('wisp-liquid-svg')) return
+  const map = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100' viewBox='0 0 200 100' preserveAspectRatio='none'>
+    <defs><linearGradient id='r' x1='0' x2='1' y1='0' y2='0'><stop offset='0' stop-color='#000'/><stop offset='1' stop-color='#f00'/></linearGradient>
+    <linearGradient id='b' x1='0' x2='0' y1='0' y2='1'><stop offset='0' stop-color='#000'/><stop offset='1' stop-color='#00f'/></linearGradient>
+    <filter id='s' x='-20%' y='-20%' width='140%' height='140%'><feGaussianBlur stdDeviation='7'/></filter></defs>
+    <rect width='200' height='100' fill='#000'/><rect width='200' height='100' fill='url(#r)'/>
+    <rect width='200' height='100' fill='url(#b)' style='mix-blend-mode:screen'/>
+    <rect x='14' y='16' width='172' height='68' rx='30' fill='rgb(128,128,128)' filter='url(#s)'/></svg>`
+  const href = 'data:image/svg+xml;utf8,' + encodeURIComponent(map)
+  const box = document.createElement('div'); box.id = 'wisp-liquid-svg'
+  box.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
+  box.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>
+    <filter id="wisp-lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage href="${href}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="38" xChannelSelector="R" yChannelSelector="B" result="bent"/>
+      <feGaussianBlur in="bent" stdDeviation="0.5"/>
+    </filter>
+    <filter id="wisp-lg-big" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage href="${href}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="70" xChannelSelector="R" yChannelSelector="B" result="bent"/>
+      <feGaussianBlur in="bent" stdDeviation="0.8"/>
+    </filter></defs></svg>`
+  ;(document.body || document.documentElement).appendChild(box)
+}

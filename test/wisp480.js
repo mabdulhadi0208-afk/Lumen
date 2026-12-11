@@ -95,9 +95,9 @@ app.whenReady().then(async () => {
   // ---- packaging: the visible name is Wisp, the files stay Lumen
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')), b = pkg.build
   ok(pkg.name === 'lumen' && pkg.productName === 'Lumen' && b.productName === 'Lumen' && b.appId === 'app.lumen.browser', 'package name, productName and appId stay Lumen (Lumen.app, its executable, the updater)')
-  ok(b.mac.extendInfo.CFBundleDisplayName === 'Wisp' && b.mac.extendInfo.CFBundleName === 'Wisp' && b.mac.extendInfo.LSHasLocalizedDisplayName === true, 'Info.plist: CFBundleDisplayName and CFBundleName Wisp, localized display name on')
+  ok(b.mac.extendInfo.CFBundleDisplayName === 'Wisp' && b.mac.extendInfo.CFBundleName === undefined && b.mac.extendInfo.LSHasLocalizedDisplayName === true, 'Info.plist: CFBundleDisplayName Wisp, CFBundleName left as Lumen (Electron finds its helpers by it), localized display name on')
   const strings = fs.readFileSync(path.join(ROOT, 'build/en.lproj/InfoPlist.strings'), 'utf8')
-  ok(/"CFBundleDisplayName" = "Wisp";/.test(strings) && /"CFBundleName" = "Wisp";/.test(strings) && (b.mac.extraResources || []).some(r => r.from === 'build/en.lproj' && r.to === 'en.lproj'), 'en.lproj/InfoPlist.strings ships in Contents/Resources so Finder shows Wisp')
+  ok(/"CFBundleDisplayName" = "Wisp";/.test(strings) && !/CFBundleName/.test(strings) && (b.mac.extraResources || []).some(r => r.from === 'build/en.lproj' && r.to === 'en.lproj'), 'en.lproj/InfoPlist.strings ships in Contents/Resources so Finder shows Wisp')
   const mas = require('../build/mas.config.js')
   ok(mas.appId === 'com.getlumen.info.lumen' && mas.mac.extendInfo.CFBundleDisplayName === 'Wisp' && (mas.mac.extraResources || []).length === 1, 'the App Store build carries the same display name and keeps its bundle ID')
   ok(b.mac.artifactName === 'Lumen-mac-${arch}.${ext}' && b.dmg.artifactName === 'Lumen-mac-${arch}.${ext}' && b.win.artifactName === 'Lumen-win-x64.${ext}' && mas.mas.artifactName === 'Lumen-mas-${arch}.${ext}', 'release file names stay Lumen-mac-*, Lumen-win-x64, Lumen-mas-*')

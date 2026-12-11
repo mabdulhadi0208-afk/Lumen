@@ -107,7 +107,6 @@
         },
         "LSApplicationCategoryType": "public.app-category.productivity",
         "CFBundleDisplayName": "Wisp",
-        "CFBundleName": "Wisp",
         "LSHasLocalizedDisplayName": true
       },
       "extraResources": [

@@ -1,3 +1,2 @@
 /* Wisp: the name people see in Finder, Launchpad, Spotlight and the menu bar. The file stays Lumen.app. */
 "CFBundleDisplayName" = "Wisp";
-"CFBundleName" = "Wisp";

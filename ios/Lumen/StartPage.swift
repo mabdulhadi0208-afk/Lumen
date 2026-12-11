@@ -114,7 +114,7 @@ struct StartBackdrop: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.04, green: 0.04, blue: 0.047)
+            icon.ink
             if usesPhoto && wallpaper == .colour {
                 WispGradient(palette: icon.palette, dark: WispPalette.prefersDark(appearance), style: .vivid)
                 LinearGradient(stops: [.init(color: .black.opacity(0.18), location: 0),
@@ -136,7 +136,7 @@ struct StartBackdrop: View {
                                            .init(color: .black.opacity(0.66), location: 1)],
                                    startPoint: .top, endPoint: .bottom)
                 } else {
-                    LinearGradient(colors: [Color(red: 0.10, green: 0.11, blue: 0.14), Color(red: 0.03, green: 0.03, blue: 0.04)],
+                    LinearGradient(colors: [icon.plainTop, icon.ink],
                                    startPoint: .top, endPoint: .bottom)
                 }
             }
@@ -170,7 +170,7 @@ struct StartPageView: View {
         Favourite(name: "Maps", url: "https://maps.apple.com"),
         Favourite(name: "BBC", url: "https://www.bbc.com"),
         Favourite(name: "News", url: "https://news.ycombinator.com"),
-        Favourite(name: "Lumen", url: "https://getlumen.info"),
+        Favourite(name: "Wisp", url: "https://wisp.getlumen.info"),
     ]
 
     // MARK: Data
@@ -1014,7 +1014,7 @@ struct StartPagePicker: View {
                                     Group {
                                         if let name = w.image { Image(name).resizable().scaledToFill() }
                                         else if w == .colour { WispGradient(palette: settings.appIcon.palette, dark: WispPalette.prefersDark(settings.appearance)) }
-                                        else { LinearGradient(colors: [Color(white: 0.16), Color(white: 0.04)], startPoint: .top, endPoint: .bottom) }
+                                        else { LinearGradient(colors: [settings.appIcon.plainTop, settings.appIcon.ink], startPoint: .top, endPoint: .bottom) }
                                     }
                                     .frame(height: 120).frame(maxWidth: .infinity).clipped()
                                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))

@@ -7,6 +7,8 @@ struct LumenApp: App {
     @StateObject private var browser: BrowserStore
     @StateObject private var chrome = ChromeState()
     @Environment(\.scenePhase) private var scenePhase
+    /// The Wisp icon colour. The accent everywhere follows it, live.
+    @AppStorage(WispIcon.defaultsKey) private var appIcon: String = WispIcon.standard.rawValue
 
     init() {
         let s = SettingsStore()
@@ -31,6 +33,7 @@ struct LumenApp: App {
                 .environmentObject(ContentBlocker.shared)
                 .preferredColorScheme(chrome.onStartPage ? .dark : settings.appearance.colorScheme)
                 .tint(Maison.accent)
+                .environment(\.wispIcon, WispIcon(rawValue: appIcon) ?? WispIcon.standard)
                 // Links from other apps once Lumen is the default browser: each opens in a new tab.
                 .onOpenURL { url in
                     guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }

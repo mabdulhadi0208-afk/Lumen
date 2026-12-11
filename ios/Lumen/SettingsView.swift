@@ -19,12 +19,26 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Wisp").font(Maison.serif(40, relativeTo: .largeTitle)).foregroundStyle(Maison.text)
-                        Text("A calm, private browser.")
-                            .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.muted)
+                    HStack(spacing: 16) {
+                        Image(settings.appIcon.preview)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 58, height: 58)
+                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
+                            .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Wisp").font(Maison.serif(40, relativeTo: .largeTitle)).foregroundStyle(Maison.paper)
+                            Text("A calm, private browser.")
+                                .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.paper.opacity(0.72))
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .padding(.vertical, 6)
+                    .padding(20)
+                    .background(WispHero(cornerRadius: 22))
+                    .accessibilityElement(children: .combine)
+                    .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
                 Section {
@@ -37,6 +51,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Suggestions from \(settings.engine.name) appear as you type in the address bar, so what you type is sent to \(settings.engine.name). Bookmarks and history are matched on this device.")
                 }
+                .listRowBackground(Maison.surface)
                 if DefaultBrowser.ready {
                     Section {
                         Button { DefaultBrowser.openSettings() } label: {
@@ -49,6 +64,7 @@ struct SettingsView: View {
                     } footer: {
                         Text("Opens Wisp's page in the Settings app. Choose Default Browser App, then Wisp, so links from other apps open here.")
                     }
+                    .listRowBackground(Maison.surface)
                 }
                 Section {
                     NavigationLink { StartPagePicker() } label: {
@@ -62,6 +78,7 @@ struct SettingsView: View {
                 } footer: {
                     Text("Cards, Smoked Glass and Bento lead the list, with five more layouts to try.")
                 }
+                .listRowBackground(Maison.surface)
                 Section("Appearance") {
                     NavigationLink { AppIconPicker() } label: {
                         HStack(spacing: 12) {
@@ -88,6 +105,7 @@ struct SettingsView: View {
                         .fixedSize()
                     }
                 }
+                .listRowBackground(Maison.surface)
                 Section {
                     Toggle("Block ads and trackers", isOn: $settings.contentBlocking.animation(Maison.spring))
                     if settings.contentBlocking {
@@ -108,6 +126,7 @@ struct SettingsView: View {
                          ? "Wisp blocks \(blocker.ruleCount > 0 ? "\(blocker.ruleCount) known" : "known") ad and tracker sources inside WebKit, on this device. Turn it off for one site from the More menu."
                          : "Ads and trackers load as the site intends.")
                 }
+                .listRowBackground(Maison.surface)
                 Section {
                     if hasKey {
                         HStack {
@@ -143,6 +162,7 @@ struct SettingsView: View {
                         }
                     }
                 }
+                .listRowBackground(Maison.surface)
                 Section {
                     Button { showTips = true } label: {
                         HStack(spacing: 12) {
@@ -171,6 +191,7 @@ struct SettingsView: View {
                         Text("Thank you for supporting Wisp.").foregroundStyle(Maison.accent)
                     }
                 }
+                .listRowBackground(Maison.surface)
                 Section {
                     Button("Clear history", role: .destructive) { confirmHistory = true }
                     Button("Clear cookies and website data", role: .destructive) { confirmClear = true }
@@ -182,10 +203,13 @@ struct SettingsView: View {
                 } footer: {
                     Text("Wisp collects nothing. Your tabs, bookmarks, history and settings stay on this device. Passwords fill from iCloud Keychain.")
                 }
+                .listRowBackground(Maison.surface)
                 Section("About") {
-                    Link("getlumen.info", destination: URL(string: "https://getlumen.info")!)
+                    Link("wisp.getlumen.info", destination: URL(string: "https://wisp.getlumen.info")!)
+                    Link("Privacy", destination: URL(string: "https://wisp.getlumen.info/privacy/")!)
                     LabeledContent("Fonts", value: "Instrument Serif, Geist (OFL)")
                 }
+                .listRowBackground(Maison.surface)
             }
             .font(Maison.ui(16))
             .scrollContentBackground(.hidden)

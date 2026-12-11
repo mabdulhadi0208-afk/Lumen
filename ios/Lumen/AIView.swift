@@ -74,9 +74,9 @@ struct AIView: View {
             Text("Wisp AI uses your own Anthropic API key, kept in this device's Keychain. Add it in Settings, Wisp AI.")
                 .font(Maison.ui(14)).foregroundStyle(Maison.muted)
             Button { chrome.present(.settings) } label: {
-                Text("Open Settings").font(Maison.ui(15, .semibold)).foregroundStyle(Maison.background)
+                Text("Open Settings").font(Maison.ui(15, .semibold)).foregroundStyle(Maison.onAccent)
                     .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Maison.text, in: Capsule())
+                    .background(Maison.accentFill, in: Capsule())
             }
             .buttonStyle(SquishStyle())
         }
@@ -109,9 +109,9 @@ struct AIView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(q)
                 .font(Maison.ui(15, .semibold))
-                .foregroundStyle(Maison.background)
+                .foregroundStyle(Maison.onAccent)
                 .padding(.horizontal, 14).padding(.vertical, 9)
-                .background(Maison.text, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Maison.accentFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             if a.isEmpty && live {
                 HStack(spacing: 8) {
                     ProgressView().tint(Maison.accent)
@@ -145,8 +145,8 @@ struct AIView: View {
                 .accessibilityLabel("Stop")
             } else {
                 Button { ask(question) } label: {
-                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .semibold)).foregroundStyle(Maison.background)
-                        .frame(width: 34, height: 34).background(Maison.accent, in: Circle())
+                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .semibold)).foregroundStyle(Maison.onAccent)
+                        .frame(width: 34, height: 34).background(Maison.accentFill, in: Circle())
                 }
                 .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || !hasKey)
                 .accessibilityLabel("Ask")

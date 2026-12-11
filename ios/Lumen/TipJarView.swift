@@ -41,13 +41,16 @@ struct TipJarView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Support Wisp")
                 .font(Maison.serif(44, relativeTo: .largeTitle))
-                .foregroundStyle(Maison.text)
+                .foregroundStyle(Maison.paper)
                 .accessibilityAddTraits(.isHeader)
             Text("Wisp is free and collects nothing. If it makes your day better, you can leave a tip. It unlocks nothing, it just keeps Wisp going.")
                 .font(Maison.ui(17, relativeTo: .body))
-                .foregroundStyle(Maison.muted)
+                .foregroundStyle(Maison.paper.opacity(0.78))
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(WispHero(cornerRadius: 22))
     }
 
     @ViewBuilder
@@ -117,13 +120,13 @@ struct TipJarView: View {
                     Text(p.displayPrice)
                         .font(Maison.ui(15, .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(Maison.background)
+                        .foregroundStyle(Maison.onAccent)
                         .opacity(buying ? 0 : 1)
-                    if buying { ProgressView().tint(Maison.background) }
+                    if buying { ProgressView().tint(Maison.onAccent) }
                 }
                 .padding(.horizontal, 16)
                 .frame(minWidth: 84, minHeight: 36)
-                .background(Maison.accent, in: Capsule())
+                .background(Maison.accentFill, in: Capsule())
             }
             .padding(14)
             .background(Maison.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -147,9 +150,9 @@ struct TipJarView: View {
             Button {
                 Task { await jar.load() }
             } label: {
-                Text("Try Again").font(Maison.ui(15, .semibold)).foregroundStyle(Maison.background)
+                Text("Try Again").font(Maison.ui(15, .semibold)).foregroundStyle(Maison.onAccent)
                     .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Maison.text, in: Capsule())
+                    .background(Maison.accentFill, in: Capsule())
             }
             .buttonStyle(SquishStyle())
             .padding(.top, 4)
@@ -182,9 +185,9 @@ struct TipJarView: View {
             }
             HStack(spacing: 18) {
                 Button { dismiss() } label: {
-                    Text("Done").font(Maison.ui(16, .semibold)).foregroundStyle(Maison.background)
+                    Text("Done").font(Maison.ui(16, .semibold)).foregroundStyle(Maison.onAccent)
                         .padding(.horizontal, 26).padding(.vertical, 12)
-                        .background(Maison.text, in: Capsule())
+                        .background(Maison.accentFill, in: Capsule())
                 }
                 .buttonStyle(SquishStyle())
                 Button("Leave another tip") { jar.reset() }

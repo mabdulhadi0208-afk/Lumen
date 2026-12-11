@@ -207,7 +207,7 @@ enum ScreenshotSeed {
         let sites: [(String, String)] = [
             ("Aurora - Wikipedia", "https://en.wikipedia.org/wiki/Aurora"),
             ("Hacker News", "https://news.ycombinator.com/"),
-            ("Lumen", "https://getlumen.info/"),
+            ("Wisp", "https://wisp.getlumen.info/"),
             ("Smithsonian", "https://www.si.edu/"),
             ("The Met Collection", "https://www.metmuseum.org/art/collection"),
             ("BBC Weather", "https://www.bbc.com/weather"),
@@ -219,7 +219,7 @@ enum ScreenshotSeed {
             ("Smithsonian", "https://www.si.edu/", 3),
             ("Aurora - Wikipedia", "https://en.wikipedia.org/wiki/Aurora", 5),
             ("Hacker News", "https://news.ycombinator.com/", 26),
-            ("Lumen", "https://getlumen.info/", 30),
+            ("Wisp", "https://wisp.getlumen.info/", 30),
         ]
         for (t, u, h) in visits.reversed() {
             library.recordVisit(url: URL(string: u)!, title: t, at: Date().addingTimeInterval(-h * 3600))
@@ -675,7 +675,7 @@ struct TabPill: View {
     var body: some View {
         let fg = dark ? Maison.paper : Maison.text
         HStack(spacing: 8) {
-            Monogram(name: tab.isNewTab ? "L" : (tab.title.isEmpty ? URLInput.display(tab.url) : tab.title), size: 18)
+            Monogram(name: tab.isNewTab ? "W" : (tab.title.isEmpty ? URLInput.display(tab.url) : tab.title), size: 18)
             Text(tab.displayTitle)
                 .font(Maison.ui(13, selected ? .semibold : .regular, relativeTo: .subheadline))
                 .foregroundStyle(fg.opacity(selected ? 1 : 0.7))
@@ -776,10 +776,10 @@ struct ErrorPanel: View {
             Button(action: retry) {
                 Text("Try Again")
                     .font(Maison.ui(15, .semibold))
-                    .foregroundStyle(Maison.background)
+                    .foregroundStyle(Maison.onAccent)
                     .padding(.horizontal, 22)
                     .padding(.vertical, 12)
-                    .background(Maison.text, in: Capsule())
+                    .background(Maison.accentFill, in: Capsule())
             }
             .buttonStyle(SquishStyle())
             .padding(.top, 6)

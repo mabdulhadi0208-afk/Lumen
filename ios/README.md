@@ -6,7 +6,8 @@ IDs, UserDefaults keys, the Keychain item and the Application Support/Lumen fold
 loses data and the store record carries on. The sections for 1.0 to 1.2 below say Lumen, as the app was called then.
 
 A native SwiftUI app with WKWebView. Apple requires every iOS browser to use WebKit, so this is separate from the
-Electron desktop app. Same Maison look: paper and ink, one emerald accent, Instrument Serif and Geist.
+Electron desktop app. Since 1.4 it has the Wisp look (`Lumen/Theme.swift`): cool neutrals with a breath of the
+accent, and one accent that follows the app icon you choose (violet by default, 12 colours), Instrument Serif and Geist.
 
 - Bundle ID: `com.getlumen.info.lumen` (Team F44TV4P765), iOS and iPadOS 17 or later.
 - Project: `ios/project.yml` (XcodeGen). There is no checked-in `.xcodeproj`: run `brew install xcodegen && xcodegen` in `ios/`.

@@ -9,8 +9,8 @@ fileGroups:
   - Lumen.storekit
 settings:
   base:
-    MARKETING_VERSION: "1.3"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.4"
+    CURRENT_PROJECT_VERSION: "17"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: F44TV4P765
 targets:

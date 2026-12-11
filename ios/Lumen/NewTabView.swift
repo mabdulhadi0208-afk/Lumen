@@ -6,7 +6,7 @@ struct Favourite: Identifiable {
     var id: String { url }
 }
 
-/// New Tab in the Maison look: a noir banner with the clock and greeting, favourites (your bookmarks first)
+/// New Tab in the Wisp look: a hero in the accent with the clock and greeting, favourites (your bookmarks first)
 /// and what you visited lately. Private tabs get their own quiet page.
 struct NewTabView: View {
     let isPrivate: Bool
@@ -22,7 +22,7 @@ struct NewTabView: View {
         Favourite(name: "GitHub", url: "https://github.com"),
         Favourite(name: "Maps", url: "https://maps.apple.com"),
         Favourite(name: "News", url: "https://news.ycombinator.com"),
-        Favourite(name: "Lumen", url: "https://getlumen.info"),
+        Favourite(name: "Wisp", url: "https://wisp.getlumen.info"),
     ]
 
     private var favourites: [Favourite] {
@@ -72,7 +72,7 @@ struct NewTabView: View {
                     .foregroundStyle(Maison.paper.opacity(0.85))
                 HStack(spacing: 8) {
                     Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
-                    Circle().fill(Maison.accent).frame(width: 4, height: 4)
+                    Circle().fill(Maison.paper.opacity(0.8)).frame(width: 4, height: 4)
                     Text("Wisp")
                 }
                 .font(Maison.ui(13, .medium, relativeTo: .footnote))
@@ -81,8 +81,7 @@ struct NewTabView: View {
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Maison.ink, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(Color.white.opacity(0.08), lineWidth: 1))
+            .background(WispHero(cornerRadius: 24))
             .accessibilityElement(children: .combine)
         }
     }

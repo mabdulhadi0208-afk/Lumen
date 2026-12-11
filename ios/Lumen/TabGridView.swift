@@ -31,9 +31,9 @@ struct TabGridView: View {
                         Button { newTab() } label: {
                             Label(privateMode ? "New Private Tab" : "New Tab", systemImage: "plus")
                                 .font(Maison.ui(15, .semibold))
-                                .foregroundStyle(privateMode ? Maison.ink : Maison.background)
+                                .foregroundStyle(privateMode ? Maison.ink : Maison.onAccent)
                                 .padding(.horizontal, 20).padding(.vertical, 12)
-                                .background(privateMode ? Maison.paper : Maison.text, in: Capsule())
+                                .background(privateMode ? Maison.paper : Maison.accentFill, in: Capsule())
                         }
                         .buttonStyle(SquishStyle())
                         .padding(.top, 8)
@@ -137,7 +137,7 @@ struct TabCard: View {
                             .frame(maxHeight: .infinity, alignment: .top)
                     } else {
                         VStack(spacing: 8) {
-                            Monogram(name: tab.isNewTab ? "L" : (tab.title.isEmpty ? URLInput.display(tab.url) : tab.title), size: 44)
+                            Monogram(name: tab.isNewTab ? "W" : (tab.title.isEmpty ? URLInput.display(tab.url) : tab.title), size: 44)
                             Text(tab.isNewTab ? (dark ? "Private" : "New Tab") : URLInput.display(tab.url))
                                 .font(Maison.serif(22))
                                 .foregroundStyle(dark ? Maison.paper.opacity(0.7) : Maison.muted)

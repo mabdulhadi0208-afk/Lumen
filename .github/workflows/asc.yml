@@ -46,7 +46,7 @@ jobs:
       PLATFORM: ${{ github.event.inputs.platform }}
       NOTES: ${{ github.event.inputs.notes }}
       BUNDLE_ID: com.getlumen.info.lumen
-      PRIVACY_URL: https://getlumen.info/privacy/
+      PRIVACY_URL: https://wisp.getlumen.info/privacy/
     steps:
       - uses: actions/checkout@v4
         with:
@@ -252,7 +252,7 @@ jobs:
             }[platform]
             const common = {
               promotionalText: 'A calm, fast browser in warm paper and ink. Ad and tracker blocking built in, and nothing you do ever leaves your device.',
-              supportUrl: 'https://getlumen.info', marketingUrl: 'https://getlumen.info',
+              supportUrl: 'https://wisp.getlumen.info', marketingUrl: 'https://wisp.getlumen.info',
             }
             for (const l of (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data) {
               const want = { ...common, ...LISTING }, attributes = {}
@@ -364,8 +364,8 @@ jobs:
             for (const info of (await api('GET', `/v1/apps/${app.id}/appInfos`)).data) {
               const st = info.attributes.state || info.attributes.appStoreState
               for (const l of (await api('GET', `/v1/appInfos/${info.id}/appInfoLocalizations`)).data) {
-                if (l.attributes.name === 'Wisp Browser') { console.log(`name (${l.attributes.locale}, ${st}): already Wisp Browser`); continue }
-                console.log(`name (${l.attributes.locale}, ${st}): ${l.attributes.name} -> Wisp Browser: ` + await soft(`/v1/appInfoLocalizations/${l.id}`, 'appInfoLocalizations', l.id, { name: 'Wisp Browser' }))
+                if (l.attributes.name !== 'Wisp Browser') console.log(`name (${l.attributes.locale}, ${st}): ${l.attributes.name} -> Wisp Browser: ` + await soft(`/v1/appInfoLocalizations/${l.id}`, 'appInfoLocalizations', l.id, { name: 'Wisp Browser' }))
+                else console.log(`name (${l.attributes.locale}, ${st}): already Wisp Browser`)
               }
             }
             const TEXT = {
@@ -382,7 +382,7 @@ jobs:
               if (!v) { console.log(`${platform}: no editable version, listing text unchanged`); continue }
               for (const l of (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data)
                 console.log(`${platform} ${v.attributes.versionString} listing (${l.attributes.locale}): ` + await soft(`/v1/appStoreVersionLocalizations/${l.id}`, 'appStoreVersionLocalizations', l.id,
-                  { description: TEXT[platform], promotionalText: 'A fast, private browser with twelve app icons, and a start page that matches the one you pick. Ad and tracker blocking built in.' }))
+                  { description: TEXT[platform], supportUrl: 'https://wisp.getlumen.info', marketingUrl: 'https://wisp.getlumen.info', promotionalText: 'A fast, private browser with twelve app icons, and a start page that matches the one you pick. Ad and tracker blocking built in.' }))
             }
           }
           if (env.ACTION === 'rebrand') await rebrand()

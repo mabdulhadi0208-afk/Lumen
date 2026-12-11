@@ -32,7 +32,7 @@ Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. S
 
 ## The name: Wisp outside, Lumen inside (4.8)
 
-- Visible: every string a person can see in `ui/`, `pages/`, `src/` (windows, menus, dialogs, toasts, notifications, Cmd K, Settings, the update card, AI prompts) says Wisp. The macOS app menu reads Wisp (About Wisp, Wisp Settings..., Hide Wisp, Quit Wisp) and `app.setAboutPanelOptions({ applicationName: 'Wisp' })`. The bundle's Info.plist has `CFBundleDisplayName`/`CFBundleName` "Wisp" and `LSHasLocalizedDisplayName`, and `build/en.lproj/InfoPlist.strings` ships in Contents/Resources (`mac.extraResources`, before signing), so Finder, Launchpad and Spotlight show Wisp for `Lumen.app`. Windows: NSIS `shortcutName` and `uninstallDisplayName` "Wisp". The DMG volume is "Wisp <arch>" and its art says Drag Wisp to Applications.
+- Visible: every string a person can see in `ui/`, `pages/`, `src/` (windows, menus, dialogs, toasts, notifications, Cmd K, Settings, the update card, AI prompts) says Wisp. The macOS app menu reads Wisp (About Wisp, Wisp Settings..., Hide Wisp, Quit Wisp) and `app.setAboutPanelOptions({ applicationName: 'Wisp' })`. The bundle's Info.plist has `CFBundleDisplayName` "Wisp" (never `CFBundleName`, not even in InfoPlist.strings: Electron finds `Lumen Helper.app` by it, and the app dies at launch with "Unable to find helper app") and `LSHasLocalizedDisplayName`, and `build/en.lproj/InfoPlist.strings` ships in Contents/Resources (`mac.extraResources`, before signing), so Finder, Launchpad and Spotlight show Wisp for `Lumen.app`. Windows: NSIS `shortcutName` and `uninstallDisplayName` "Wisp". The DMG volume is "Wisp <arch>" and its art says Drag Wisp to Applications.
 - Internal, never rename: `app.setName('Lumen')` (userData stays `Application Support/Lumen`: tabs, history, passwords), package.json `name`/`productName`/`build.productName` (the `.app` and executable names), appId `app.lumen.browser`, MAS bundle ID `com.getlumen.info.lumen`, the `lumen://` scheme, IPC channels, setting keys, file names, `LUMEN_*` env vars, CSS classes, test names, the release files (`Lumen-mac-<arch>.dmg/.zip`, `Lumen-win-x64.exe`, `Lumen-mas-*`, `Lumen-identity.txt`), everything in `src/updater.js` and `release.yml` that relies on `Lumen.app` and `Contents/MacOS/Lumen`, the iCloud sync folder, and the domain getlumen.info.
 
 ## App icon (4.8): 12 Wisp colours, and New Tab in your colour
@@ -57,6 +57,15 @@ Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. S
   3. The whole website updated: every screenshot, the film when features changed, and every line of text.
 - The hourly trigger asks for one improvement per hour. If an update is already in progress when it fires, hand the hourly update to a background agent and keep working on the current update.
 - Only one release goes to `main` at a time: whichever finishes first ships, and the other one rebases on it and bumps to the next version before its own suite run.
+
+## Fast mode (the owner, 2026-12-11: "always use fast mode")
+
+- Like BarDock: every Wisp update is also built on the owner's Mac right away (`npx electron-builder --mac dir --arm64 --publish never` in a worktree of the release commit, node_modules symlinked), signed, and put into `/Applications/Lumen.app` by `fast-install.sh` the moment Lumen quits (it never swaps a running app), so the owner has it in minutes without waiting for CI.
+- Fast mode never replaces the real release: the same commit still ships to `main` (suite green), so everyone else gets it through the Update button. The Update button and the updater must keep working in a fast-mode build.
+
+## GitHub is only for the DMG (the owner, 2026-12-11)
+
+- "FOR THE APPS DONT USE GITHUB FOR UPDATING OR ANYTHING ITS ONLY THERE FOR DMG": GitHub hosts the Mac DMG and Windows installer (release.yml, the Update button's downloads, the live UI bundle). The App Store apps (iPhone `ios/` and the Mac App Store build) are built, uploaded and submitted from the owner's Mac (xcodebuild archive and export with upload, electron-builder mas), not through ios.yml, mas.yml or asc.yml.
 
 ## How to release
 

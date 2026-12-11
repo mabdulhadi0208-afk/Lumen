@@ -1,0 +1,24 @@
+/* Wisp 4.8.1: the pages stop being Lumen. Cool surfaces with a breath of your icon's colour (--accent follows the
+   icon), the section covers and the Settings index in that colour, and no warm paper anywhere. */
+:root {
+  --m-bg: color-mix(in srgb, var(--accent) 5%, #f7f7fa); --m-bg2: color-mix(in srgb, var(--accent) 8%, #efeff4); --m-bg3: color-mix(in srgb, var(--accent) 11%, #e6e6ee);
+  --m-card: color-mix(in srgb, var(--accent) 2%, #ffffff); --m-fg: #15131c; --m-fg2: #55526a; --m-fg3: #5c596f;
+  --m-line: color-mix(in srgb, var(--accent) 14%, rgba(21, 19, 28, .08)); --m-line2: color-mix(in srgb, var(--accent) 22%, rgba(21, 19, 28, .16));
+  --m-tint: color-mix(in srgb, var(--accent) 9%, transparent); --m-solid: #15131c; --m-on-solid: #f7f7fa;
+  --m-noir: color-mix(in srgb, var(--accent) 55%, #0b0a10); --m-on-noir: #f7f6fc; --m-gold: var(--accent);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --m-bg: color-mix(in srgb, var(--accent) 7%, #0b0a10); --m-bg2: color-mix(in srgb, var(--accent) 10%, #13121a); --m-bg3: color-mix(in srgb, var(--accent) 13%, #1b1a24);
+    --m-card: color-mix(in srgb, var(--accent) 6%, #111018); --m-fg: #f2f1f7; --m-fg2: #aeabc0; --m-fg3: #94919f;
+    --m-line: color-mix(in srgb, var(--accent) 18%, rgba(242, 241, 247, .08)); --m-line2: color-mix(in srgb, var(--accent) 26%, rgba(242, 241, 247, .16));
+    --m-tint: color-mix(in srgb, var(--accent) 14%, transparent); --m-solid: #f2f1f7; --m-on-solid: #0b0a10;
+    --m-noir: color-mix(in srgb, var(--accent) 40%, #0b0a10); --m-gold: var(--accent); }
+}
+/* the section covers: your colour, deep, with a soft light from the top */
+.hero { background: radial-gradient(120% 140% at 30% -20%, color-mix(in srgb, var(--accent) 70%, #ffffff 0%), transparent 60%), var(--m-noir) !important; }
+.hero p, .hero .hero-tx p { color: rgba(247, 246, 252, .74) !important; }
+.hero-eye, .hero .hero-eye, .hero-eye b, .hero .hero-chip { color: color-mix(in srgb, var(--accent) 30%, #ffffff) !important; }
+/* the Settings index: the page you are on is marked in your colour */
+.nav a.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent) !important; }
+.nav a.on::before { background: var(--accent) !important; }
+.nav a.on svg { color: var(--accent) !important; }

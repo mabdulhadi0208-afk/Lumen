@@ -130,10 +130,10 @@ app.whenReady().then(async () => {
       note: (document.querySelector('#icpw-note') || {}).textContent, pill: document.querySelector('#pwsec-pill').textContent, role: sec.dataset.role, d: document.querySelector('#pwsec-d').textContent,
       label: document.querySelector('#icpw-label').textContent, text: m.innerText, rows: document.querySelectorAll('#list [data-id]').length }
   })()`), 6000)
-  ok(page && /^Apple Passwords is Lumen's password manager/.test(page.lead), 'the page opens with Apple Passwords: ' + (page && page.lead))
+  ok(page && /^Apple Passwords is Wisp's password manager/.test(page.lead), 'the page opens with Apple Passwords: ' + (page && page.lead))
   ok(page && page.first, 'the iCloud Passwords card comes first, then Lumen\'s own passwords, then their list')
   ok(page && page.label === 'Connected', 'it shows Connected')
-  ok(page && page.note === 'Passkeys are not used in Lumen; sites offer your password, filled by Apple Passwords.', 'with the one plain line about passkeys: ' + (page && page.note))
+  ok(page && page.note === 'Passkeys are not used in Wisp; sites offer your password, filled by Apple Passwords.', 'with the one plain line about passkeys: ' + (page && page.note))
   ok(page && (page.text.match(/passkey/gi) || []).length === 1, 'and no other mention of passkeys on the page')
   ok(page && page.pill === 'Standing by' && page.role === 'standby' && /does not fill these or offer to save/.test(page.d), 'Lumen\'s own passwords say they are standing by: ' + (page && page.pill))
   ok(page && page.rows === 2, 'and are still listed, both of them')

@@ -3,6 +3,9 @@ const L = window.lumen
 const root = document.getElementById('root')
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 // Wisp: the 12 app icons (Settings, Appearance, App icon). The brand marks on the pages are the one you picked.
+// Wisp: the accent is your icon's colour (deep enough for white words on it, 3:1 and up)
+const WISP_ACCENT = { violet: '#7c3aed', sunset: '#d9402a', teal: '#0b84a5', emerald: '#047857', rose: '#db2777', gold: '#b45309', ocean: '#2563eb', candy: '#a43fd8', berry: '#a21caf', lime: '#3f7d12', glacier: '#0e7490', graphite: '#3f3f46' }
+const OLD_ACCENTS = ['#1f6b52', '#2a5f66', '#2d4a6b', '#4d3b63', '#6b2d3a', '#7a5a26', '#5d574c', '#5b8cff']
 const WISP_ICONS = [['violet', 'Violet'], ['sunset', 'Sunset'], ['teal', 'Teal'], ['emerald', 'Emerald'], ['rose', 'Rose'], ['gold', 'Gold'], ['ocean', 'Ocean'], ['candy', 'Candy'], ['berry', 'Berry'], ['lime', 'Lime'], ['glacier', 'Glacier'], ['graphite', 'Graphite']]
 const wispId = v => WISP_ICONS.some(([k]) => k === v) ? v : 'violet'
 const isDark = () => matchMedia('(prefers-color-scheme: dark)').matches
@@ -95,7 +98,7 @@ const page = location.host
 let sub = location.pathname.replace(/^\/+|\/+$/g, '')
 
 function applyLook(s) {
-  document.documentElement.style.setProperty('--accent', s.accent || '#1f6b52')
+  document.documentElement.style.setProperty('--accent', s.accent || WISP_ACCENT[s.appIcon] || WISP_ACCENT.violet)
   document.body.dataset.motion = s.motion
   Jelly.setMode(s.motion === 'lively' ? 'jelly' : s.motion)
   const was = window.Glass && Glass.on
@@ -452,8 +455,8 @@ function paintPreview() {
   const f = $('#apvf'); if (f) f.innerHTML = [S.tabLayout === 'side' ? 'Tabs in the sidebar' : 'Tabs on top', S.compact ? 'Compact' : 'Roomy', (S.browserTheme === 'custom' ? 'Your colors' : (th ? th.name : 'Default')) + ' theme', { jelly: 'Jelly', lively: 'Jelly', calm: 'Calm', off: 'No' }[S.motion || 'jelly'] + ' motion', { system: 'Follows your computer', light: 'Light', dark: 'Dark' }[S.theme || 'system']].map(x => `<span><i></i>${esc(x)}</span>`).join('')
 }
 function appearance(m) {
-  // 4.6: calm, deep tones only (emerald is the default); your own colour is still one click away
-  const colors = ['#1f6b52', '#2a5f66', '#2d4a6b', '#4d3b63', '#6b2d3a', '#7a5a26', '#5d574c']
+  // Wisp: the twelve icon colours; your own colour is still one click away
+  const colors = Object.values(WISP_ACCENT)
   const own = S.accent && !colors.includes(S.accent)
   m.innerHTML = `<h2>Appearance</h2><p class="lead">Make it yours. The picture below follows every change, and so does all of Wisp.</p>
   <div class="apv-stage"><div class="apv" id="apv" role="img" aria-label="A preview of your browser"><div class="apv-bar"><span class="apv-dots"><i></i><i></i><i></i></span><span class="apv-tabs"><i class="on"></i><i></i><i></i></span></div><div class="apv-url">lumen</div><div class="apv-bm"><i></i><i></i><i></i><i></i></div><div class="apv-body"><div class="apv-side"><i class="on"></i><i></i><i></i><i></i></div><div class="apv-page"><b></b><i></i><i></i><i></i><em></em></div></div></div>
@@ -504,6 +507,9 @@ function appearance(m) {
     m.querySelectorAll('[data-ic]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)) })
     iconPop(b.querySelector('img'))
     if (S.appIcon === b.dataset.ic) return
+    // the accent follows the icon while it is still the old icon's colour (a colour you picked yourself stays)
+    const was = WISP_ACCENT[S.appIcon] || WISP_ACCENT.violet
+    if (!S.accent || String(S.accent).toLowerCase() === was || OLD_ACCENTS.includes(String(S.accent).toLowerCase())) { S.accent = WISP_ACCENT[b.dataset.ic]; applyLook(S); L.invoke('setSetting', 'accent', S.accent) }
     S.appIcon = b.dataset.ic; L.invoke('setSetting', 'appIcon', b.dataset.ic)
     const hi = $('.navlogo'); if (hi) hi.src = wispIcon(b.dataset.ic)
   })
@@ -1488,6 +1494,14 @@ new MutationObserver(decorate).observe(root, { childList: true, subtree: true })
 ;(async () => {
   const init = await L.invoke('settings')
   S = init.settings; ENGINES = init.engines; VERSION = init.version; PLATFORM = init.platform; if (init.mas) { document.documentElement.dataset.mas = '1'; SECTIONS = SECTIONS.filter(x => x[0] !== 'apps') } LKeys.mac = PLATFORM === 'darwin'
+  // once: the old Lumen accents (emerald and the calm tones) become your icon's colour
+  try {
+    if (!localStorage.getItem('wispAccent')) {
+      localStorage.setItem('wispAccent', '1')
+      const want = WISP_ACCENT[S.appIcon] || WISP_ACCENT.violet
+      if (!S.accent || OLD_ACCENTS.includes(String(S.accent).toLowerCase())) { S.accent = want; L.invoke('setSetting', 'accent', want) }
+    }
+  } catch {}
   applyLook(S)
   L.onSettings(s => { S = s; applyLook(s) })
   const routes = {

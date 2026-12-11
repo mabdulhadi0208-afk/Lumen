@@ -40,7 +40,7 @@ app.whenReady().then(async () => {
   await wait(3000)
   ok(await ex(`!document.getElementById('intro') && typeof playIntro === 'undefined'`), 'no intro film on the first launch')
   ok(await ex(`COMMANDS.some(c => c.t === "What's New in Wisp") && !COMMANDS.some(c => /Replay Intro/i.test(c.t))`), "the command bar has What's New in Wisp, and no Replay Intro")
-  await ex(`COMMANDS.find(c => c.t === "What's New in Lumen").run(); 1`); await wait(900)
+  await ex(`COMMANDS.find(c => c.t === "What's New in Wisp").run(); 1`); await wait(900)
   ok(await ex(`!!document.querySelector('.popover.wn.show')`), "What's New in Lumen opens the sheet")
   await ex(`closePopover(); 1`); await wait(700)
 

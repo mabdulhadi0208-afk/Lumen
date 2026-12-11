@@ -18,7 +18,7 @@ const READ = (sel, txt) => `(() => {
   const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null
   document.getAnimations().forEach(a => { try { a.finish() } catch {} })
   const cv = document.createElement('canvas').getContext('2d')
-  const rgba = c => { cv.fillStyle = '#000'; cv.fillStyle = c; const h = cv.fillStyle; if (h[0] === '#') return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 1]; const p = (h.match(/[\\d.]+/g) || []).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1] }
+  const rgba = c => { cv.fillStyle = '#000'; cv.fillStyle = c; const h = cv.fillStyle; if (h[0] === '#') return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16), 1]; const p = (h.match(/[\\d.]+/g) || []).map(Number); if (/^color\\(/.test(h)) return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1] }
   const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(r) + .7152 * f(g) + .0722 * f(b) }
   let bg = null; for (let p = e; p; p = p.parentElement) { const c = rgba(getComputedStyle(p).backgroundColor); if (c[3] > .5) { bg = c; break } }
   const t = ${txt ? `e.querySelector(${JSON.stringify(txt)}) || e` : 'e'}
@@ -86,7 +86,7 @@ app.whenReady().then(async () => {
     const nt = w.createTab('lumen://newtab', { active: true }); await wait(4500)
     L.D.settings.set({ ntpWallpaper: 'theme' }); nt.view.webContents.reload(); await wait(4500)
     const rd = () => nt.view.webContents.executeJavaScript(`(() => { const n = document.querySelector('#ntp'), b = [...n.querySelectorAll('.ntp-bg')].pop(); return { bgc: getComputedStyle(b).backgroundColor, cls: n.className } })()`)
-    const lumOf = c => { const p = c.match(/[\d.]+/g).map(Number).slice(0, 3).map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * p[0] + .7152 * p[1] + .0722 * p[2] }
+    const lumOf = c => { const k = /^color\(/.test(c) ? 1 : 255; const p = c.match(/[\d.]+/g).map(Number).slice(0, 3).map(v => { v /= k; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }); return .2126 * p[0] + .7152 * p[1] + .0722 * p[2] }
     for (const [from, to] of [['light', 'dark'], ['dark', 'light'], ['light', 'dark']]) {
       await setTheme(ex, from); await wait(400)
       await ex(`openCmd('newtab', '')`); await wait(900)

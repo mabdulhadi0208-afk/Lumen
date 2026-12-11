@@ -254,7 +254,7 @@ app.whenReady().then(async () => {
   AI.setKey('sk-ant-test-0001')
   ok(D.settings.get('aiLegacyFreeSince') === since, 'a new key does not move the date')
   await wc.loadURL('lumen://settings/ai'); await wait(2500)
-  ok(await pg(`!!document.querySelector('#aifree') && document.querySelector('#aifree').textContent.trim() === 'Lumen AI stays free for you, for good.'`), 'Settings, Lumen AI says it stays free for good')
+  ok(await pg(`!!document.querySelector('#aifree') && document.querySelector('#aifree').textContent.trim() === 'Wisp AI stays free for you, for good.'`), 'Settings, Lumen AI says it stays free for good')
   await pg(`lumen.invoke('aiSetKey', '')`); await wait(300)
   await wc.loadURL('lumen://settings/ai'); await wait(2500)
   ok(await pg(`!!document.querySelector('#aifree')`), 'and still says so after the key is removed in Settings')

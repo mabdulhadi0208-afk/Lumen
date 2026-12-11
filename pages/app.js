@@ -362,7 +362,7 @@ async function general(m) {
   </div>
   <div class="card vcard" style="--ic:${tint(250)}"><div class="vart" aria-hidden="true"><span class="fa-page"></span><span class="fa-page soft"></span><span class="fa-page dk"></span><span class="fa-page deep"></span><span class="lbl">Every site, your way</span></div><div class="vrows"><h3>DARK MODE</h3>
     ${row('Dark mode for every website', 'Turns light sites dark and leaves sites that are already dark alone. Turn it off for one site from the lock icon in the address bar.', sw('forceDark', !!S.forceDark))}
-    ${row('Dark mode style', 'Soft is easier on the eyes, Deep is true black.', seg('darkStyle', [['soft', 'Soft'], ['balanced', 'Balanced'], ['deep', 'Deep']], S.darkStyle || 'balanced'))}
+    ${row('Dark mode style', 'Wisp paints sites in a deep night of your icon colour. Soft is easier on the eyes, Deep is true black.', seg('darkStyle', [['wisp', 'Wisp'], ['soft', 'Soft'], ['balanced', 'Balanced'], ['deep', 'Deep']], S.darkStyle || 'wisp'))}
   </div></div>
   <div class="card vcard" style="--ic:${tint(200)}"><div class="vart" aria-hidden="true"><span class="fa-tabs"><i class="on"></i><i></i><i class="zz"></i><i class="zz"></i><i class="zz"></i><i></i></span><span class="lbl">Tabs that look after themselves</span></div><div class="vrows"><h3>TABS</h3>
     ${row('Sleep inactive tabs', 'Frees memory from tabs you have not looked at in a while. They wake up instantly when you click them.', seg('sleepTabsAfterMin', [[0, 'Never'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [240, '4 hours']], S.sleepTabsAfterMin || 0))}

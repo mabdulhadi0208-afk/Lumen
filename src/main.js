@@ -2924,7 +2924,7 @@ function setSetting(k, v) {
   if (k === 'adblock') setAdblock(!!v)
   if (k === 'browserTheme') for (const w of windows) { for (const t of w.tabs.values()) { try { if (t.view) t.view.webContents.send('glass:on', v === 'liquid') } catch {} } w.glassFeed() }
   if (k === 'darkStyle' && !DARK_STYLES[v]) return
-  if (k === 'forceDark' || k === 'darkOffSites' || k === 'darkStyle') setTimeout(darkAll, 0)
+  if (k === 'forceDark' || k === 'darkOffSites' || k === 'darkStyle' || (k === 'accent' && (D.settings.get('darkStyle') || 'wisp') === 'wisp')) setTimeout(darkAll, 0)
   if (k === 'bgSoundPause' || k === 'bgSoundSites') setImmediate(bgRecheck)   // off, or a site now allowed: those tabs play on
   if (k === 'hideCookieBanners') setupAdblock().then(() => { setAdblock(!!D.settings.get('adblock')); refreshAdblock().catch(() => {}) })
   if (k === 'theme') nativeTheme.themeSource = v
@@ -3401,14 +3401,22 @@ const darkHosts = new Set()     // hosts known to be light, so the next page the
 const darkBusy = new Set()
 let DR_SRC = null
 const drSrc = () => DR_SRC || (DR_SRC = fs.readFileSync(require.resolve('darkreader'), 'utf8'))
+// Wisp: the default style paints every site in a deep night of your icon's colour (the accent, mixed into near-black),
+// with soft, warm-white words, your colour on selected text and dark scrollbars; the others stay as they were
+const darkMix = (hex, base, t) => { const p = h => [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16) || 0); const a = p(hex), b = p(base); return '#' + a.map((v, i) => Math.round(b[i] + (v - b[i]) * t).toString(16).padStart(2, '0')).join('') }
+const wispDark = () => { const acc = /^#[0-9a-f]{6}$/i.test(D.settings.get('accent') || '') ? D.settings.get('accent') : '#7c3aed'
+  return { brightness: 100, contrast: 98, sepia: 0, darkSchemeBackgroundColor: darkMix(acc, '#0e0c14', .1), darkSchemeTextColor: '#ece9f5', selectionColor: darkMix(acc, '#0e0c14', .55), scrollbarColor: darkMix(acc, '#26222f', .25) } }
 const DARK_STYLES = {
+  get wisp() { return wispDark() },
   soft: { brightness: 104, contrast: 90, sepia: 10, darkSchemeBackgroundColor: '#23262d', darkSchemeTextColor: '#dcdfe6' },
   balanced: { brightness: 100, contrast: 96, sepia: 0, darkSchemeBackgroundColor: '#17191d', darkSchemeTextColor: '#e6e8ee' },
   deep: { brightness: 100, contrast: 102, sepia: 0, darkSchemeBackgroundColor: '#000000', darkSchemeTextColor: '#f1f3f6' },
 }
-const darkTheme = () => DARK_STYLES[D.settings.get('darkStyle')] || DARK_STYLES.balanced
+// small fixes on every site: highlighted text stays readable (warm dark gold with light words) instead of white on yellow
+const DARK_FIXES = { invert: [], css: 'mark { background-color: #5a4614 !important; color: #fff3c4 !important; }', ignoreInlineStyle: [], ignoreImageAnalysis: [], disableStyleSheetsProxy: false }
+const darkTheme = () => DARK_STYLES[D.settings.get('darkStyle')] || DARK_STYLES.wisp
 const DR_WORLD = 999   // the preload's world, where the fetch helper for cross-site stylesheets lives
-const darkOn = () => `(() => { const R = globalThis.DarkReader; if (!R) return false; if (globalThis.__lumenFetch) R.setFetchMethod(globalThis.__lumenFetch); if (globalThis.__lumenDRFetch) { try { R.Plugins = { fetch: globalThis.__lumenDRFetch } } catch {} } R.enable(${JSON.stringify(darkTheme())}); const e = document.getElementById('lumen-dark-early'); if (e) e.remove(); return true })()`
+const darkOn = () => `(() => { const R = globalThis.DarkReader; if (!R) return false; if (globalThis.__lumenFetch) R.setFetchMethod(globalThis.__lumenFetch); if (globalThis.__lumenDRFetch) { try { R.Plugins = { fetch: globalThis.__lumenDRFetch } } catch {} } R.enable(${JSON.stringify(darkTheme())}, ${JSON.stringify(DARK_FIXES)}); const e = document.getElementById('lumen-dark-early'); if (e) e.remove(); return true })()`
 const DARK_OFF = `(() => { try { globalThis.DarkReader && globalThis.DarkReader.disable() } catch {} const e = document.getElementById('lumen-dark-early'); if (e) e.remove(); return true })()`
 const siteDarkOff = url => { const h = siteKey(url); return !!h && (D.settings.get('darkOffSites') || []).some(a => h === a || h.endsWith('.' + a)) }
 const darkWanted = url => !!D.settings.get('forceDark') && /^https?:/.test(url) && !siteDarkOff(url)

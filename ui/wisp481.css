@@ -10,15 +10,15 @@
   --glass: var(--m-card); --glass-hi: var(--m-card); --menu: var(--m-card); --card: var(--m-card); --card-solid: var(--m-card); --pill: var(--m-card); --line: var(--m-line);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --m-bg: color-mix(in srgb, var(--accent) 24%, #0c0916); --m-bg2: color-mix(in srgb, var(--accent) 28%, #120e1e); --m-bg3: color-mix(in srgb, var(--accent) 32%, #181326);
-    --m-card: color-mix(in srgb, var(--accent) 16%, #100c1a); --m-fg: #f2f1f7; --m-fg2: #bcb7d0; --m-fg3: #a9a4bd;
-    --m-line: color-mix(in srgb, var(--accent) 18%, rgba(242, 241, 247, .08)); --m-line2: color-mix(in srgb, var(--accent) 26%, rgba(242, 241, 247, .16));
+  :root { --m-bg: color-mix(in srgb, var(--accent) 17%, #07060c); --m-bg2: color-mix(in srgb, var(--accent) 21%, #0d0b15); --m-bg3: color-mix(in srgb, var(--accent) 27%, #15121f);
+    --m-card: color-mix(in srgb, var(--accent) 12%, #0e0c16); --m-fg: #f2f1f7; --m-fg2: #bcb7d0; --m-fg3: #a9a4bd;
+    --m-line: color-mix(in srgb, var(--accent) 30%, rgba(242, 241, 247, .07)); --m-line2: color-mix(in srgb, var(--accent) 42%, rgba(242, 241, 247, .14));
     --m-tint: color-mix(in srgb, var(--accent) 14%, transparent); --m-solid: #f2f1f7; --m-on-solid: #0b0a10; }
 }
 body.chrome-dark:not(.incognito), .dark:not(.incognito) {
-  --m-bg: color-mix(in srgb, var(--accent) 24%, #0c0916); --m-bg2: color-mix(in srgb, var(--accent) 28%, #120e1e); --m-bg3: color-mix(in srgb, var(--accent) 32%, #181326);
-  --m-card: color-mix(in srgb, var(--accent) 16%, #100c1a); --m-fg: #f2f1f7; --m-fg2: #bcb7d0; --m-fg3: #a9a4bd;
-  --m-line: color-mix(in srgb, var(--accent) 18%, rgba(242, 241, 247, .08)); --m-line2: color-mix(in srgb, var(--accent) 26%, rgba(242, 241, 247, .16));
+  --m-bg: color-mix(in srgb, var(--accent) 17%, #07060c); --m-bg2: color-mix(in srgb, var(--accent) 21%, #0d0b15); --m-bg3: color-mix(in srgb, var(--accent) 27%, #15121f);
+  --m-card: color-mix(in srgb, var(--accent) 12%, #0e0c16); --m-fg: #f2f1f7; --m-fg2: #bcb7d0; --m-fg3: #a9a4bd;
+  --m-line: color-mix(in srgb, var(--accent) 30%, rgba(242, 241, 247, .07)); --m-line2: color-mix(in srgb, var(--accent) 42%, rgba(242, 241, 247, .14));
   --m-tint: color-mix(in srgb, var(--accent) 14%, transparent); --m-solid: #f2f1f7; --m-on-solid: #0b0a10;
   --bg: var(--m-bg); --bg-solid: var(--m-bg); --fg: var(--m-fg); --fg2: var(--m-fg2); --fg3: var(--m-fg3); --hover: var(--m-tint);
   --glass: var(--m-card); --glass-hi: var(--m-card); --menu: var(--m-card); --card: var(--m-card); --card-solid: var(--m-card); --pill: var(--m-card); --line: var(--m-line);
@@ -117,3 +117,24 @@ body.liquid:not(.incognito) .lg-press { scale: 1.04; transition: scale .16s cubi
 @media (prefers-reduced-motion: reduce) { body.liquid .lg-press { scale: none; } }
 body[data-motion="off"].liquid .lg-press { scale: none; }
 body.liquid.glassfed .update.idle:not(.show), body.liquid.glassfed .newtab { color: var(--m-fg) !important; }
+
+/* ---------------------------------------------------------------- Wisp at night (the dark theme, not Liquid Glass)
+   A deep night of your colour: the tab you are in lifts out with a soft glow of it, the address bar has depth (a lit
+   top edge, a gentle fall of light), the + and the toolbar buttons glow on hover, and every floating surface (menus,
+   popovers, the command bar) is a lit card with a hairline of your colour. */
+@media (prefers-color-scheme: dark) {
+  body:not(.liquid):not(.incognito):not(.chrome-light) :is(.tab.active, .tab.on, .tab.sel) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 30%, #1c1828), color-mix(in srgb, var(--accent) 22%, #15121e)) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 -2px 0 var(--accent),
+      0 8px 22px -10px color-mix(in srgb, var(--accent) 70%, transparent) !important; }
+  body:not(.liquid):not(.incognito):not(.chrome-light) #urlbar {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 24%, #1a1625), color-mix(in srgb, var(--accent) 16%, #120f1b)) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), 0 10px 26px -16px rgba(0, 0, 0, .8) !important; }
+  body:not(.liquid):not(.incognito):not(.chrome-light) :is(.popover, #cmd, .cmd, #aipanel, #findbar, #toast) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 24px 60px -24px rgba(0, 0, 0, .9),
+      0 0 40px -18px color-mix(in srgb, var(--accent) 45%, transparent) !important; }
+}
+body.chrome-dark:not(.liquid):not(.incognito) :is(.tab.active, .tab.on, .tab.sel) {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 30%, #1c1828), color-mix(in srgb, var(--accent) 22%, #15121e)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), inset 0 -2px 0 var(--accent),
+    0 8px 22px -10px color-mix(in srgb, var(--accent) 70%, transparent) !important; }

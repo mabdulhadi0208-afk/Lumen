@@ -8,9 +8,9 @@
   --m-noir: color-mix(in srgb, var(--accent) 55%, #0b0a10); --m-on-noir: #f7f6fc; --m-gold: var(--accent);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --m-bg: color-mix(in srgb, var(--accent) 24%, #0c0916); --m-bg2: color-mix(in srgb, var(--accent) 28%, #120e1e); --m-bg3: color-mix(in srgb, var(--accent) 32%, #181326);
-    --m-card: color-mix(in srgb, var(--accent) 16%, #100c1a); --m-fg: #f2f1f7; --m-fg2: #bcb7d0; --m-fg3: #a9a4bd;
-    --m-line: color-mix(in srgb, var(--accent) 18%, rgba(242, 241, 247, .08)); --m-line2: color-mix(in srgb, var(--accent) 26%, rgba(242, 241, 247, .16));
+  :root { --m-bg: color-mix(in srgb, var(--accent) 17%, #07060c); --m-bg2: color-mix(in srgb, var(--accent) 21%, #0d0b15); --m-bg3: color-mix(in srgb, var(--accent) 27%, #15121f);
+    --m-card: color-mix(in srgb, var(--accent) 12%, #0e0c16); --m-fg: #f2f1f7; --m-fg2: #bcb7d0; --m-fg3: #a9a4bd;
+    --m-line: color-mix(in srgb, var(--accent) 30%, rgba(242, 241, 247, .07)); --m-line2: color-mix(in srgb, var(--accent) 42%, rgba(242, 241, 247, .14));
     --m-tint: color-mix(in srgb, var(--accent) 14%, transparent); --m-solid: #f2f1f7; --m-on-solid: #0b0a10;
     --m-noir: color-mix(in srgb, var(--accent) 40%, #0b0a10); --m-gold: var(--accent); }
 }
@@ -68,4 +68,12 @@ html.liquid.lg-scrolling :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv
       inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .45), inset 0 0 18px rgba(255, 255, 255, .08),
       inset 0 -14px 22px -16px rgba(0, 0, 0, .45), 0 16px 36px -18px rgba(0, 0, 0, .7) !important;
   }
+}
+
+/* Wisp at night on the pages: cards are lit from the top with a hairline of your colour, the section covers glow */
+@media (prefers-color-scheme: dark) {
+  html:not(.liquid) :is(.card, .grp, .group, .pcard, .ftile, .bkc, .list) {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, 0) 40%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent), 0 18px 40px -26px rgba(0, 0, 0, .9) !important; }
+  html:not(.liquid) .hero { box-shadow: 0 30px 80px -40px color-mix(in srgb, var(--accent) 70%, transparent) !important; }
 }

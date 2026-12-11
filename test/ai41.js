@@ -177,7 +177,7 @@ async function main() {
   await inPage(`(() => { const p = document.getElementById('key'); const r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); p.scrollIntoView(); document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 })) })()`); await wait(400)
   await ex(`openCmd('newtab')`); await wait(300)
   await ex(`cmdInput.value = 'what is glass made of?'; cmdInput.dispatchEvent(new Event('input'))`); await wait(500)
-  ok(await ex(`results.length > 0 && results[0].ai === true && /Ask Lumen AI/.test(results[0].sub)`), 'command bar offers Ask Lumen AI for a question (first row)')
+  ok(await ex(`results.length > 0 && results[0].ai === true && /Ask Wisp AI/.test(results[0].sub)`), 'command bar offers Ask Wisp AI for a question (first row)')
   await ex(`closeCmd(true)`); await wait(300)
   ok(cnt() === 0, 'no request is made without a user action (panel, selection, command bar typing): ' + cnt())
 
@@ -385,7 +385,7 @@ async function main() {
   const nTabs = w.order.length
   await ex(`openCmd('newtab')`); await wait(300)
   await ex(`cmdInput.value = 'close all youtube tabs'; cmdInput.dispatchEvent(new Event('input'))`); await wait(500)
-  ok(await ex(`results[0] && results[0].ai && /Do it with Lumen AI/.test(results[0].sub)`), 'Cmd K: an action request offers Do it with Lumen AI')
+  ok(await ex(`results[0] && results[0].ai && /Do it with Wisp AI/.test(results[0].sub)`), 'Cmd K: an action request offers Do it with Wisp AI')
   ok(posts.length === b6 + 1, 'Cmd K: typing an action sends nothing')
   await ex(`cmdInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
   await until(() => ex(`!!document.querySelector('#cmd-ai .a4k-step.s-close')`), 6000); await wait(500)

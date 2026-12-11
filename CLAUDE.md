@@ -58,6 +58,11 @@ Lumen is an Electron (Chromium) browser for Mac and Windows: just the browser. S
 - The hourly trigger asks for one improvement per hour. If an update is already in progress when it fires, hand the hourly update to a background agent and keep working on the current update.
 - Only one release goes to `main` at a time: whichever finishes first ships, and the other one rebases on it and bumps to the next version before its own suite run.
 
+## Fast mode (the owner, 2026-12-11: "always use fast mode")
+
+- Like BarDock: every Wisp update is also built on the owner's Mac right away (`npx electron-builder --mac dir --arm64 --publish never` in a worktree of the release commit, node_modules symlinked), signed, and put into `/Applications/Lumen.app` by `fast-install.sh` the moment Lumen quits (it never swaps a running app), so the owner has it in minutes without waiting for CI.
+- Fast mode never replaces the real release: the same commit still ships to `main` (suite green), so everyone else gets it through the Update button. The Update button and the updater must keep working in a fast-mode build.
+
 ## How to release
 
 1. Bump `version` in `package.json` and push to `main`. Only a `package.json` change on `main` starts a release.

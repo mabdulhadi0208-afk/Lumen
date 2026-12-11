@@ -31,6 +31,8 @@ const AUDIT = `(() => {
     const chk = (what, str) => { for (const c of String(str).match(/(?:rgba?|color)\\([^)]*\\)/g) || []) { const v = rgba(c); if (!v || v[3] < .12) continue
       const [h, s, l] = hsl(v); const span = Math.max(v[0], v[1], v[2]) - Math.min(v[0], v[1], v[2]); if (s < .3 || span < 30) continue
       if (near(v, acc, 18)) continue
+      // Wisp 4.8.1: surfaces, lines and covers are tinted with the accent (your icon's colour): its own hue is fine anywhere
+      if (acc && Math.min(Math.abs(hsl(acc)[0] - h), 360 - Math.abs(hsl(acc)[0] - h)) < 25) continue
       if (wispOk(e, h)) continue
       if (danger && (h < 20 || h > 335)) continue
       return what + ' ' + c } }
@@ -48,7 +50,7 @@ app.whenReady().then(async () => {
   for (const theme of (process.env.THEMES || 'light,dark').split(',')) {
     L.D.settings.set({ theme }); await ex(`lumenUI.do('setSetting', 'theme', ${JSON.stringify(theme)})`); await wait(900)
     const t = w.createTab('lumen://newtab', { active: true }); await wait(3200)
-    const audit = async (wc, where) => { const bad = await wc.executeJavaScript(AUDIT).catch(e => ['audit failed: ' + e.message]); ok(!bad.length, `${theme} ${where}: no colour but the one accent` + (bad.length ? '\n   ' + bad.join('\n   ') : '')) }
+    const audit = async (wc, where) => { const bad = await wc.executeJavaScript(AUDIT).catch(e => ['audit failed: ' + e.message]); ok(!bad.length, `${theme} ${where}: no colour but the accent's own hue` + (bad.length ? '\n   ' + bad.join('\n   ') : '')) }
     await audit(t.view.webContents, 'New Tab')
     for (const s of SECS) {
       await t.view.webContents.loadURL('lumen://settings/' + s); await wait(1800)

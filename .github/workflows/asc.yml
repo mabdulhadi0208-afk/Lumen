@@ -5,6 +5,7 @@ name: App Store Connect
 #   status    list the app's versions (both platforms) and its latest builds
 #   versions  rename the editable macOS and/or iOS version (the one not yet submitted) to mac_version / ios_version,
 #             or create that version if every existing one is already submitted
+#   rebrand   store name "Wisp Browser" and the Wisp description on every editable version
 #   submit    attach the newest valid build whose version matches to the editable version of `platform`,
 #             set What's New from `notes` (updates only), and submit it for review
 
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: status, versions, submit, availability or reviewnotes
+        description: status, versions, submit, availability, reviewnotes or rebrand
         required: true
         default: status
       mac_version:
@@ -353,11 +354,43 @@ jobs:
             else await api('POST', '/v1/appStoreReviewDetails', { type: 'appStoreReviewDetails', attributes: { notes: env.NOTES }, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: v.id } } } })
             console.log(`${platform} ${v.attributes.versionString}: App Review notes set (${env.NOTES.length} characters)`)
           }
-          if (env.ACTION === 'reviewnotes') await reviewNotes()
+          async function rebrand() {
+            // the store name people see is "Wisp Browser" (machine ids stay Lumen); the app name lives on the editable app info
+            const soft = async (path, type, id, attributes) => {
+              const r = await fetch('https://api.appstoreconnect.apple.com' + path, { method: 'PATCH',
+                headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify({ data: { type, id, attributes } }) })
+              return r.ok ? 'set' : `not set, ${r.status} ${(await r.text()).slice(0, 600)}`
+            }
+            for (const info of (await api('GET', `/v1/apps/${app.id}/appInfos`)).data) {
+              const st = info.attributes.state || info.attributes.appStoreState
+              for (const l of (await api('GET', `/v1/appInfos/${info.id}/appInfoLocalizations`)).data) {
+                if (l.attributes.name === 'Wisp Browser') { console.log(`name (${l.attributes.locale}, ${st}): already Wisp Browser`); continue }
+                console.log(`name (${l.attributes.locale}, ${st}): ${l.attributes.name} -> Wisp Browser: ` + await soft(`/v1/appInfoLocalizations/${l.id}`, 'appInfoLocalizations', l.id, { name: 'Wisp Browser' }))
+              }
+            }
+            const TEXT = {
+              MAC_OS: ['Wisp is a fast, private browser that feels alive.', '', 'Every tab, menu and page moves on soft springs. Pick one of twelve app icons and the New Tab page takes on its colours. Under that, it is a serious Chromium browser.', '',
+                '- Ad and tracker blocking, built in and on by default', '- Apple Passwords built in: your saved passwords fill in like everywhere else on your Mac', '- Cmd K command bar for tabs, history, bookmarks and every action',
+                '- Tabs on top or in a sidebar, split view and picture in picture', '- Reader mode, find in page, screenshots and a downloads manager', '- Parcel tracking for hundreds of carriers',
+                '- Wisp AI: ask about any page, with your own Anthropic key', '- Chrome extensions from the Chrome Web Store', '- Twelve app icons, light, dark or automatic', '- No account, no analytics, no servers: Wisp collects nothing'].join('\n'),
+              IOS: ['Wisp is a fast, private browser that feels alive.', '', 'Pick one of twelve app icons and your start page takes on its colours, in light and dark. Under that, it is a serious browser.', '',
+                '- Ad and tracker blocking, built in and on by default', '- Apple Passwords: your saved passwords fill in like everywhere else on your device', '- A start page with a clock, a greeting, search and your favourite sites',
+                '- Tabs you can swipe between, and a tab grid to see them all', '- Reader mode for distraction-free articles', '- Twelve app icons, light, dark or automatic', '- No account, no analytics, no servers: Wisp collects nothing'].join('\n'),
+            }
+            for (const platform of ['MAC_OS', 'IOS']) {
+              const v = editable(await versions(), platform)
+              if (!v) { console.log(`${platform}: no editable version, listing text unchanged`); continue }
+              for (const l of (await api('GET', `/v1/appStoreVersions/${v.id}/appStoreVersionLocalizations`)).data)
+                console.log(`${platform} ${v.attributes.versionString} listing (${l.attributes.locale}): ` + await soft(`/v1/appStoreVersionLocalizations/${l.id}`, 'appStoreVersionLocalizations', l.id,
+                  { description: TEXT[platform], promotionalText: 'A fast, private browser with twelve app icons, and a start page that matches the one you pick. Ad and tracker blocking built in.' }))
+            }
+          }
+          if (env.ACTION === 'rebrand') await rebrand()
+          else if (env.ACTION === 'reviewnotes') await reviewNotes()
           else if (env.ACTION === 'availability') await availability()
           else if (env.ACTION === 'versions') { await setVersion('MAC_OS', env.MAC_VERSION); await setVersion('IOS', env.IOS_VERSION) }
           else if (env.ACTION === 'submit') await submit()
-          else if (!['status', 'availability', 'reviewnotes'].includes(env.ACTION)) { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
+          else if (!['status', 'availability', 'reviewnotes', 'rebrand'].includes(env.ACTION)) { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
           await status()
           EOF
           node asc.mjs

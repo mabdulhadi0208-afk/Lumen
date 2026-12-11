@@ -17,7 +17,7 @@ app.whenReady().then(async () => {
   ok(!w.overlay && w.tabs.size > 0 && [...w.tabs.values()].some(t => t.view && t.view.getVisible()), 'the first launch opens straight onto the browser, with the page showing')
   // what is new is on demand only: the sheet, with no film parts in it
   await ex(`openWhatsNew(); 1`); await wait(900)
-  ok(await ex(`(() => { const p = document.querySelector('.popover.wn.show'); return !!p && /What's new in Lumen/.test(p.textContent) && !p.querySelector('canvas, video, .skip') })()`), "What's new opens on demand as a sheet, no film")
+  ok(await ex(`(() => { const p = document.querySelector('.popover.wn.show'); return !!p && /What's new in Wisp/.test(p.textContent) && !p.querySelector('canvas, video, .skip') })()`), "What's new opens on demand as a sheet, no film")
   await ex(`closePopover(); 1`); await wait(700)
 
   ok(await ex(`!document.getElementById('btn-surge') && !document.getElementById('btn-koi')`), 'no Surge or Koi buttons in the toolbar')

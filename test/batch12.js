@@ -127,17 +127,17 @@ app.whenReady().then(async () => {
   // app icon
   await ex(`api.do('setSetting','appIcon','sunset')`); await wait(200)
   ok(L.D.settings.get('appIcon') === 'sunset', 'app icon setting')
-  ok(fs.existsSync(path.join(__dirname, '..', 'build', 'icons', 'sunset.png')), 'icon file exists')
+  ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'wisp-icons', 'dock', 'sunset-light.png')), 'icon file exists')
 
   // settings pages
   const st = w.createTab('lumen://settings/appearance', { active: true }); await wait(2000)
   const pg = st.view.webContents
-  ok(await pg.executeJavaScript(`document.querySelectorAll('.thb').length >= 10 && document.querySelectorAll('.icb').length === 8`), 'appearance gallery and icon picker')
+  ok(await pg.executeJavaScript(`document.querySelectorAll('.thb').length >= 10 && document.querySelectorAll('.icb').length === 12`), 'appearance gallery and icon picker')
   fs.writeFileSync(path.join(out, 'b12-09-appearance.png'), (await pg.capturePage()).toPNG())
   await pg.executeJavaScript(`document.querySelector('[data-th="ocean"]').click()`); await wait(300)
   ok(L.D.settings.get('browserTheme') === 'ocean', 'theme picked from settings')
-  await pg.executeJavaScript(`document.querySelector('[data-ic="mint"]').click()`); await wait(300)
-  ok(L.D.settings.get('appIcon') === 'mint', 'icon picked from settings')
+  await pg.executeJavaScript(`document.querySelector('[data-ic="emerald"]').click()`); await wait(300)
+  ok(L.D.settings.get('appIcon') === 'emerald', 'icon picked from settings')
   pg.loadURL('lumen://settings/ai'); await wait(1500)
   ok(await pg.executeJavaScript(`!!document.getElementById('aikey')`), 'AI settings page')
   fs.writeFileSync(path.join(out, 'b12-10-ai-settings.png'), (await pg.capturePage()).toPNG())

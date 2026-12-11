@@ -16,6 +16,10 @@ const AUDIT = `(() => {
   const acc = (() => { const d = document.createElement('i'); d.style.color = 'var(--accent)'; document.body.appendChild(d); const c = rgba(getComputedStyle(d).color); d.remove(); return c })()
   const near = (a, b, t) => b && Math.abs(a[0] - b[0]) < t && Math.abs(a[1] - b[1]) < t && Math.abs(a[2] - b[2]) < t
   const out = [], grayC = new Map()
+  // Wisp: New Tab wears the app icon's colour family (pages/wisp480.css): those hues are allowed inside .ntp.wisp only
+  const hexHue = h => /^#[0-9a-f]{6}$/i.test(h) ? hsl([parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]) : null
+  const wispHues = document.querySelector('.ntp.wisp') ? ['--w1', '--w2', '--w3', '--wl1', '--wl2', '--wd1', '--wd2'].map(k => hexHue(getComputedStyle(document.documentElement).getPropertyValue(k).trim())).filter(x => x && x[1] > .2).map(x => x[0]) : []
+  const wispOk = (e, h) => wispHues.length && e.closest('.ntp.wisp') && wispHues.some(x => Math.min(Math.abs(x - h), 360 - Math.abs(x - h)) < 30)
   // a parent drawn through filter: grayscale(1) shows its children in greys, whatever their own colours say
   const gray = e => { if (!e || e === document.documentElement) return false; if (grayC.has(e)) return grayC.get(e); const f = getComputedStyle(e).filter; const g = /grayscale\((1|100%)\)|saturate\(0\)/.test(f) || gray(e.parentElement); grayC.set(e, g); return g }
   for (const e of document.querySelectorAll('body *')) {
@@ -27,6 +31,7 @@ const AUDIT = `(() => {
     const chk = (what, str) => { for (const c of String(str).match(/(?:rgba?|color)\\([^)]*\\)/g) || []) { const v = rgba(c); if (!v || v[3] < .12) continue
       const [h, s, l] = hsl(v); const span = Math.max(v[0], v[1], v[2]) - Math.min(v[0], v[1], v[2]); if (s < .3 || span < 30) continue
       if (near(v, acc, 18)) continue
+      if (wispOk(e, h)) continue
       if (danger && (h < 20 || h > 335)) continue
       return what + ' ' + c } }
     const bad = chk('background', cs.backgroundColor) || chk('gradient', cs.backgroundImage) || chk('text', cs.color) || chk('shadow', cs.boxShadow) || chk('border', cs.borderTopColor) || (e instanceof SVGElement ? chk('fill', cs.fill) || chk('stroke', cs.stroke) : '')

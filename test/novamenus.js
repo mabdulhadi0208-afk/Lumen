@@ -167,7 +167,7 @@ async function main() {
   // quit with several tabs open: Nova dialog with "Do not ask again"
   L.D.settings.set({ confirmQuit: true })
   L.__confirmQuit(); await wait(1000)
-  ok(nv(w).dialogOpen && /Quit Lumen with \d+ tabs open/.test(await dlgJS(w, `document.getElementById('msg').textContent`)), 'Quit asks in a Nova dialog')
+  ok(nv(w).dialogOpen && /Quit Wisp with \d+ tabs open/.test(await dlgJS(w, `document.getElementById('msg').textContent`)), 'Quit asks in a Nova dialog')
   ok(await dlgJS(w, `!document.querySelector('.check').hidden && /Do not ask again/.test(document.querySelector('.check').textContent)`), 'with a Do not ask again checkbox')
   await shot(w, 'g2-dialog-quit-light')
   await dlgJS(w, `document.querySelector('.check').click()`); await wait(100)

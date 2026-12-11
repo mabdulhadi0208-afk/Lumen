@@ -41,83 +41,79 @@ body.chrome-dark:not(.incognito), .dark:not(.incognito) {
 body.chrome-dark:not(.incognito) .update.idle:not(.show), .dark:not(.incognito) .update.idle:not(.show) { color: color-mix(in srgb, var(--accent) 45%, #ffffff) !important; }
 @media (prefers-color-scheme: dark) { .update.idle:not(.show) { color: color-mix(in srgb, var(--accent) 45%, #ffffff) !important; } }
 
+/* on hover the idle Updates pill takes the solid flow fill, so its words take the ink that reads on it */
+body .update.idle:not(.show):hover, body.chrome-dark .update.idle:not(.show):hover { color: var(--m-on-solid) !important; }
+@media (prefers-color-scheme: dark) { body .update.idle:not(.show):hover { color: var(--m-on-solid) !important; } }
+
 /* ---------------------------------------------------------------- Liquid Glass (browserTheme 'liquid')
-   Real clear glass. The bar is a vivid mesh of your colour, and every control on it is a clear lens: almost no tint,
-   the mesh behind it bends at its rims (backdrop-filter: url(#wisp-lg), the displacement filter in themes.js),
-   a bright specular edge on the top left, a softer one on the bottom right, an inner glow and a soft drop shadow. */
+   The toolbar has no bar of its own: under it is the real page (#glass-under, fed by main as you scroll, mirrored so
+   the page carries on under the glass), or a mesh of your colour until the first page arrives. On it every control is
+   a clear, thick lens: the backdrop bends at the rim and is gently magnified in the middle, with lens fringing
+   (--lg, the per-control SVG filter from themes.js), a crisp light rim on top, a glow inside, depth at the bottom,
+   a specular spot that follows the pointer, and a soft shadow under it. */
 body.liquid:not(.incognito) #sidebar {
   background:
     radial-gradient(18% 120% at 6% 10%, color-mix(in srgb, var(--accent) 85%, #ffffff), transparent 70%),
     radial-gradient(22% 140% at 34% 110%, color-mix(in srgb, var(--accent) 70%, #ff5fc8), transparent 72%),
     radial-gradient(20% 130% at 58% -10%, color-mix(in srgb, var(--accent) 60%, #6fb6ff), transparent 70%),
-    radial-gradient(18% 120% at 82% 100%, color-mix(in srgb, var(--accent) 90%, #ffffff 0%), transparent 70%),
-    radial-gradient(16% 110% at 98% 0%, color-mix(in srgb, var(--accent) 50%, #ffd2f4), transparent 70%),
+    radial-gradient(18% 120% at 82% 100%, var(--accent), transparent 70%),
     color-mix(in srgb, var(--accent) 22%, #f6f2ff) !important;
 }
-body.liquid:not(.incognito) :is(#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast) {
-  background: rgba(255, 255, 255, .07) !important;
-  -webkit-backdrop-filter: url(#wisp-lg) saturate(175%) brightness(1.06); backdrop-filter: url(#wisp-lg) saturate(175%) brightness(1.06);
-  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .95), inset -1px -1px 0 -.5px rgba(255, 255, 255, .6),
-    inset 0 0 10px 1px rgba(255, 255, 255, .22), 0 8px 22px -10px rgba(20, 10, 40, .35) !important;
+body.liquid.glassfed #sidebar { isolation: isolate; }
+body.liquid #glass-under { position: absolute; left: var(--gx, 0); top: 0; width: var(--gw, 100%); height: 100%; z-index: -1; pointer-events: none;
+  background-size: 100% 100%; background-repeat: no-repeat; filter: saturate(1.35); }
+/* the words and icons on the glass adapt to the page under it */
+body.liquid.glassfed.gl-bright #sidebar { --m-fg: #15131c; --fg: #15131c; --m-fg2: #3d3a4f; --fg2: #3d3a4f; --m-fg3: #4a4760; --fg3: #4a4760; color: #15131c; }
+body.liquid.glassfed.gl-dim #sidebar { --m-fg: #fbfaff; --fg: #fbfaff; --m-fg2: rgba(251, 250, 255, .86); --fg2: rgba(251, 250, 255, .86); --m-fg3: rgba(251, 250, 255, .74); --fg3: rgba(251, 250, 255, .74); color: #fbfaff; }
+body.liquid.glassfed.gl-bright #urlbar :is(#urltext, .urltext, input) { text-shadow: 0 1px 2px rgba(255, 255, 255, .7) !important; }
+body.liquid.glassfed.gl-dim #urlbar :is(#urltext, .urltext, input) { text-shadow: 0 1px 3px rgba(0, 0, 0, .6) !important; }
+body.liquid.glassfed.gl-bright #glass-under::after { background: linear-gradient(0deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .1)) !important; }
+body.liquid.glassfed.gl-dim #glass-under::after { background: linear-gradient(0deg, rgba(8, 6, 16, .26), rgba(8, 6, 16, .12)) !important; }
+body.liquid #glass-under::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04)); }
+body:not(.liquid) #glass-under { display: none; }
+
+body.liquid:not(.incognito) :is(#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel) {
+  background:
+    radial-gradient(150px 100px at var(--lx, 24%) var(--ly, -20%), rgba(255, 255, 255, .5), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 46%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .12)),
+    rgba(255, 255, 255, .05) !important;
+  -webkit-backdrop-filter: var(--lg, blur(0)) saturate(180%) brightness(1.07) !important; backdrop-filter: var(--lg, blur(0)) saturate(180%) brightness(1.07) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .98), inset 0 -1px 0 rgba(255, 255, 255, .4),
+    inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .85), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .45),
+    inset 0 0 12px 1px rgba(255, 255, 255, .26), inset 0 -10px 16px -12px rgba(20, 10, 40, .22),
+    0 1px 1px rgba(20, 10, 40, .08), 0 10px 26px -12px rgba(20, 10, 40, .38) !important;
   border-color: transparent !important;
+  transition: scale .5s cubic-bezier(.34, 1.56, .64, 1);
 }
-body.liquid:not(.incognito) #aipanel {
-  background: rgba(255, 255, 255, .1) !important;
-  -webkit-backdrop-filter: url(#wisp-lg-big) saturate(170%); backdrop-filter: url(#wisp-lg-big) saturate(170%);
-  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .9), inset 0 0 14px rgba(255, 255, 255, .2) !important;
-}
-body.liquid:not(.incognito) :is(.tab.active, .tab.on, .tab.sel) { box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .95), inset -1px -1px 0 -.5px rgba(255, 255, 255, .6),
-    inset 0 0 10px 1px rgba(255, 255, 255, .22), inset 0 -2px 0 var(--accent), 0 8px 22px -10px rgba(20, 10, 40, .35) !important; }
-body.liquid:not(.incognito) #urlbar :is(#urltext, .urltext, input) { text-shadow: 0 1px 2px rgba(255, 255, 255, .5); }
+body.liquid:not(.incognito) :is(.tab.active, .tab.on, .tab.sel) { box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .98), inset 0 -2px 0 var(--accent),
+    inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .85), inset 0 0 12px 1px rgba(255, 255, 255, .26),
+    0 1px 1px rgba(20, 10, 40, .08), 0 10px 26px -12px rgba(20, 10, 40, .38) !important; }
+body.liquid:not(.incognito) #urlbar :is(#urltext, .urltext, input) { text-shadow: 0 1px 2px rgba(255, 255, 255, .6); }
+body.liquid:not(.incognito) .lg-press { scale: 1.04; transition: scale .16s cubic-bezier(.2, .9, .3, 1.2); }
 @media (prefers-color-scheme: dark) {
   body.liquid:not(.incognito):not(.chrome-light) #sidebar {
     background:
-      radial-gradient(18% 120% at 6% 10%, color-mix(in srgb, var(--accent) 80%, #ffffff 0%), transparent 70%),
+      radial-gradient(18% 120% at 6% 10%, var(--accent), transparent 70%),
       radial-gradient(22% 140% at 34% 110%, color-mix(in srgb, var(--accent) 65%, #ff3fb4), transparent 72%),
       radial-gradient(20% 130% at 58% -10%, color-mix(in srgb, var(--accent) 60%, #3d8bff), transparent 70%),
       radial-gradient(18% 120% at 82% 100%, color-mix(in srgb, var(--accent) 85%, #ffffff 8%), transparent 70%),
-      radial-gradient(16% 110% at 98% 0%, color-mix(in srgb, var(--accent) 55%, #ff8ad8), transparent 70%),
       color-mix(in srgb, var(--accent) 30%, #0b0814) !important;
   }
+  body.liquid:not(.chrome-light) #glass-under::after { background: linear-gradient(0deg, rgba(8, 6, 16, .3), rgba(8, 6, 16, .12)); }
   body.liquid:not(.incognito):not(.chrome-light) :is(#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel) {
-    background: rgba(255, 255, 255, .05) !important;
-    box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .7), inset -1px -1px 0 -.5px rgba(255, 255, 255, .3),
-      inset 0 0 10px 1px rgba(255, 255, 255, .1), 0 10px 24px -10px rgba(0, 0, 0, .6) !important;
+    background:
+      radial-gradient(150px 100px at var(--lx, 24%) var(--ly, -20%), rgba(255, 255, 255, .24), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 46%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .06)),
+      rgba(255, 255, 255, .03) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(255, 255, 255, .16),
+      inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .5), inset 0 0 12px 1px rgba(255, 255, 255, .1),
+      inset 0 -10px 16px -12px rgba(0, 0, 0, .4), 0 12px 28px -12px rgba(0, 0, 0, .65) !important;
   }
-  body.liquid:not(.incognito):not(.chrome-light) #urlbar :is(#urltext, .urltext, input) { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+  body.liquid:not(.incognito):not(.chrome-light) #urlbar :is(#urltext, .urltext, input) { text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
 }
-
-/* Liquid Glass, alive: the specular spot and the bright rim follow the pointer (--lx/--ly, --hx/--hy from themes.js),
-   a pressed control swells and brightens on a spring and springs back, and the tab you pick pops in like a bead. */
-body.liquid:not(.incognito) :is(#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel) {
-  background: radial-gradient(140px 90px at var(--lx, 22%) var(--ly, -10%), rgba(255, 255, 255, .42), transparent 70%), rgba(255, 255, 255, .07) !important;
-  box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .95), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .55),
-    inset 0 0 10px 1px rgba(255, 255, 255, .22), 0 8px 22px -10px rgba(20, 10, 40, .35) !important;
-  transition: scale .55s cubic-bezier(.34, 1.56, .64, 1), filter .35s ease, box-shadow .2s ease;
-}
-body.liquid:not(.incognito) .lg-press { scale: 1.045; filter: brightness(1.12) saturate(1.1); transition: scale .18s cubic-bezier(.2, .9, .3, 1.2), filter .12s ease; }
-body.liquid:not(.incognito) :is(.tab.active, .tab.on, .tab.sel) { animation: lg-bead .6s cubic-bezier(.34, 1.56, .64, 1) 1; }
-@keyframes lg-bead { from { scale: .9; filter: brightness(1.25); } to { scale: 1; filter: none; } }
-@media (prefers-color-scheme: dark) {
-  body.liquid:not(.incognito):not(.chrome-light) :is(#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel) {
-    background: radial-gradient(140px 90px at var(--lx, 22%) var(--ly, -10%), rgba(255, 255, 255, .2), transparent 70%), rgba(255, 255, 255, .05) !important;
-    box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .7), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .3),
-      inset 0 0 10px 1px rgba(255, 255, 255, .1), 0 10px 24px -10px rgba(0, 0, 0, .6) !important;
-  }
-}
-@media (prefers-reduced-motion: reduce) { body.liquid .lg-press { scale: none; } body.liquid :is(.tab.active, .tab.on, .tab.sel) { animation: none; } }
-body[data-motion="off"].liquid .lg-press { scale: none; } body[data-motion="off"].liquid :is(.tab.active, .tab.on, .tab.sel) { animation: none; }
-
-/* on hover the idle Updates pill takes the solid flow fill, so its words take the ink that reads on it */
-body .update.idle:not(.show):hover, body.chrome-dark .update.idle:not(.show):hover { color: var(--m-on-solid) !important; }
-@media (prefers-color-scheme: dark) { body .update.idle:not(.show):hover { color: var(--m-on-solid) !important; } }
-
-/* Liquid Glass, for real: #glass-under holds the top strip of the page in front (sent by main as you scroll), drawn
-   mirrored so the page's first row meets the toolbar's bottom edge and the page reads as carrying on under the bar.
-   The bar itself gets a soft scroll-edge veil for legibility; the glass controls above refract it. */
-body.liquid.glassfed #sidebar { isolation: isolate; }
-body.liquid #glass-under { position: absolute; left: var(--gx, 0); top: 0; width: var(--gw, 100%); height: 100%; z-index: -1; pointer-events: none;
-  background-size: 100% var(--gh, 100%); background-repeat: no-repeat; background-position: bottom; transform: scaleY(-1); filter: blur(10px) saturate(1.5); }
-body.liquid #glass-under::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .18)); }
-@media (prefers-color-scheme: dark) { body.liquid:not(.chrome-light) #glass-under::after { background: linear-gradient(0deg, rgba(8, 6, 16, .55), rgba(8, 6, 16, .3)); } }
-body:not(.liquid) #glass-under { display: none; }
+@media (prefers-reduced-motion: reduce) { body.liquid .lg-press { scale: none; } }
+body[data-motion="off"].liquid .lg-press { scale: none; }
+body.liquid.glassfed .update.idle:not(.show), body.liquid.glassfed .newtab { color: var(--m-fg) !important; }

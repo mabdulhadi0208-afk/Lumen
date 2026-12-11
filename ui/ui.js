@@ -1754,12 +1754,15 @@ api.on('update-button', setUpdateButton)
 // Liquid Glass, for real: the strip of the page under the toolbar, painted mirrored behind the glass
 api.on('glass-bg', d => {
   let g = document.getElementById('glass-under')
-  if (!d) { if (g) g.remove(); document.body.classList.remove('glassfed'); return }
+  if (!d) { if (g) g.remove(); document.body.classList.remove('glassfed', 'gl-bright', 'gl-dim'); return }
   const sb = document.getElementById('sidebar'); if (!sb) return
   if (!g) { g = document.createElement('div'); g.id = 'glass-under'; g.setAttribute('aria-hidden', 'true'); sb.prepend(g) }
   g.style.backgroundImage = `url("${d.url}")`
   g.style.setProperty('--gx', d.x + 'px'); g.style.setProperty('--gw', d.w + 'px'); g.style.setProperty('--gh', d.h + 'px')
   document.body.classList.add('glassfed')
+  // the words on the glass adapt to what is under it, with a little hysteresis so they do not flicker
+  const b = document.body, bright = b.classList.contains('gl-bright') ? d.lum > .5 : d.lum > .6
+  b.classList.toggle('gl-bright', bright); b.classList.toggle('gl-dim', !bright)
 })
 api.on('fullscreen', f => { fullscreenWindow = f; document.body.classList.toggle('winfs', !!f); queueLayout() })
 let fullscreenWindow = false

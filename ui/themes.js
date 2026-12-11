@@ -59,8 +59,10 @@ window.liquidMap = (w, h, r, band) => {
     let nx = 0, ny = 0
     if (out > 0) { nx = ox / out * Math.sign(px); ny = oy / out * Math.sign(py) } else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py)
     const t = Math.max(0, Math.min(1, 1 + dist / band)), k = t * t * t   // 0 in the middle, 1 at the rim
-    const o = (y * w + x) * 4
-    d[o] = 128 - Math.round(nx * k * 127); d[o + 1] = 128; d[o + 2] = 128 - Math.round(ny * k * 127); d[o + 3] = 255
+    // plus a gentle magnification across the whole pane (samples drawn toward the middle), like a thick lens
+    const mx = -.16 * px / (w / 2), my = -.16 * py / (h / 2)
+    const o = (y * w + x) * 4, cl = v => Math.max(0, Math.min(255, Math.round(v)))
+    d[o] = cl(128 + 127 * (mx - nx * k)); d[o + 1] = 128; d[o + 2] = cl(128 + 127 * (my - ny * k)); d[o + 3] = 255
   }
   cx.putImageData(img, 0, 0); return c.toDataURL()
 }
@@ -76,14 +78,14 @@ window.ensureLiquidGlass = () => {
   window.__liquidOn = true
   const ns = 'http://www.w3.org/2000/svg', made = new WeakMap(); let n = 0
   const fit = el => {
-    if (!document.documentElement.classList.contains('liquid') && !document.body.classList.contains('liquid')) { el.style.removeProperty('backdrop-filter'); return }
+    if (!document.documentElement.classList.contains('liquid') && !document.body.classList.contains('liquid')) { el.style.removeProperty('--lg'); return }
     const r = el.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height)
     if (w < 8 || h < 8 || w * h > 1600 * 1200) return
     const key = w + 'x' + h; let f = made.get(el)
     if (f && f.key === key) return
     if (!f) { f = { id: 'wisp-lg-' + (++n) }; made.set(el, f) }
     f.key = key
-    const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, band = Math.max(5, Math.min(22, Math.min(w, h) * .3))
+    const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, band = Math.max(6, Math.min(26, Math.min(w, h) * .38))
     const big = w * h > 120000, scale = big ? 50 : Math.min(30, Math.max(14, h * .55))
     let node = document.getElementById(f.id)
     if (!node) { node = document.createElementNS(ns, 'filter'); node.id = f.id; defs.appendChild(node) }
@@ -97,19 +99,25 @@ window.ensureLiquidGlass = () => {
       : disp(scale, 'dr') + disp(scale * .93, 'dg') + disp(scale * .86, 'db') +
         only('dr', '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0', 'r') + only('dg', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0', 'g') + only('db', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0', 'bl') +
         `<feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="bl" mode="screen" result="rgb"/><feGaussianBlur in="rgb" stdDeviation=".35"/>`)
-    const bf = `url(#${f.id}) saturate(175%) brightness(1.05)`
-    el.style.setProperty('backdrop-filter', bf, 'important'); el.style.setProperty('-webkit-backdrop-filter', bf, 'important')
+    el.style.setProperty('--lg', `url(#${f.id})`)
   }
   const ro = new ResizeObserver(es => { for (const e of es) fit(e.target) })
   const seen = new WeakSet()
-  const scan = () => { for (const el of document.querySelectorAll(LIQUID_SEL)) { if (!seen.has(el)) { seen.add(el); ro.observe(el) } else fit(el) } }
+  // only new glass is looked at; sizes are the ResizeObserver's job
+  const scan = () => { for (const el of document.querySelectorAll(LIQUID_SEL)) { if (!seen.has(el)) { seen.add(el); ro.observe(el) } } }
   // the light: a specular spot and the bright rim follow the pointer across every glass control
-  addEventListener('pointermove', e => {
+  let pm = null
+  addEventListener('pointermove', e => { if (!pm) requestAnimationFrame(() => { const ev = pm; pm = null; light(ev) }); pm = e }, { passive: true })
+  const light = e => {
     const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (!el || !made.get(el)) return
     const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
     el.style.setProperty('--lx', (x * 100).toFixed(1) + '%'); el.style.setProperty('--ly', (y * 100).toFixed(1) + '%')
     const a = Math.atan2(y - .5, x - .5); el.style.setProperty('--hx', (-Math.cos(a) * 1.6).toFixed(2) + 'px'); el.style.setProperty('--hy', (-Math.sin(a) * 1.6).toFixed(2) + 'px')
-  }, { passive: true })
+  }
+  // while a page scrolls its cards keep their glass but pause the lens (it runs on every frame otherwise), and it
+  // comes back the moment the page settles
+  let st = 0
+  addEventListener('scroll', () => { const h = document.documentElement; if (!h.classList.contains('lg-scrolling')) h.classList.add('lg-scrolling'); clearTimeout(st); st = setTimeout(() => h.classList.remove('lg-scrolling'), 140) }, { passive: true, capture: true })
   addEventListener('pointerleave', e => { const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (el) ['--lx', '--ly', '--hx', '--hy'].forEach(k => el.style.removeProperty(k)) }, { passive: true, capture: true })
   // the touch: a pressed control swells and brightens, then springs back when let go
   addEventListener('pointerdown', e => { const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (!el || !made.get(el)) return
@@ -117,5 +125,5 @@ window.ensureLiquidGlass = () => {
     el.classList.add('lg-press'); const up = () => { el.classList.remove('lg-press'); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true) }
     addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true) }, { passive: true })
   scan(); let t = 0
-  new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 120) }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 250) }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 }

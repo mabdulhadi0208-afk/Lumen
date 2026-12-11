@@ -1640,18 +1640,26 @@ class BrowserWin {
     if (D.settings.get('browserTheme') !== 'liquid' || this.incognito) { if (this.glassFed) { this.glassFed = false; this.send('glass-bg', null) } return }
     const a = this.active(); if (!a || !a.view || a.asleep) return
     if (wc && a.view.webContents !== wc) return
-    const now = Date.now(), gap = 33
+    // light on the machine: about 10 grabs a second while the page moves, plus one last grab once it settles
+    const now = Date.now(), gap = 100
+    clearTimeout(this.glassEnd); this.glassEnd = setTimeout(() => { this.glassAt = 0; this.glassFeed() }, 180)
     if (this.glassBusy || now - (this.glassAt || 0) < gap) { clearTimeout(this.glassT); this.glassT = setTimeout(() => this.glassFeed(), gap); return }
     const r = this.rect
     if (!r || this.fullscreenTab || (this.focusMode && !this.focusPeek) || r.y < 40) { if (this.glassFed) { this.glassFed = false; this.send('glass-bg', null) } return }
     const h = Math.min(r.y, r.height), view = a.view
     this.glassBusy = true; this.glassAt = now
-    view.webContents.capturePage({ x: 0, y: 0, width: Math.max(1, r.width), height: Math.max(1, h) }).then(img => {
+    // edge extension, like Apple's: only the page's first rows are taken and stretched up under the whole toolbar,
+    // so its colours carry on under the glass without upside-down text
+    view.webContents.capturePage({ x: 0, y: 0, width: Math.max(1, r.width), height: Math.max(1, Math.min(8, h)) }).then(img => {
       this.glassBusy = false
       if (img.isEmpty() || this.active() !== a) return
-      const sm = img.resize({ width: Math.max(1, Math.round(r.width / 2)), quality: 'good' })
+      // a tiny copy (a sixth of the width): the chrome stretches it back up, and that stretch is the soft blur, for free
+      const sm = img.resize({ width: Math.max(1, Math.round(r.width / 16)), quality: "good" })
+      // how bright it is under the glass, so the toolbar's words adapt (dark on bright pages, light on dark ones)
+      const px = img.resize({ width: 1, height: 1, quality: 'good' }).toBitmap()
+      const lum = px.length >= 3 ? (0.0722 * px[0] + 0.7152 * px[1] + 0.2126 * px[2]) / 255 : 0.5   // BGRA
       this.glassFed = true
-      this.send('glass-bg', { url: 'data:image/jpeg;base64,' + sm.toJPEG(70).toString('base64'), x: r.x, y: r.y, w: r.width, h })
+      this.send('glass-bg', { url: 'data:image/jpeg;base64,' + sm.toJPEG(70).toString('base64'), x: r.x, y: r.y, w: r.width, h, lum })
     }).catch(() => { this.glassBusy = false })
   }
 

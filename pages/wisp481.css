@@ -24,55 +24,48 @@
 .nav a.on svg { color: var(--accent) !important; }
 
 /* ---------------------------------------------------------------- Liquid Glass (browserTheme 'liquid')
-   The page sits on a vivid mesh of your colour and its cards, rows and fields are clear lenses over it
-   (backdrop-filter: url(#wisp-lg-big), the displacement filter in themes.js): no frost, bright specular rims. */
+   The page sits on a mesh of your colour (scrolling with it, so nothing repaints per frame) and its cards are clear
+   lenses: the per-card SVG filter (--lg, themes.js) bends the mesh at the rims and magnifies it gently, with a crisp
+   light rim, a glow inside and a specular spot that follows the pointer. While the page scrolls the lens pauses
+   (html.lg-scrolling) and comes straight back when it settles, so scrolling stays smooth. */
 html.liquid body {
   background:
     radial-gradient(30% 35% at 8% 6%, color-mix(in srgb, var(--accent) 70%, #ffffff), transparent 70%),
     radial-gradient(34% 38% at 92% 22%, color-mix(in srgb, var(--accent) 55%, #6fb6ff), transparent 70%),
     radial-gradient(36% 40% at 22% 70%, color-mix(in srgb, var(--accent) 60%, #ff7ad0), transparent 72%),
     radial-gradient(30% 34% at 80% 92%, color-mix(in srgb, var(--accent) 80%, #ffffff), transparent 70%),
-    color-mix(in srgb, var(--accent) 16%, #f7f3ff) fixed !important;
-  background-attachment: fixed !important;
+    color-mix(in srgb, var(--accent) 16%, #f7f3ff) !important;
 }
-html.liquid { --m-card: rgba(255, 255, 255, .16); --card: var(--m-card); --card-solid: var(--m-card); --glass: var(--m-card); --pill: var(--m-card); }
+html.liquid { --m-card: rgba(255, 255, 255, .14); --card: var(--m-card); --card-solid: var(--m-card); --glass: var(--m-card); --pill: var(--m-card); }
 html.liquid :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv) {
-  background-color: rgba(255, 255, 255, .16) !important;
-  -webkit-backdrop-filter: url(#wisp-lg-big) saturate(170%) brightness(1.04); backdrop-filter: url(#wisp-lg-big) saturate(170%) brightness(1.04);
-  box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .95), inset -1px -1px 0 -.5px rgba(255, 255, 255, .55),
-    inset 0 0 18px rgba(255, 255, 255, .25), 0 14px 34px -18px rgba(20, 10, 40, .35) !important;
+  background-color: rgba(255, 255, 255, .14) !important;
+  background-image: radial-gradient(260px 180px at var(--lx, 20%) var(--ly, -10%), rgba(255, 255, 255, .34), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 30%) !important;
+  -webkit-backdrop-filter: var(--lg, blur(0)) saturate(170%) brightness(1.04) !important; backdrop-filter: var(--lg, blur(0)) saturate(170%) brightness(1.04) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .98), inset 0 -1px 0 rgba(255, 255, 255, .4),
+    inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .8), inset 0 0 18px rgba(255, 255, 255, .24),
+    inset 0 -14px 22px -16px rgba(20, 10, 40, .18), 0 14px 34px -18px rgba(20, 10, 40, .35) !important;
   border-color: transparent !important;
 }
+html.liquid.lg-scrolling :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv) {
+  -webkit-backdrop-filter: saturate(170%) brightness(1.04) !important; backdrop-filter: saturate(170%) brightness(1.04) !important;
+}
 @media (prefers-color-scheme: dark) {
-  html.liquid { --m-card: rgba(255, 255, 255, .06); }
+  html.liquid { --m-card: rgba(255, 255, 255, .05); }
   html.liquid body {
     background:
       radial-gradient(30% 35% at 8% 6%, color-mix(in srgb, var(--accent) 75%, transparent), transparent 70%),
       radial-gradient(34% 38% at 92% 22%, color-mix(in srgb, var(--accent) 55%, #3d8bff), transparent 70%),
       radial-gradient(36% 40% at 22% 70%, color-mix(in srgb, var(--accent) 60%, #ff3fb4), transparent 72%),
       radial-gradient(30% 34% at 80% 92%, color-mix(in srgb, var(--accent) 80%, transparent), transparent 70%),
-      color-mix(in srgb, var(--accent) 26%, #0b0814) fixed !important;
-    background-attachment: fixed !important;
+      color-mix(in srgb, var(--accent) 26%, #0b0814) !important;
   }
   html.liquid :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv) {
     background-color: rgba(255, 255, 255, .05) !important;
-    box-shadow: inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .6), inset -1px -1px 0 -.5px rgba(255, 255, 255, .25),
-      inset 0 0 18px rgba(255, 255, 255, .08), 0 16px 36px -18px rgba(0, 0, 0, .7) !important;
-  }
-}
-
-/* Liquid Glass, alive: the specular spot and the bright rim follow the pointer, and a pressed card brightens */
-html.liquid :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv) {
-  background-image: radial-gradient(260px 180px at var(--lx, 20%) var(--ly, -10%), rgba(255, 255, 255, .32), transparent 70%) !important;
-  box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .95), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .55),
-    inset 0 0 18px rgba(255, 255, 255, .25), 0 14px 34px -18px rgba(20, 10, 40, .35) !important;
-  transition: filter .35s ease;
-}
-html.liquid .lg-press { filter: brightness(1.08) saturate(1.08); transition: filter .12s ease; }
-@media (prefers-color-scheme: dark) {
-  html.liquid :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv) {
-    background-image: radial-gradient(260px 180px at var(--lx, 20%) var(--ly, -10%), rgba(255, 255, 255, .12), transparent 70%) !important;
-    box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .6), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .25),
-      inset 0 0 18px rgba(255, 255, 255, .08), 0 16px 36px -18px rgba(0, 0, 0, .7) !important;
+    background-image: radial-gradient(260px 180px at var(--lx, 20%) var(--ly, -10%), rgba(255, 255, 255, .13), transparent 70%),
+      linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, 0) 30%) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 -1px 0 rgba(255, 255, 255, .14),
+      inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .45), inset 0 0 18px rgba(255, 255, 255, .08),
+      inset 0 -14px 22px -16px rgba(0, 0, 0, .45), 0 16px 36px -18px rgba(0, 0, 0, .7) !important;
   }
 }

@@ -1,6 +1,17 @@
 // Runs in every page. Internal lumen:// pages get the Lumen API; websites get the password manager.
 const { ipcRenderer, contextBridge } = require('electron')
 
+// Liquid Glass: while it is on, the top frame tells Lumen when it scrolls (at most once a frame), so the glass toolbar
+// can bend what is really under it. Off: no listener work beyond one flag check.
+if (process.isMainFrame) {
+  let glassOn = false, glassQ = false
+  ipcRenderer.invoke('lumen:glass').then(v => { glassOn = !!v }).catch(() => {})
+  ipcRenderer.on('glass:on', (e, v) => { glassOn = !!v })
+  const glassPing = () => { if (!glassOn || glassQ) return; glassQ = true; requestAnimationFrame(() => { glassQ = false; try { ipcRenderer.send('glass:scroll') } catch {} }) }
+  addEventListener('scroll', glassPing, { capture: true, passive: true })
+  addEventListener('resize', glassPing, { passive: true })
+}
+
 // 4.6.11: permissions as the page sees them. Electron has no "ask" state, so a permission nobody has answered yet
 // reads as denied; Chrome says "prompt" (and Notification.permission "default"), and sites only offer to ask when
 // they see that. Lumen's own answer comes from the main process (Perms.query). The page's live camera, microphone

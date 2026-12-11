@@ -1751,6 +1751,16 @@ api.on('hover-url', u => {
 })
 api.on('update', u => { updateState = u })
 api.on('update-button', setUpdateButton)
+// Liquid Glass, for real: the strip of the page under the toolbar, painted mirrored behind the glass
+api.on('glass-bg', d => {
+  let g = document.getElementById('glass-under')
+  if (!d) { if (g) g.remove(); document.body.classList.remove('glassfed'); return }
+  const sb = document.getElementById('sidebar'); if (!sb) return
+  if (!g) { g = document.createElement('div'); g.id = 'glass-under'; g.setAttribute('aria-hidden', 'true'); sb.prepend(g) }
+  g.style.backgroundImage = `url("${d.url}")`
+  g.style.setProperty('--gx', d.x + 'px'); g.style.setProperty('--gw', d.w + 'px'); g.style.setProperty('--gh', d.h + 'px')
+  document.body.classList.add('glassfed')
+})
 api.on('fullscreen', f => { fullscreenWindow = f; document.body.classList.toggle('winfs', !!f); queueLayout() })
 let fullscreenWindow = false
 api.on('command', c => {

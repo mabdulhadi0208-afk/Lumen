@@ -1374,7 +1374,8 @@ class BrowserWin {
     wc.on('page-title-updated', (e, title) => { t.title = title; D.updateHistoryTitle(wc.getURL(), title); upd() })
     wc.on('page-favicon-updated', (e, icons) => { t.favicon = icons[icons.length - 1] || icons[0] || ''; upd() })
     wc.on('did-start-loading', () => { t.loading = true; t.crashed = false; upd() })
-    wc.on('did-stop-loading', () => { t.loading = false; upd() })
+    wc.on('did-stop-loading', () => { t.loading = false; upd(); this.glassFeed(wc) })
+    wc.on('did-navigate-in-page', () => this.glassFeed(wc))
     wc.on('did-finish-load', () => {
       offerTranslate(this, t).catch(() => {}); darkPage(wc); paintHighlights(wc); parcelPage(this, t); googleBlockCheck(this, t); siteIconScan(this, t, wc)
       // the reading time is only shown for the tab in front: a background tab counts its words when it comes forward
@@ -1628,6 +1629,30 @@ class BrowserWin {
     if (this.peek) { this.win.contentView.addChildView(this.peek); this.peek.setBounds(this.peekRect()) }
     this.placeSpare()
     Nova.restack(this)
+    this.glassFeed()
+  }
+
+  // ---- Liquid Glass, for real (browserTheme 'liquid'): the glass toolbar bends the actual page. The top strip of the
+  // page in front is captured (as small as the toolbar, at most ~30 times a second while it scrolls) and sent to the
+  // chrome, which paints it mirrored under the toolbar so the page reads as carrying on beneath the glass. Never
+  // changes the views or their order; nothing runs unless Liquid Glass is on and the tabs are on top.
+  glassFeed(wc) {
+    if (D.settings.get('browserTheme') !== 'liquid' || this.incognito) { if (this.glassFed) { this.glassFed = false; this.send('glass-bg', null) } return }
+    const a = this.active(); if (!a || !a.view || a.asleep) return
+    if (wc && a.view.webContents !== wc) return
+    const now = Date.now(), gap = 33
+    if (this.glassBusy || now - (this.glassAt || 0) < gap) { clearTimeout(this.glassT); this.glassT = setTimeout(() => this.glassFeed(), gap); return }
+    const r = this.rect
+    if (!r || this.fullscreenTab || (this.focusMode && !this.focusPeek) || r.y < 40) { if (this.glassFed) { this.glassFed = false; this.send('glass-bg', null) } return }
+    const h = Math.min(r.y, r.height), view = a.view
+    this.glassBusy = true; this.glassAt = now
+    view.webContents.capturePage({ x: 0, y: 0, width: Math.max(1, r.width), height: Math.max(1, h) }).then(img => {
+      this.glassBusy = false
+      if (img.isEmpty() || this.active() !== a) return
+      const sm = img.resize({ width: Math.max(1, Math.round(r.width / 2)), quality: 'good' })
+      this.glassFed = true
+      this.send('glass-bg', { url: 'data:image/jpeg;base64,' + sm.toJPEG(70).toString('base64'), x: r.x, y: r.y, w: r.width, h })
+    }).catch(() => { this.glassBusy = false })
   }
 
   // ---- Peek: a floating preview of a link above the current page
@@ -2889,6 +2914,7 @@ function setSetting(k, v) {
   if (k === 'ntpWeather' || k === 'ntpName') v = String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, k === 'ntpName' ? 40 : 80)
   D.settings.set({ [k]: v, ...(!['sidebarCollapsed', 'sidebarWidth', 'introSeen'].includes(k) ? { settingsAt: Date.now() } : {}) })
   if (k === 'adblock') setAdblock(!!v)
+  if (k === 'browserTheme') for (const w of windows) { for (const t of w.tabs.values()) { try { if (t.view) t.view.webContents.send('glass:on', v === 'liquid') } catch {} } w.glassFeed() }
   if (k === 'darkStyle' && !DARK_STYLES[v]) return
   if (k === 'forceDark' || k === 'darkOffSites' || k === 'darkStyle') setTimeout(darkAll, 0)
   if (k === 'bgSoundPause' || k === 'bgSoundSites') setImmediate(bgRecheck)   // off, or a site now allowed: those tabs play on
@@ -2983,6 +3009,8 @@ ipcMain.on('nav:swipe', (e, dir) => {
   if (dir === 'back' && h.canGoBack()) h.goBack()
   if (dir === 'forward' && h.canGoForward()) h.goForward()
 })
+ipcMain.handle('lumen:glass', () => D.settings.get('browserTheme') === 'liquid')
+ipcMain.on('glass:scroll', e => { const w = winForWc(e.sender.id); if (w) w.glassFeed(e.sender) })
 ipcMain.on('peek:open', (e, url) => { const w = winForWc(e.sender.id); if (w && /^https?:/.test(url)) w.openPeek(url) })
 // asked by every page and frame as it starts (without waiting for the answer); pw says whether this site has saved
 // passwords, so the page only watches for login fields where there is something to fill in

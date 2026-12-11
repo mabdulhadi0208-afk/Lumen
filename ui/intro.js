@@ -1,4 +1,4 @@
-/* What's new in Lumen, the list (4.7.5).
+/* What's new in Wisp, the list (4.8: Lumen is now Wisp).
    The owner removed the intro on 2026-12-01 ("also remove the intro"): Lumen plays no film of its own any more. No
    first-run intro, no What's new film after an update, no full-screen arrival after the update restart. Launch goes
    straight to the browser. After an update the Update pill says "Updated to X.Y.Z" for a few seconds (ui.js
@@ -7,15 +7,15 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const WHATS_NEW = {
-    version: '4.7.5',
+    version: '4.8',
     // the sheet's headline and the line under it: both from this release
-    title: 'A new Wisp.',
-    tagline: 'A New Tab that feels like a window onto somewhere calm.',
+    title: 'Lumen is now Wisp.',
+    tagline: 'A new name, a new icon, and a New Tab in your colour.',
     items: [
-      { icon: 'sparkle', text: 'The New Tab is rebuilt around a calm lake photo, with smoked glass for the search, the clock and every widget' },
-      { icon: 'bolt', text: 'A big, clean greeting, the Wisp mark and one sans type family across the whole page' },
-      { icon: 'layers', text: 'Lake is the new background. Prefer the old look? Customize, Wallpaper, Match theme brings it back, and your own photo gets the smoked glass too' },
-      { icon: 'check', text: 'Wisp is simply Wisp now: no more version numbers on the Update button, in What\'s new or in Settings' },
+      { icon: 'sparkle', text: 'Lumen is now Wisp: the same browser, your tabs, history and passwords, with a new name everywhere you look' },
+      { icon: 'bolt', text: 'A brand new Wisp icon, in the Dock, the menus and every page' },
+      { icon: 'layers', text: 'Pick from 12 app icons in Settings, Appearance, App icon. The Dock icon changes right away and follows dark mode' },
+      { icon: 'check', text: 'New Tab matches your icon: a rich gradient in its colours, with the search, the clock and every card tinted to match' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

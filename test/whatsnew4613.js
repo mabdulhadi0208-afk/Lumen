@@ -75,7 +75,7 @@ if (!CHILD) {
 
     if (CHILD === 'updated') {
       let p = await pill()
-      ok(p.show && p.noted && p.text === 'Lumen updated', `after an update the pill says "${p.text}"`)
+      ok(p.show && p.noted && p.text === 'Wisp updated', `after an update the pill says "${p.text}"`)
       ok(!w.overlay && pageShowing() && !(await ex(`!!document.querySelector('.popover.show')`)), 'nothing covers the page: no sheet, popover or overlay opened by itself')
       ok(L.D.settings.get('whatsNewSeen') === PKG, 'the note is shown once: this version is marked seen')
       await wait(7500)
@@ -88,13 +88,13 @@ if (!CHILD) {
       const SHEET = `(() => { const p = document.querySelector('.popover.wn.show'); return p ? { h: p.querySelector('.wn-head b').textContent, rows: [...p.querySelectorAll('.wn-row .wn-t')].map(e => e.textContent), film: !!p.querySelector('canvas, video, .skip') } : null })()`
       let sh = await ex(SHEET)
       const W = await ex(`Intro.WHATS_NEW`)
-      ok(sh && sh.h === `What's new in Lumen` && !sh.film, `clicking the note opens the What's new sheet (${sh && sh.h}), no film`)
+      ok(sh && sh.h === `What's new in Wisp` && !sh.film, `clicking the note opens the What's new sheet (${sh && sh.h}), no film`)
       ok(sh && JSON.stringify(sh.rows) === JSON.stringify(W.items.map(i => i.text)), `the sheet lists this release's ${W.items.length} items, in order`)
       p = await pill(); ok(!p.noted, 'and the note is gone once clicked')
       await ex(`closePopover(true); 1`); await wait(500)
       // the other doors
       const doors = [
-        ['the command bar', `COMMANDS.find(c => c.t === "What's New in Lumen").run(); 1`],
+        ['the command bar', `COMMANDS.find(c => c.t === "What's New in Wisp").run(); 1`],
         ['the main menu', `openMainMenu(); 1`, `document.querySelector('[data-mm="whatsnew"]').click(); 1`],
         ['the command the pages send', null],
       ]

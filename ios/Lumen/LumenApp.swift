@@ -135,6 +135,8 @@ final class SettingsStore: ObservableObject {
     @Published var startLayout: StartLayout { didSet { d.set(startLayout.rawValue, forKey: "startLayout") } }
     @Published var wallpaper: Wallpaper { didSet { d.set(wallpaper.rawValue, forKey: "wallpaper") } }
     @Published var defaultPromptDone: Bool { didSet { d.set(defaultPromptDone, forKey: "defaultPromptDone") } }
+    /// The Wisp icon colour (Settings, App Icon). The start page follows it.
+    @Published var appIcon: WispIcon { didSet { d.set(appIcon.rawValue, forKey: WispIcon.defaultsKey) } }
 
     init() {
         engine = SearchEngine(rawValue: d.string(forKey: "engine") ?? "") ?? .google
@@ -145,7 +147,9 @@ final class SettingsStore: ObservableObject {
         readerSize = size == 0 ? 20 : min(max(size, 15), 30)
         aiEnabled = d.object(forKey: "aiEnabled") as? Bool ?? true
         startLayout = StartLayout(rawValue: d.string(forKey: "startLayout") ?? "") ?? .cards
-        wallpaper = Wallpaper(rawValue: d.string(forKey: "wallpaper") ?? "") ?? .lake
+        // A photo someone picked themselves stays; everyone else gets the icon's colours.
+        wallpaper = Wallpaper(rawValue: d.string(forKey: "wallpaper") ?? "") ?? .colour
         defaultPromptDone = d.bool(forKey: "defaultPromptDone")
+        appIcon = WispIcon(rawValue: d.string(forKey: WispIcon.defaultsKey) ?? "") ?? WispIcon.standard
     }
 }

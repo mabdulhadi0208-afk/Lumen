@@ -20,7 +20,7 @@ struct SettingsView: View {
             Form {
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Lumen").font(Maison.serif(40, relativeTo: .largeTitle)).foregroundStyle(Maison.text)
+                        Text("Wisp").font(Maison.serif(40, relativeTo: .largeTitle)).foregroundStyle(Maison.text)
                         Text("A calm, private browser.")
                             .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.muted)
                     }
@@ -47,7 +47,7 @@ struct SettingsView: View {
                             }
                         }
                     } footer: {
-                        Text("Opens Lumen's page in the Settings app. Choose Default Browser App, then Lumen, so links from other apps open here.")
+                        Text("Opens Wisp's page in the Settings app. Choose Default Browser App, then Wisp, so links from other apps open here.")
                     }
                 }
                 Section {
@@ -63,6 +63,18 @@ struct SettingsView: View {
                     Text("Cards, Smoked Glass and Bento lead the list, with five more layouts to try.")
                 }
                 Section("Appearance") {
+                    NavigationLink { AppIconPicker() } label: {
+                        HStack(spacing: 12) {
+                            Image(settings.appIcon.preview)
+                                .resizable()
+                                .frame(width: 30, height: 30)
+                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .accessibilityHidden(true)
+                            Text("App Icon").foregroundStyle(Maison.text)
+                            Spacer()
+                            Text(settings.appIcon.name).foregroundStyle(Maison.muted)
+                        }
+                    }
                     Picker("Theme", selection: $settings.appearance) {
                         ForEach(Appearance.allCases) { Text($0.name).tag($0) }
                     }
@@ -93,7 +105,7 @@ struct SettingsView: View {
                     Text("Content blocking")
                 } footer: {
                     Text(settings.contentBlocking
-                         ? "Lumen blocks \(blocker.ruleCount > 0 ? "\(blocker.ruleCount) known" : "known") ad and tracker sources inside WebKit, on this device. Turn it off for one site from the More menu."
+                         ? "Wisp blocks \(blocker.ruleCount > 0 ? "\(blocker.ruleCount) known" : "known") ad and tracker sources inside WebKit, on this device. Turn it off for one site from the More menu."
                          : "Ads and trackers load as the site intends.")
                 }
                 Section {
@@ -119,14 +131,14 @@ struct SettingsView: View {
                         }
                         .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                    Toggle("Show Lumen AI in the menu", isOn: $settings.aiEnabled)
+                    Toggle("Show Wisp AI in the menu", isOn: $settings.aiEnabled)
                 } header: {
-                    Text("Lumen AI")
+                    Text("Wisp AI")
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Optional. Summarize or ask about the page you are reading, using Claude with your own Anthropic API key. The key stays in this device's Keychain. Page text is sent to Anthropic only when you ask.")
                         if aiAccess.legacyFree {
-                            Text("Lumen AI stays free for you, for good.")
+                            Text("Wisp AI stays free for you, for good.")
                                 .foregroundStyle(Maison.accent)
                         }
                     }
@@ -141,7 +153,7 @@ struct SettingsView: View {
                                 .background(Maison.accentSoft, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Leave a tip").foregroundStyle(Maison.text)
-                                Text("It unlocks nothing, it just keeps Lumen going.")
+                                Text("It unlocks nothing, it just keeps Wisp going.")
                                     .font(Maison.ui(13, relativeTo: .footnote)).foregroundStyle(Maison.muted)
                             }
                             Spacer()
@@ -153,10 +165,10 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Leave a tip")
                 } header: {
-                    Text("Support Lumen")
+                    Text("Support Wisp")
                 } footer: {
                     if tips.tipCount > 0 {
-                        Text("Thank you for supporting Lumen.").foregroundStyle(Maison.accent)
+                        Text("Thank you for supporting Wisp.").foregroundStyle(Maison.accent)
                     }
                 }
                 Section {
@@ -168,7 +180,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Privacy")
                 } footer: {
-                    Text("Lumen collects nothing. Your tabs, bookmarks, history and settings stay on this device. Passwords fill from iCloud Keychain.")
+                    Text("Wisp collects nothing. Your tabs, bookmarks, history and settings stay on this device. Passwords fill from iCloud Keychain.")
                 }
                 Section("About") {
                     Link("getlumen.info", destination: URL(string: "https://getlumen.info")!)

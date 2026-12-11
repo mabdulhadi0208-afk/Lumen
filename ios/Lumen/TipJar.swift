@@ -12,7 +12,7 @@ enum TipID {
     static func blurb(_ id: String) -> String {
         switch id {
         case small: return "A small thank you"
-        case medium: return "Helps keep Lumen going"
+        case medium: return "Helps keep Wisp going"
         case large: return "A big boost for what comes next"
         default: return ""
         }

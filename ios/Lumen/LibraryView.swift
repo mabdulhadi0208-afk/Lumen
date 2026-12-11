@@ -150,12 +150,12 @@ struct LibraryView: View {
         let items = downloads.items.filter { matches($0.filename, $0.source ?? $0.fileURL) }
         if items.isEmpty {
             EmptyPane(title: query.isEmpty ? "No downloads" : "Nothing found",
-                      detail: query.isEmpty ? "Files you download are saved to Files, On My iPhone, Lumen, Downloads." : "")
+                      detail: query.isEmpty ? "Files you download are saved to Files, On My iPhone, Wisp, Downloads." : "")
         } else {
             Section {
                 ForEach(items) { item in DownloadRow(item: item) }
             } footer: {
-                Text("Saved in Files, On My \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"), Lumen, Downloads.")
+                Text("Saved in Files, On My \(UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"), Wisp, Downloads.")
             }
         }
     }

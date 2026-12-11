@@ -60,3 +60,19 @@ html.liquid :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .
       inset 0 0 18px rgba(255, 255, 255, .08), 0 16px 36px -18px rgba(0, 0, 0, .7) !important;
   }
 }
+
+/* Liquid Glass, alive: the specular spot and the bright rim follow the pointer, and a pressed card brightens */
+html.liquid :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv) {
+  background-image: radial-gradient(260px 180px at var(--lx, 20%) var(--ly, -10%), rgba(255, 255, 255, .32), transparent 70%) !important;
+  box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .95), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .55),
+    inset 0 0 18px rgba(255, 255, 255, .25), 0 14px 34px -18px rgba(20, 10, 40, .35) !important;
+  transition: filter .35s ease;
+}
+html.liquid .lg-press { filter: brightness(1.08) saturate(1.08); transition: filter .12s ease; }
+@media (prefers-color-scheme: dark) {
+  html.liquid :is(.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv) {
+    background-image: radial-gradient(260px 180px at var(--lx, 20%) var(--ly, -10%), rgba(255, 255, 255, .12), transparent 70%) !important;
+    box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .6), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .25),
+      inset 0 0 18px rgba(255, 255, 255, .08), 0 16px 36px -18px rgba(0, 0, 0, .7) !important;
+  }
+}

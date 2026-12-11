@@ -89,14 +89,33 @@ window.ensureLiquidGlass = () => {
     if (!node) { node = document.createElementNS(ns, 'filter'); node.id = f.id; defs.appendChild(node) }
     node.setAttribute('x', 0); node.setAttribute('y', 0); node.setAttribute('width', w); node.setAttribute('height', h)
     node.setAttribute('filterUnits', 'userSpaceOnUse'); node.setAttribute('primitiveUnits', 'userSpaceOnUse'); node.setAttribute('color-interpolation-filters', 'sRGB')
-    node.innerHTML = `<feImage href="${liquidMap(w, h, rad, band)}" x="0" y="0" width="${w}" height="${h}" result="m"/>` +
-      `<feDisplacementMap in="SourceGraphic" in2="m" scale="${scale}" xChannelSelector="R" yChannelSelector="B" result="b"/><feGaussianBlur in="b" stdDeviation="${big ? .8 : .4}"/>`
+    // small controls get chromatic dispersion like a real lens: red, green and blue bend by slightly different amounts
+    const disp = (sc, res) => `<feDisplacementMap in="SourceGraphic" in2="m" scale="${sc}" xChannelSelector="R" yChannelSelector="B" result="${res}"/>`
+    const only = (src, row, res) => `<feColorMatrix in="${src}" type="matrix" values="${row} 0 0 0 1 0" result="${res}"/>`
+    node.innerHTML = `<feImage href="${liquidMap(w, h, rad, band)}" x="0" y="0" width="${w}" height="${h}" result="m"/>` + (big
+      ? `${disp(scale, 'b')}<feGaussianBlur in="b" stdDeviation=".8"/>`
+      : disp(scale, 'dr') + disp(scale * .93, 'dg') + disp(scale * .86, 'db') +
+        only('dr', '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0', 'r') + only('dg', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0', 'g') + only('db', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0', 'bl') +
+        `<feBlend in="r" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="bl" mode="screen" result="rgb"/><feGaussianBlur in="rgb" stdDeviation=".35"/>`)
     const bf = `url(#${f.id}) saturate(175%) brightness(1.05)`
     el.style.setProperty('backdrop-filter', bf, 'important'); el.style.setProperty('-webkit-backdrop-filter', bf, 'important')
   }
   const ro = new ResizeObserver(es => { for (const e of es) fit(e.target) })
   const seen = new WeakSet()
   const scan = () => { for (const el of document.querySelectorAll(LIQUID_SEL)) { if (!seen.has(el)) { seen.add(el); ro.observe(el) } else fit(el) } }
+  // the light: a specular spot and the bright rim follow the pointer across every glass control
+  addEventListener('pointermove', e => {
+    const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (!el || !made.get(el)) return
+    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+    el.style.setProperty('--lx', (x * 100).toFixed(1) + '%'); el.style.setProperty('--ly', (y * 100).toFixed(1) + '%')
+    const a = Math.atan2(y - .5, x - .5); el.style.setProperty('--hx', (-Math.cos(a) * 1.6).toFixed(2) + 'px'); el.style.setProperty('--hy', (-Math.sin(a) * 1.6).toFixed(2) + 'px')
+  }, { passive: true })
+  addEventListener('pointerleave', e => { const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (el) ['--lx', '--ly', '--hx', '--hy'].forEach(k => el.style.removeProperty(k)) }, { passive: true, capture: true })
+  // the touch: a pressed control swells and brightens, then springs back when let go
+  addEventListener('pointerdown', e => { const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (!el || !made.get(el)) return
+    const r = el.getBoundingClientRect(); if (r.width * r.height > 120000) return
+    el.classList.add('lg-press'); const up = () => { el.classList.remove('lg-press'); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true) }
+    addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true) }, { passive: true })
   scan(); let t = 0
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 120) }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 }

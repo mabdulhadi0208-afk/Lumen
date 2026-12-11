@@ -86,3 +86,28 @@ body.liquid:not(.incognito) #urlbar :is(#urltext, .urltext, input) { text-shadow
   }
   body.liquid:not(.incognito):not(.chrome-light) #urlbar :is(#urltext, .urltext, input) { text-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
 }
+
+/* Liquid Glass, alive: the specular spot and the bright rim follow the pointer (--lx/--ly, --hx/--hy from themes.js),
+   a pressed control swells and brightens on a spring and springs back, and the tab you pick pops in like a bead. */
+body.liquid:not(.incognito) :is(#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel) {
+  background: radial-gradient(140px 90px at var(--lx, 22%) var(--ly, -10%), rgba(255, 255, 255, .42), transparent 70%), rgba(255, 255, 255, .07) !important;
+  box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .95), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .55),
+    inset 0 0 10px 1px rgba(255, 255, 255, .22), 0 8px 22px -10px rgba(20, 10, 40, .35) !important;
+  transition: scale .55s cubic-bezier(.34, 1.56, .64, 1), filter .35s ease, box-shadow .2s ease;
+}
+body.liquid:not(.incognito) .lg-press { scale: 1.045; filter: brightness(1.12) saturate(1.1); transition: scale .18s cubic-bezier(.2, .9, .3, 1.2), filter .12s ease; }
+body.liquid:not(.incognito) :is(.tab.active, .tab.on, .tab.sel) { animation: lg-bead .6s cubic-bezier(.34, 1.56, .64, 1) 1; }
+@keyframes lg-bead { from { scale: .9; filter: brightness(1.25); } to { scale: 1; filter: none; } }
+@media (prefers-color-scheme: dark) {
+  body.liquid:not(.incognito):not(.chrome-light) :is(#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel) {
+    background: radial-gradient(140px 90px at var(--lx, 22%) var(--ly, -10%), rgba(255, 255, 255, .2), transparent 70%), rgba(255, 255, 255, .05) !important;
+    box-shadow: inset var(--hx, 1.5px) var(--hy, 1.5px) 0 -.5px rgba(255, 255, 255, .7), inset calc(var(--hx, 1.5px) * -.7) calc(var(--hy, 1.5px) * -.7) 0 -.5px rgba(255, 255, 255, .3),
+      inset 0 0 10px 1px rgba(255, 255, 255, .1), 0 10px 24px -10px rgba(0, 0, 0, .6) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) { body.liquid .lg-press { scale: none; } body.liquid :is(.tab.active, .tab.on, .tab.sel) { animation: none; } }
+body[data-motion="off"].liquid .lg-press { scale: none; } body[data-motion="off"].liquid :is(.tab.active, .tab.on, .tab.sel) { animation: none; }
+
+/* the idle Updates pill takes the accent fill on hover, so its words turn white there */
+body .update.idle:not(.show):hover, body.chrome-dark .update.idle:not(.show):hover { color: #fff !important; }
+@media (prefers-color-scheme: dark) { body .update.idle:not(.show):hover { color: #fff !important; } }

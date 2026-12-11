@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: status, versions, submit, availability, reviewnotes or rebrand
+        description: status, versions, submit, cancel, availability, reviewnotes or rebrand
         required: true
         default: status
       mac_version:
@@ -312,6 +312,19 @@ jobs:
             await api('PATCH', `/v1/reviewSubmissions/${sub.data.id}`, { type: 'reviewSubmissions', id: sub.data.id, attributes: { submitted: true } })
             console.log(`${platform} ${vs}: submitted for review`)
           }
+          // pull a version out of review (it goes back to editable, so a new build can replace it)
+          async function cancel() {
+            const platform = env.PLATFORM
+            if (!['MAC_OS', 'IOS'].includes(platform)) { console.log('::error::platform must be MAC_OS or IOS'); process.exit(1) }
+            const subs = await api('GET', `/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=${platform}&limit=20`)
+            let n = 0
+            for (const s of subs.data) {
+              if (!['WAITING_FOR_REVIEW', 'IN_REVIEW', 'UNRESOLVED_ISSUES', 'READY_FOR_REVIEW'].includes(s.attributes.state)) continue
+              await api('PATCH', `/v1/reviewSubmissions/${s.id}`, { type: 'reviewSubmissions', id: s.id, attributes: { canceled: true } })
+              console.log(`${platform}: canceled review submission ${s.id} (was ${s.attributes.state})`); n++
+            }
+            if (!n) console.log(`${platform}: nothing in review to cancel`)
+          }
           async function availability() {
             const r = await fetch('https://api.appstoreconnect.apple.com' + `/v1/apps/${app.id}/appAvailabilityV2`, { headers: { Authorization: 'Bearer ' + token() } })
             let av = r.ok ? (await r.json()).data : null
@@ -390,6 +403,7 @@ jobs:
           else if (env.ACTION === 'availability') await availability()
           else if (env.ACTION === 'versions') { await setVersion('MAC_OS', env.MAC_VERSION); await setVersion('IOS', env.IOS_VERSION) }
           else if (env.ACTION === 'submit') await submit()
+          else if (env.ACTION === 'cancel') await cancel()
           else if (!['status', 'availability', 'reviewnotes', 'rebrand'].includes(env.ACTION)) { console.log('::error::unknown action ' + env.ACTION); process.exit(1) }
           await status()
           EOF

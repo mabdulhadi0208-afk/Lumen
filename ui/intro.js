@@ -7,7 +7,7 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const WHATS_NEW = {
-    version: '4.8',
+    version: '4.8.0',
     // the sheet's headline and the line under it: both from this release
     title: 'Lumen is now Wisp.',
     tagline: 'A new name, a new icon, and a New Tab in your colour.',

@@ -1139,6 +1139,13 @@
         if (!S.ntpWallpaper || S.ntpWallpaper === 'theme' || S.ntpWallpaper === 'lake') { S.ntpWallpaper = 'wisp'; L.invoke('setSetting', 'ntpWallpaper', 'wisp') }
       }
     } catch {}
+    // Wisp, round two: the plain look moves to your icon's colours too, once (the owner: "THIS IS STILL LUMEN").
+    try {
+      if (!H.private && !localStorage.getItem('wispNtp2')) {
+        localStorage.setItem('wispNtp2', '1')
+        if (!S.ntpWallpaper || ['plain', 'theme', 'lake'].includes(S.ntpWallpaper)) { S.ntpWallpaper = 'wisp'; L.invoke('setSetting', 'ntpWallpaper', 'wisp') }
+      }
+    } catch {}
     try {
       if (!H.private && !localStorage.getItem('lumenPro')) {
         localStorage.setItem('lumenPro', '1')

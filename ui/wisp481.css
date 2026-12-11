@@ -108,6 +108,6 @@ body.liquid:not(.incognito) :is(.tab.active, .tab.on, .tab.sel) { animation: lg-
 @media (prefers-reduced-motion: reduce) { body.liquid .lg-press { scale: none; } body.liquid :is(.tab.active, .tab.on, .tab.sel) { animation: none; } }
 body[data-motion="off"].liquid .lg-press { scale: none; } body[data-motion="off"].liquid :is(.tab.active, .tab.on, .tab.sel) { animation: none; }
 
-/* the idle Updates pill takes the accent fill on hover, so its words turn white there */
-body .update.idle:not(.show):hover, body.chrome-dark .update.idle:not(.show):hover { color: #fff !important; }
-@media (prefers-color-scheme: dark) { body .update.idle:not(.show):hover { color: #fff !important; } }
+/* on hover the idle Updates pill takes the solid flow fill, so its words take the ink that reads on it */
+body .update.idle:not(.show):hover, body.chrome-dark .update.idle:not(.show):hover { color: var(--m-on-solid) !important; }
+@media (prefers-color-scheme: dark) { body .update.idle:not(.show):hover { color: var(--m-on-solid) !important; } }

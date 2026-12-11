@@ -17,7 +17,7 @@
 /* the section covers: your colour, deep, with a soft light from the top */
 .hero { background: radial-gradient(120% 140% at 30% -20%, color-mix(in srgb, var(--accent) 70%, #ffffff 0%), transparent 60%), var(--m-noir) !important; }
 .hero p, .hero .hero-tx p { color: rgba(247, 246, 252, .74) !important; }
-.hero-eye, .hero .hero-eye, .hero-eye b, .hero-chip { color: color-mix(in srgb, var(--accent) 30%, #ffffff) !important; }
+.hero-eye, .hero .hero-eye, .hero-eye b, .hero .hero-chip { color: color-mix(in srgb, var(--accent) 30%, #ffffff) !important; }
 /* the Settings index: the page you are on is marked in your colour */
 .nav a.on { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent) !important; }
 .nav a.on::before { background: var(--accent) !important; }

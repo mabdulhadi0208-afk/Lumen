@@ -14,7 +14,10 @@ const srv = http.createServer((q, r) => { r.setHeader('content-type', 'text/html
 // a colour is "loud" when it is saturated and not the accent (deep emerald, or its dark-mode tint)
 const rgb = c => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(parseFloat); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } }
 const loud = c => { const x = rgb(c); if (!x || x.a < .15) return false; const mx = Math.max(x.r, x.g, x.b), mn = Math.min(x.r, x.g, x.b); if (mx - mn < 48) return false
-  const near = (r, g, b) => Math.abs(x.r - r) + Math.abs(x.g - g) + Math.abs(x.b - b) < 70; return !(near(31, 107, 82) || near(95, 174, 143)) }
+  const near = (r, g, b) => Math.abs(x.r - r) + Math.abs(x.g - g) + Math.abs(x.b - b) < 70; if (near(31, 107, 82) || near(95, 174, 143)) return false
+  // Wisp: the default accent is the violet of the icon (#7c3aed); its own hue is the one allowed colour
+  const d = mx - mn, hu = mx === x.r ? ((x.g - x.b) / d + 6) % 6 : mx === x.g ? (x.b - x.r) / d + 2 : (x.r - x.g) / d + 4
+  return Math.abs(hu * 60 - 262) >= 25 }
 async function shadowAudit(wc, where, hostSel) {
   const d = wc.debugger; if (!d.isAttached()) d.attach('1.3')
   await d.sendCommand('DOM.enable'); await d.sendCommand('CSS.enable')

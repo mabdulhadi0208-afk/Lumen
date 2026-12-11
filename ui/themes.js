@@ -42,31 +42,61 @@ window.flatColor = (css, fallback) => {
 }
 window.lumaOf = c => { const m = String(c || '').match(/[\d.]+/g); if (!m) return 1; const f = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4 }; return .2126 * f(+m[0]) + .7152 * f(+m[1]) + .0722 * f(+m[2]) }
 
-// Wisp Liquid Glass: a real lens, not frost. One SVG filter for backdrop-filter: a displacement map that is neutral
-// grey in the middle and ramps at the rims, so whatever is behind a glass control bends at its edges like a thick
-// clear pane, then a hair of blur and a little extra colour. Chromium only (backdrop-filter: url()), which is us.
+// Wisp Liquid Glass: a real lens, not frost. Every glass control gets its own SVG filter for backdrop-filter, with a
+// displacement map drawn at its exact size and corner radius: neutral in the middle, and in a band along the rim the
+// backdrop is pulled inward along the edge's normal (stronger towards the edge), so whatever is behind bends at the
+// rims like a thick clear pane. Maps are redrawn when a control changes size. Chromium only (backdrop-filter: url()).
+window.LIQUID_SEL = '#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel, ' +
+  '.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv'
+window.liquidMap = (w, h, r, band) => {
+  const c = document.createElement('canvas'); c.width = w; c.height = h
+  const cx = c.getContext('2d'), img = cx.createImageData(w, h), d = img.data
+  r = Math.min(r, w / 2, h / 2)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    // signed distance to the rounded rectangle (negative inside) and its outward normal
+    const px = x + .5 - w / 2, py = y + .5 - h / 2, qx = Math.abs(px) - (w / 2 - r), qy = Math.abs(py) - (h / 2 - r)
+    const ox = Math.max(qx, 0), oy = Math.max(qy, 0), out = Math.hypot(ox, oy), dist = out + Math.min(Math.max(qx, qy), 0) - r
+    let nx = 0, ny = 0
+    if (out > 0) { nx = ox / out * Math.sign(px); ny = oy / out * Math.sign(py) } else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py)
+    const t = Math.max(0, Math.min(1, 1 + dist / band)), k = t * t * t   // 0 in the middle, 1 at the rim
+    const o = (y * w + x) * 4
+    d[o] = 128 - Math.round(nx * k * 127); d[o + 1] = 128; d[o + 2] = 128 - Math.round(ny * k * 127); d[o + 3] = 255
+  }
+  cx.putImageData(img, 0, 0); return c.toDataURL()
+}
 window.ensureLiquidGlass = () => {
-  if (document.getElementById('wisp-liquid-svg')) return
-  const map = `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='100' viewBox='0 0 200 100' preserveAspectRatio='none'>
-    <defs><linearGradient id='r' x1='0' x2='1' y1='0' y2='0'><stop offset='0' stop-color='#000'/><stop offset='1' stop-color='#f00'/></linearGradient>
-    <linearGradient id='b' x1='0' x2='0' y1='0' y2='1'><stop offset='0' stop-color='#000'/><stop offset='1' stop-color='#00f'/></linearGradient>
-    <filter id='s' x='-20%' y='-20%' width='140%' height='140%'><feGaussianBlur stdDeviation='7'/></filter></defs>
-    <rect width='200' height='100' fill='#000'/><rect width='200' height='100' fill='url(#r)'/>
-    <rect width='200' height='100' fill='url(#b)' style='mix-blend-mode:screen'/>
-    <rect x='14' y='16' width='172' height='68' rx='30' fill='rgb(128,128,128)' filter='url(#s)'/></svg>`
-  const href = 'data:image/svg+xml;utf8,' + encodeURIComponent(map)
-  const box = document.createElement('div'); box.id = 'wisp-liquid-svg'
-  box.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
-  box.innerHTML = `<svg width="0" height="0" aria-hidden="true"><defs>
-    <filter id="wisp-lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feImage href="${href}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="38" xChannelSelector="R" yChannelSelector="B" result="bent"/>
-      <feGaussianBlur in="bent" stdDeviation="0.5"/>
-    </filter>
-    <filter id="wisp-lg-big" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feImage href="${href}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="70" xChannelSelector="R" yChannelSelector="B" result="bent"/>
-      <feGaussianBlur in="bent" stdDeviation="0.8"/>
-    </filter></defs></svg>`
-  ;(document.body || document.documentElement).appendChild(box)
+  let defs = document.getElementById('wisp-liquid-defs')
+  if (!defs) {
+    const box = document.createElement('div'); box.id = 'wisp-liquid-svg'
+    box.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none'
+    box.innerHTML = '<svg width="0" height="0" aria-hidden="true"><defs id="wisp-liquid-defs"></defs></svg>'
+    ;(document.body || document.documentElement).appendChild(box); defs = document.getElementById('wisp-liquid-defs')
+  }
+  if (window.__liquidOn) return
+  window.__liquidOn = true
+  const ns = 'http://www.w3.org/2000/svg', made = new WeakMap(); let n = 0
+  const fit = el => {
+    if (!document.documentElement.classList.contains('liquid') && !document.body.classList.contains('liquid')) { el.style.removeProperty('backdrop-filter'); return }
+    const r = el.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height)
+    if (w < 8 || h < 8 || w * h > 1600 * 1200) return
+    const key = w + 'x' + h; let f = made.get(el)
+    if (f && f.key === key) return
+    if (!f) { f = { id: 'wisp-lg-' + (++n) }; made.set(el, f) }
+    f.key = key
+    const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0, band = Math.max(5, Math.min(22, Math.min(w, h) * .3))
+    const big = w * h > 120000, scale = big ? 50 : Math.min(30, Math.max(14, h * .55))
+    let node = document.getElementById(f.id)
+    if (!node) { node = document.createElementNS(ns, 'filter'); node.id = f.id; defs.appendChild(node) }
+    node.setAttribute('x', 0); node.setAttribute('y', 0); node.setAttribute('width', w); node.setAttribute('height', h)
+    node.setAttribute('filterUnits', 'userSpaceOnUse'); node.setAttribute('primitiveUnits', 'userSpaceOnUse'); node.setAttribute('color-interpolation-filters', 'sRGB')
+    node.innerHTML = `<feImage href="${liquidMap(w, h, rad, band)}" x="0" y="0" width="${w}" height="${h}" result="m"/>` +
+      `<feDisplacementMap in="SourceGraphic" in2="m" scale="${scale}" xChannelSelector="R" yChannelSelector="B" result="b"/><feGaussianBlur in="b" stdDeviation="${big ? .8 : .4}"/>`
+    const bf = `url(#${f.id}) saturate(175%) brightness(1.05)`
+    el.style.setProperty('backdrop-filter', bf, 'important'); el.style.setProperty('-webkit-backdrop-filter', bf, 'important')
+  }
+  const ro = new ResizeObserver(es => { for (const e of es) fit(e.target) })
+  const seen = new WeakSet()
+  const scan = () => { for (const el of document.querySelectorAll(LIQUID_SEL)) { if (!seen.has(el)) { seen.add(el); ro.observe(el) } else fit(el) } }
+  scan(); let t = 0
+  new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 120) }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 }

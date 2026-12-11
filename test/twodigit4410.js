@@ -51,7 +51,7 @@ app.whenReady().then(async () => {
   for (const theme of ['light', 'dark']) {
     for (const V of ['v4.4.10', 'v4.4.12', 'v4.4.17', 'v4.4.18', 'v4.4.88']) for (const [st, extra] of [['downloading', { progress: 40, bytes: 50e6, speed: 6e6, eta: 12 }], ['available', {}], ['ready', { verified: true }]]) {
       const r = await card(theme, V, st, extra)
-      ok(r.text.includes(V.slice(1)) && r.fits && r.inside, `${theme} ${st}: "${r.text}" fits on one line (${r.size}px)`)
+      ok(!/\d+\.\d+/.test(r.text) && r.fits && r.inside, `${theme} ${st}: "${r.text}" fits on one line (${r.size}px)`)
     }
     const long = await card(theme, 'v12.10.10', 'downloading', { progress: 40, bytes: 50e6, speed: 6e6, eta: 12 })
     ok(long.fits && long.size >= 17, `${theme}: even "${long.text}" fits (${long.size}px)`)

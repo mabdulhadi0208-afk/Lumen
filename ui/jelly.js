@@ -203,6 +203,10 @@
       let v = own.get(n); if (v === undefined) { v = /(auto|scroll)/.test(getComputedStyle(n).overflowY); own.set(n, v) }
       return v
     }
+    // 120 fps: the wheel is left to Chromium's own scrolling, which runs off the main thread (a wheel listener that
+    // can cancel the step forces every step through the page's main thread and costs frames on a 120 Hz display).
+    // Chromium already glides mouse-wheel notches and follows trackpads with their own momentum, and never bounces.
+    if (!globalThis.__jellyWheel) return sp
     area.addEventListener('wheel', e => {
       if (e.ctrlKey || e.defaultPrevented) return   // (Motion Off: the spring jumps, so the step lands at once, no glide)
       // horizontal gestures and nested scrollers keep native behaviour

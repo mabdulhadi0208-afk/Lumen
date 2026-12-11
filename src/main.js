@@ -1642,9 +1642,10 @@ class BrowserWin {
     if (wc && a.view.webContents !== wc) return
     // light on the machine: the page's top few rows are boiled down to 24 colours (no picture crosses to the chrome),
     // up to 30 times a second while it moves, plus one last look once it settles; the chrome paints them as a gradient
-    const now = Date.now(), gap = 33
-    clearTimeout(this.glassEnd); this.glassEnd = setTimeout(() => { this.glassAt = 0; this.glassFeed(); this.send('glass-bg', { settled: true }) }, 160)
-    if (this.glassBusy || now - (this.glassAt || 0) < gap) { clearTimeout(this.glassT); this.glassT = setTimeout(() => this.glassFeed(), gap); return }
+    // ultra smooth: nothing is captured while the page moves; one look once it has been still for 150 ms
+    if (!this.glassNow) { clearTimeout(this.glassEnd); this.glassEnd = setTimeout(() => { this.glassNow = true; try { this.glassFeed() } finally { this.glassNow = false } }, 150); return }
+    if (this.glassBusy) return
+    const now = Date.now()
     const r = this.rect
     if (!r || this.fullscreenTab || (this.focusMode && !this.focusPeek) || r.y < 40) { if (this.glassFed) { this.glassFed = false; this.send('glass-bg', null) } return }
     const view = a.view

@@ -7,7 +7,8 @@ if (process.isMainFrame) {
   let glassOn = false, glassQ = false
   ipcRenderer.invoke('lumen:glass').then(v => { glassOn = !!v }).catch(() => {})
   ipcRenderer.on('glass:on', (e, v) => { glassOn = !!v })
-  const glassPing = () => { if (!glassOn || glassQ) return; glassQ = true; requestAnimationFrame(() => { glassQ = false; try { ipcRenderer.send('glass:scroll') } catch {} }) }
+  // at most ten pings a second: Lumen only needs to know the page is still moving, then looks once it stops
+  const glassPing = () => { if (!glassOn || glassQ) return; glassQ = true; setTimeout(() => { glassQ = false; try { ipcRenderer.send('glass:scroll') } catch {} }, 100) }
   addEventListener('scroll', glassPing, { capture: true, passive: true })
   addEventListener('resize', glassPing, { passive: true })
 }

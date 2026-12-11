@@ -125,3 +125,9 @@ html:has(.ntp.pro.wisp.wisp-dark), html:has(.ntp.pro.wisp.wisp-dark) body { back
 .ntp.pro.wisp.wisp-dark .hm-hero::before {
   background: linear-gradient(180deg, rgba(0, 0, 0, .14) 0%, rgba(0, 0, 0, .1) 40%,
     color-mix(in srgb, color-mix(in srgb, var(--w1) 45%, #000) 82%, transparent) 100%) !important; }
+
+/* the white Ask chip floods with a deep shade of the icon's colour on hover, its words turning white (3:1 and up) */
+.ntp.pro.wisp .hm-act.pri { --flow: color-mix(in srgb, var(--w1) 55%, #000); --flow-fg: #fff; }
+.ntp.pro.wisp .hm-act.pri:hover, .ntp.pro.wisp .hm-act.pri:hover * { color: #fff !important; -webkit-text-fill-color: #fff !important; }
+/* the Recent / Read later switch stays neutral: the colour lives in the hero */
+.ntp.pro.wisp .hm-seg { background: var(--hover) !important; }

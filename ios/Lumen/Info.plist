@@ -18,6 +18,22 @@
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>Web site URL</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>http</string>
+				<string>https</string>
+			</array>
+		</dict>
+	</array>
+	<key>LumenDefaultBrowserReady</key>
+	<false/>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -33,7 +49,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>A website you are visiting wants to use the camera. Lumen only shares it when you allow it.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>A website you are visiting wants to use the microphone. Lumen only shares it when you allow it.</string>
+	<string>Lumen uses the microphone when you tap the mic to search by voice, and when a website you allow asks for it. Nothing is recorded or kept.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Lumen turns what you say into a search when you tap the mic. It runs on your device when it can, and nothing is kept.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Lumen saves an image to your photos only when you choose Save to Photos.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

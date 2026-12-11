@@ -14,6 +14,10 @@ struct LumenApp: App {
         _settings = StateObject(wrappedValue: s)
         _library = StateObject(wrappedValue: l)
         _browser = StateObject(wrappedValue: BrowserStore(library: l, settings: s))
+        // Tips: finish every transaction, also ones that complete while Lumen is closed (Ask to Buy).
+        TipJar.shared.listenForTransactions()
+        // Lumen AI stays free for good for anyone who already has a key (1.1) or uses it.
+        AIEntitlement.shared.check { Keychain.read() != nil }
     }
 
     var body: some Scene {
@@ -25,10 +29,19 @@ struct LumenApp: App {
                 .environmentObject(chrome)
                 .environmentObject(DownloadManager.shared)
                 .environmentObject(ContentBlocker.shared)
-                .preferredColorScheme(settings.appearance.colorScheme)
+                .preferredColorScheme(chrome.onStartPage ? .dark : settings.appearance.colorScheme)
                 .tint(Maison.accent)
+                // Links from other apps once Lumen is the default browser: each opens in a new tab.
+                .onOpenURL { url in
+                    guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return }
+                    chrome.sheet = nil
+                    browser.newTab(url: url, isPrivate: false)
+                }
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .active, !AIEntitlement.shared.legacyFree {
+                AIEntitlement.shared.check { Keychain.read() != nil }
+            }
             if phase == .background {
                 browser.save()
                 library.flush()
@@ -119,6 +132,9 @@ final class SettingsStore: ObservableObject {
     @Published var searchSuggestions: Bool { didSet { d.set(searchSuggestions, forKey: "searchSuggestions") } }
     @Published var readerSize: Double { didSet { d.set(readerSize, forKey: "readerSize") } }
     @Published var aiEnabled: Bool { didSet { d.set(aiEnabled, forKey: "aiEnabled") } }
+    @Published var startLayout: StartLayout { didSet { d.set(startLayout.rawValue, forKey: "startLayout") } }
+    @Published var wallpaper: Wallpaper { didSet { d.set(wallpaper.rawValue, forKey: "wallpaper") } }
+    @Published var defaultPromptDone: Bool { didSet { d.set(defaultPromptDone, forKey: "defaultPromptDone") } }
 
     init() {
         engine = SearchEngine(rawValue: d.string(forKey: "engine") ?? "") ?? .google
@@ -128,5 +144,8 @@ final class SettingsStore: ObservableObject {
         let size = d.double(forKey: "readerSize")
         readerSize = size == 0 ? 20 : min(max(size, 15), 30)
         aiEnabled = d.object(forKey: "aiEnabled") as? Bool ?? true
+        startLayout = StartLayout(rawValue: d.string(forKey: "startLayout") ?? "") ?? .cards
+        wallpaper = Wallpaper(rawValue: d.string(forKey: "wallpaper") ?? "") ?? .lake
+        defaultPromptDone = d.bool(forKey: "defaultPromptDone")
     }
 }

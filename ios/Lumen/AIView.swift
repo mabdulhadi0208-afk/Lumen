@@ -16,6 +16,8 @@ struct AIView: View {
     @FocusState private var focused: Bool
 
     private var hasKey: Bool { Keychain.read() != nil }
+    /// Opened from the start page: no page to read, so it is a plain question.
+    private var general: Bool { tab.isNewTab }
 
     var body: some View {
         NavigationStack {
@@ -55,11 +57,12 @@ struct AIView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(tab.displayTitle)
+            Text(general ? "Ask anything" : tab.displayTitle)
                 .font(Maison.serif(30, relativeTo: .title))
                 .foregroundStyle(Maison.text)
                 .lineLimit(3)
-            Text("Answers come from Claude, using your Anthropic API key. The text of this page is sent to Anthropic only when you ask.")
+            Text(general ? "Answers come from Claude, using your Anthropic API key. Your question is sent to Anthropic only when you ask."
+                 : "Answers come from Claude, using your Anthropic API key. The text of this page is sent to Anthropic only when you ask.")
                 .font(Maison.ui(13, relativeTo: .footnote))
                 .foregroundStyle(Maison.muted)
         }
@@ -85,7 +88,8 @@ struct AIView: View {
     private var starters: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionCaption(text: "Try")
-            ForEach(["Summarize this page", "What are the key points?", "Explain it simply"], id: \.self) { s in
+            ForEach(general ? ["Plan a weekend away", "Explain something simply", "Help me write a short note"]
+                            : ["Summarize this page", "What are the key points?", "Explain it simply"], id: \.self) { s in
                 Button { ask(s) } label: {
                     HStack {
                         Text(s).font(Maison.ui(15, .medium)).foregroundStyle(Maison.text)
@@ -111,7 +115,7 @@ struct AIView: View {
             if a.isEmpty && live {
                 HStack(spacing: 8) {
                     ProgressView().tint(Maison.accent)
-                    Text("Reading the page").font(Maison.ui(14)).foregroundStyle(Maison.muted)
+                    Text(general ? "Thinking" : "Reading the page").font(Maison.ui(14)).foregroundStyle(Maison.muted)
                 }
             } else {
                 Text(a)
@@ -126,7 +130,7 @@ struct AIView: View {
 
     private var composer: some View {
         HStack(spacing: 10) {
-            TextField("", text: $question, prompt: Text("Ask about this page").foregroundStyle(Maison.muted), axis: .vertical)
+            TextField("", text: $question, prompt: Text(general ? "Ask Lumen AI" : "Ask about this page").foregroundStyle(Maison.muted), axis: .vertical)
                 .font(Maison.ui(16))
                 .lineLimit(1...4)
                 .focused($focused)
@@ -157,6 +161,7 @@ struct AIView: View {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty, asking == nil else { return }
         guard let key = Keychain.read() else { error = LumenAI.AIError.noKey.errorDescription; return }
+        AIEntitlement.shared.grant()
         question = ""
         error = nil
         answer = ""
@@ -164,7 +169,7 @@ struct AIView: View {
         Haptics.tap()
         let history = turns
         task = Task { @MainActor in
-            if pageText == nil { pageText = await readPage() }
+            if pageText == nil { pageText = general ? "" : await readPage() }
             let prompt = LumenAI.prompt(title: tab.displayTitle, url: tab.url?.absoluteString ?? "",
                                         pageText: pageText ?? "", history: history, question: q)
             do {

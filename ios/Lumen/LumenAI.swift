@@ -71,7 +71,9 @@ enum LumenAI {
             text = String(text.prefix(pageLimit))
             note = "\n(The page is long; only its first part is included.)"
         }
-        var s = "<page title=\"\(title)\" url=\"\(url)\">\n\(text)\n</page>\(note)\n\n"
+        var s = url.isEmpty && text.isEmpty
+            ? "(No web page is open: this question comes from the start page. Answer from general knowledge.)\n\n"
+            : "<page title=\"\(title)\" url=\"\(url)\">\n\(text)\n</page>\(note)\n\n"
         for t in history {
             s += "Earlier question: \(t.question)\nYour earlier answer: \(t.answer)\n\n"
         }

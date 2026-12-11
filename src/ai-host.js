@@ -5,6 +5,7 @@ const { ipcMain, clipboard } = require('electron')
 const AI = require('./ai')
 const D = require('./data')
 const Translate = require('./translate')
+const HistAsk = require('./histask')
 
 let ctx = { log: () => {}, winForWc: () => null }
 function init(c) {
@@ -77,6 +78,11 @@ async function docsFor(w, req) {
     const pages = await Promise.all(ids.map(id => readTab(w.tabs.get(id), per).then(p => ({ tabId: id, page: p })).catch(() => null)))
     v.docs = pages.filter(x => x && !x.page.internal && (x.page.text || x.page.url))
       .map(x => ({ tabId: x.tabId, page: { ...x.page, text: x.page.text || `(This tab is asleep. Only its title and address are known.)` } }))
+  } else if (req.ctx === 'history') {
+    // Ask your history: the pages in local history that fit the question, as one document (built here, on this device)
+    const h = HistAsk.fromData(D, String(req.text || ''))
+    v.docs = [{ tabId: null, page: { title: 'Your browsing history', url: 'lumen://history', text: h.text } }]
+    v.hits = h.hits.length
   } else if (req.ctx === 'page') {
     const t = w.tabs.get(req.tabId)
     const p = t ? await readTab(t) : null
@@ -99,6 +105,7 @@ const PROMPTS = {
   improve: s => `Improve this text: make it clearer, smoother and more natural while keeping the author's meaning, voice and language.\n\n<text>\n${clip(s, 8000)}\n</text>`,
   shorten: s => `Make this text noticeably shorter while keeping everything important, the author's voice and language.\n\n<text>\n${clip(s, 8000)}\n</text>`,
   grammar: s => `Fix the spelling, grammar and punctuation of this text. Change nothing else, and keep its language.\n\n<text>\n${clip(s, 8000)}\n</text>`,
+  history: s => HistAsk.PROMPT(s),
   tabs: s => s ? clip(s, 8000) : 'Give me an overview of my open tabs: one line on what each is about, then what they have in common, how they differ, and anything I should look at first.',
 }
 // answers that replace the user's own text: no chat around them, no documents
@@ -324,4 +331,4 @@ async function ui(w, action, a) {
   }
 }
 
-module.exports = { init, ui, tabClosed, readTab, __runs: runs, __plans: plans, __convDocs: convDocs, PROMPTS }
+module.exports = { init, ui, tabClosed, readTab, __docsFor: docsFor, __runs: runs, __plans: plans, __convDocs: convDocs, PROMPTS }

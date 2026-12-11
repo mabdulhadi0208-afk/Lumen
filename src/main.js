@@ -21,6 +21,8 @@ const Groups = require('./groups')
 const Nova = require('./nova')
 const LiveUI = require('./liveui')     // 4.7.0: live UI updates (ui/ and pages/ between releases)
 const BgSound = require('./bgsound')   // 4.6.14: sound only from the tab you are on
+const Spaces = require('./spaces').create(D)   // named tab sets, each with its own colour
+const Handoff = require('./handoff')           // the tabs open on your other devices (iCloud, plain JSON)
 const { Store: WStore } = require('./store')
 let wallpaperStore
 app.whenReady().then(() => { wallpaperStore = new WStore('wallpaper', { image: '' }) })
@@ -969,6 +971,58 @@ D.onHistory(op => {
 let bmRev = 0
 D.bookmarks.onChange(() => { bmRev++; for (const w of windows) w.pushStateSoon() })
 
+// the main window to open things in: the last focused normal window (never a little window)
+function mainWindow(incognito = false) {
+  const f = BaseWindow.getFocusedWindow()
+  const ok = x => !x.little && !x.win.isDestroyed() && !!x.incognito === !!incognito
+  return windows.find(x => x.win === f && ok(x)) || [...windows].reverse().find(ok) || createWindow({ incognito })
+}
+
+// ---------------------------------------------------------------- memory freed by resting tabs
+// When a tab goes to sleep its page's process memory (shared fairly between the tabs in that process) is counted, and
+// the running total is kept: "Wisp freed 1.2 GB by resting tabs". A tab whose process cannot be read counts a
+// typical page (80 MB).
+const MemSaved = {
+  add(bytes) { const b = Math.max(0, Math.round(+bytes || 0)); if (!b) return 0; const m = MemSaved.raw(); D.settings.set({ memFreed: { bytes: m.bytes + b, tabs: m.tabs + 1, since: m.since || Date.now() } }); return b },
+  raw() { const m = D.settings.get('memFreed'); return m && typeof m === 'object' ? { bytes: +m.bytes || 0, tabs: +m.tabs || 0, since: +m.since || 0 } : { bytes: 0, tabs: 0, since: 0 } },
+  total() { return MemSaved.raw().bytes },
+  label(b = MemSaved.total()) { if (b < 1e6) return ''; return b >= 1e9 ? (b / 1e9).toFixed(1).replace(/\.0$/, '') + ' GB' : Math.round(b / 1e6) + ' MB' },
+}
+function memOfTab(w, t) {
+  try {
+    const wc = t.view && t.view.webContents; if (!wc || wc.isDestroyed()) return 0
+    const pid = wc.getOSProcessId(); if (!pid) return 80e6
+    const m = app.getAppMetrics().find(x => x.pid === pid)
+    const kb = m && m.memory ? (m.memory.privateBytes || m.memory.workingSetSize || 0) : 0
+    if (!kb) return 80e6
+    let share = 0
+    for (const x of windows) for (const o of x.tabs.values()) { try { if (o.view && !o.view.webContents.isDestroyed() && o.view.webContents.getOSProcessId() === pid) share++ } catch {} }
+    return kb * 1024 / Math.max(1, share)
+  } catch { return 80e6 }
+}
+
+// ---------------------------------------------------------------- little windows
+// A link opened from another app opens in a small floating Wisp window (about 900 x 640, centred on the screen you
+// are on) with a minimal toolbar: the site and an Open in Wisp button that moves it into your main window.
+function openLittle(url) {
+  let wa = { x: 0, y: 0, width: 1280, height: 800 }
+  try { wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea } catch {}
+  const width = Math.min(900, wa.width - 40), height = Math.min(640, wa.height - 40)
+  const w = createWindow({ urls: [url], little: true, bounds: { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) } })
+  w.win.show(); w.win.focus()
+  return w
+}
+function littleToMain(w) {
+  if (!w || !w.little) return null
+  const t = w.active(); if (!t) return null
+  const url = (t.view && !t.view.webContents.isDestroyed() ? t.view.webContents.getURL() : t.url) || t.url
+  const m = mainWindow(w.incognito)
+  const n = m.createTab(url, { active: true })
+  m.win.show(); m.win.focus()
+  w.win.close()
+  return n
+}
+
 function lastFocused() {
   const f = BaseWindow.getFocusedWindow()
   return windows.find(w => w.win === f) || windows[windows.length - 1] || null
@@ -1087,15 +1141,18 @@ async function liveApply() {
 }
 
 class BrowserWin {
-  constructor({ incognito = false, bounds } = {}) {
+  constructor({ incognito = false, bounds, little = false } = {}) {
     this.incognito = incognito
+    // a little window: a link opened from another app, in a small floating window with a minimal toolbar
+    this.little = !!little
     this.ses = incognito ? setupSession(session.fromPartition('lumen-incognito-' + (++incognitoSeq)), { incognito: true }) : mainSession
     const b = bounds || { width: 1360, height: 860 }
     this.win = new BaseWindow({
       ...b, minWidth: 520, minHeight: 380, show: false,
       title: incognito ? 'Wisp Private' : 'Wisp',
       titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
-      trafficLightPosition: { x: 16, y: 18 },
+      trafficLightPosition: little ? { x: 14, y: 14 } : { x: 16, y: 18 },
+      ...(little ? { minWidth: 420, minHeight: 300 } : {}),
       // solid window: macOS vibrancy behind WebContentsViews breaks video layers (YouTube showed a blank player)
       // 4.6.13: no arrival screen after an update any more (the owner removed the intro): always the normal background
       backgroundColor: winBg(incognito),
@@ -1107,6 +1164,10 @@ class BrowserWin {
     this.order = []
     this.activeId = null
     this.splitId = null
+    this.splitRatio = 0.5   // the left page's share of the width in Split View (the divider is draggable)
+    this.splitFlip = false  // Swap Sides
+    this.spaceId = Spaces.first().id
+    this.spaceLast = new Map()   // space id -> the tab last in front there
     this.rect = { x: 256, y: 8, width: b.width - 264, height: b.height - 16 }
     this.overlay = false
     this.fullscreenTab = false
@@ -1132,7 +1193,7 @@ class BrowserWin {
       saveSessionNow()
       // 4.4.15: a closed window can come back, every tab in its place (Reopen Closed Tab, or Reopen Closed Window)
       try {
-        if (quitting || this.incognito) return
+        if (quitting || this.incognito || this.little) return
         const st = windowState(this), real = st.tabs.filter(t => t.url && !/^lumen:\/\/newtab/.test(t.url))
         if (!real.length) return
         const last = closedTabs[closedTabs.length - 1]
@@ -1170,7 +1231,7 @@ class BrowserWin {
   loadChrome(root) {
     this.uiRoot = root
     const wc = this.ui.webContents
-    const q = { query: { incognito: this.incognito ? '1' : '0', platform: process.platform } }
+    const q = { query: { incognito: this.incognito ? '1' : '0', platform: process.platform, ...(this.little ? { little: '1' } : {}) } }
     // a chrome loaded again (a retry, or the built-in UI after a bundle failed) gets the whole state once it is up
     // (4.7.5: and what it is only told when it changes: full screen and Focus mode)
     if ((this._chromeLoads = (this._chromeLoads || 0) + 1) > 1) wc.once('did-finish-load', () => { this._lastState = null; setTimeout(() => { if (this.win.isDestroyed()) return; this.pushState(); if (this.win.isFullScreen()) this.send('fullscreen', true); if (this.focusMode) this.send('focus-mode', true) }, 60) })
@@ -1207,11 +1268,13 @@ class BrowserWin {
   active() { return this.tabs.get(this.activeId) }
   tabByWc(id) { return [...this.tabs.values()].find(t => t.view && !t.view.webContents.isDestroyed() && t.view.webContents.id === id) }
 
-  createTab(url = 'lumen://newtab', { active = true, pinned = false, index = null, title = '', favicon = '', asleep = false, openerId = null } = {}) {
+  createTab(url = 'lumen://newtab', { active = true, pinned = false, index = null, title = '', favicon = '', asleep = false, openerId = null, space = null } = {}) {
+    // a little window holds its one page: anything else it opens goes to a main window
+    if (this.little && this.order.length) { const m = mainWindow(this.incognito); const n = m.createTab(url, { active }); m.win.show(); if (active) m.win.focus(); return n }
     // a New Tab takes the preloaded one when it is ready: the page is already drawn, so it shows at once
     const sp = url === 'lumen://newtab' && !asleep ? this.takeSpare() : !asleep && SET_SPARE_URL.test(url) ? this.takeSetSpare() : null
     const t = sp || { url, title: title || '', favicon, loading: false, audible: false, muted: false, asleep: false, crashed: false, view: null, zoom: 0, canBack: false, canForward: false }
-    Object.assign(t, { id: ++tabSeq, pinned, lastActive: Date.now(), opener: openerId })
+    Object.assign(t, { id: ++tabSeq, pinned, lastActive: Date.now(), opener: openerId, space: space && Spaces.has(space) ? space : this.spaceId })
     if (sp) { delete t.spare; if (title) t.title = title }
     // Reload Every: setting it starts the reload clock (which stops by itself once no tab uses it)
     let re = 0
@@ -1219,7 +1282,7 @@ class BrowserWin {
     this.tabs.set(t.id, t)
     let idx = index
     if (idx == null) {
-      if (openerId && this.order.includes(openerId)) {
+      if (openerId && this.order.includes(openerId) && this.tabs.get(openerId).space === t.space) {
         idx = this.order.indexOf(openerId) + 1
         while (idx < this.order.length && this.tabs.get(this.order[idx]).opener === openerId) idx++
       } else idx = this.order.length
@@ -1431,7 +1494,11 @@ class BrowserWin {
     wc.on('unresponsive', () => { t.hung = true; upd() })
     wc.on('responsive', () => { t.hung = false; upd() })
     wc.on('audio-state-changed', e => { t.audible = e.audible; upd(); if (e.audible) this.bgStarted(t) })
-    wc.on('media-started-playing', () => { t.playing = true; t.mediaAt = Date.now(); upd(); this.bgStarted(t) })
+    wc.on('media-started-playing', () => {
+      t.playing = true; t.mediaAt = Date.now(); upd(); this.bgStarted(t)
+      // is it a video (for the Picture in Picture button in the address bar), in any frame
+      BgSound.runAll(wc, `[...document.querySelectorAll('video')].some(v => !v.paused && v.readyState > 1 && v.videoWidth > 0 && !v.disablePictureInPicture)`).then(r => { const v = r.some(x => x === true); if (v !== !!t.video) { t.video = v; upd() } }, () => {})
+    })
     wc.on('media-paused', () => { t.playing = false; t.mediaAt = Date.now(); upd() })
     wc.on('update-target-url', (e, url) => { if (this.activeId === t.id) this.hoverURL(url) })
     wc.on('found-in-page', (e, r) => this.send('find-result', { active: r.activeMatchOrdinal, total: r.matches }))
@@ -1503,6 +1570,7 @@ class BrowserWin {
     if (!t.view || t.id === this.activeId || t.id === this.splitId || t.audible) return
     const wc = t.view.webContents
     t.url = wc.getURL() || t.url; t.title = wc.getTitle() || t.title
+    MemSaved.add(memOfTab(this, t))
     this.destroyView(t); t.asleep = true
     this.pushStateSoon()
   }
@@ -1515,6 +1583,9 @@ class BrowserWin {
       prev.pipTry = prev.view.webContents.executeJavaScript(`(() => { const v = [...document.querySelectorAll('video')].find(v => !v.paused && v.readyState > 2 && !v.disablePictureInPicture); if (v && !document.pictureInPictureElement) return v.requestPictureInPicture().then(() => true, () => false); return false })()`, true).catch(() => {})
     }
     t.everShown = true
+    // a tab from another space brings its space forward
+    if (t.space !== this.spaceId) { this.spaceId = t.space; if (this.splitId && (this.tabs.get(this.splitId) || {}).space !== t.space) this.splitId = null }
+    this.spaceLast.set(t.space, id)
     const fresh = t.adopted; t.adopted = false   // a just-taken New Tab: nothing to undo in it, and the rest can wait a frame
     if (t.view && !t.asleep && !fresh) t.view.webContents.executeJavaScript('document.pictureInPictureElement && document.exitPictureInPicture()', true).catch(() => {})
     if (this.splitId) {
@@ -1606,8 +1677,9 @@ class BrowserWin {
       const split = this.splitId && this.tabs.get(this.splitId)
       if (split && split.id !== a.id) {
         if (!split.view) this.makeView(split)
-        const gap = 8, half = Math.floor((r.width - gap) / 2)
-        const left = this.order.indexOf(a.id) < this.order.indexOf(split.id) ? a : split
+        const gap = 8, ratio = Math.max(0.2, Math.min(0.8, this.splitRatio || 0.5)), half = Math.floor((r.width - gap) * ratio)
+        const first = this.order.indexOf(a.id) < this.order.indexOf(split.id) ? a : split
+        const left = this.splitFlip ? (first === a ? split : a) : first
         const right = left === a ? split : a
         left.view.setBorderRadius(10); right.view.setBorderRadius(10)
         left.view.setBounds({ x: r.x, y: r.y, width: half, height: r.height })
@@ -1725,16 +1797,19 @@ class BrowserWin {
     if (!closingBatch) refreshClosedMenu()
     if (/^https?:/.test(url || '')) spareChanged()
     AIHost.tabClosed(this, id); Agent.tabClosed(id)
-    const idx = this.order.indexOf(id)
+    const idx = this.order.indexOf(id), vidx = this.visibleOrder().indexOf(id)
     this.order.splice(idx, 1)
     this.tabs.delete(id)
     if (this.splitId === id) this.splitId = null
     if (this.activeId === id) {
       this.activeId = null
-      const opener = t.opener && this.tabs.has(t.opener) ? t.opener : null
-      const next = opener || this.order[Math.min(idx, this.order.length - 1)]
+      const opener = t.opener && this.tabs.has(t.opener) && this.tabs.get(t.opener).space === this.spaceId ? t.opener : null
+      const vis = this.visibleOrder()
+      const next = opener || vis[Math.min(Math.max(0, vidx), vis.length - 1)]
       if (this.splitId) { const s = this.splitId; this.splitId = null; this.activate(s) }
       else if (next) this.activate(next)
+      // the last tab of this space closed while other spaces still have tabs: the space stays, with a New Tab
+      else if (this.order.length) this.createTab('lumen://newtab')
     }
     this.destroyView(t)
     thumbQueue.delete(t); t.thumbImg = null
@@ -1743,11 +1818,14 @@ class BrowserWin {
     this.pushState(); saveSession()
   }
 
+  // toIndex is a place among the tabs of the space on screen (what the tab strip shows)
   moveTab(id, toIndex) {
     const i = this.order.indexOf(id)
     if (i < 0) return
+    const vis = this.visibleOrder().filter(x => x !== id), k = Math.max(0, Math.min(toIndex, vis.length))
     this.order.splice(i, 1)
-    this.order.splice(Math.max(0, Math.min(toIndex, this.order.length)), 0, id)
+    const at = k < vis.length ? this.order.indexOf(vis[k]) : vis.length ? this.order.indexOf(vis[vis.length - 1]) + 1 : this.order.length
+    this.order.splice(at, 0, id)
     // a moved tab joins the group it lands inside, and leaves its group when dropped outside it
     const t = this.tabs.get(id), j = this.order.indexOf(id)
     const prev = this.tabs.get(this.order[j - 1]), next = this.tabs.get(this.order[j + 1])
@@ -1800,6 +1878,36 @@ class BrowserWin {
   ungroup(id) { for (const t of this.tabs.values()) if (!id || t.group === id) t.group = null; if (id) this.groups.delete(id); else this.groups.clear(); this.pushState(); saveSession() }
   closeGroup(id) { for (const t of [...this.tabs.values()]) if (t.group === id) this.closeTab(t.id); this.groups.delete(id) }
 
+  // ---- Spaces
+  visibleOrder() { return this.order.filter(i => { const t = this.tabs.get(i); return t && t.space === this.spaceId }) }
+  switchSpace(id) {
+    if (!Spaces.has(id) || this.little) return false
+    if (id === this.spaceId && this.active() && this.active().space === id) return true
+    this.spaceId = id
+    const vis = this.visibleOrder()
+    const last = this.spaceLast.get(id)
+    const pick = vis.includes(last) ? last : vis.slice().sort((a, b) => (this.tabs.get(b).lastActive || 0) - (this.tabs.get(a).lastActive || 0))[0]
+    if (this.splitId && !vis.includes(this.splitId)) this.splitId = null
+    if (pick) this.activate(pick); else this.createTab('lumen://newtab')
+    saveSession()
+    return true
+  }
+  moveToSpace(tabId, spaceId) {
+    const t = this.tabs.get(tabId); if (!t || !Spaces.has(spaceId) || t.space === spaceId) return false
+    const wasActive = tabId === this.activeId
+    if (tabId === this.splitId || (wasActive && this.splitId)) this.splitId = null
+    t.space = spaceId; t.group = null; this.pruneGroups()
+    // it leaves the end of the space it goes to's list
+    const i = this.order.indexOf(tabId); this.order.splice(i, 1); this.order.push(tabId)
+    if (wasActive) {
+      const vis = this.visibleOrder()
+      const next = vis.slice().sort((a, b) => (this.tabs.get(b).lastActive || 0) - (this.tabs.get(a).lastActive || 0))[0]
+      if (next) this.activate(next); else this.createTab('lumen://newtab')
+    } else { this.layout(); this.pushState() }
+    saveSession()
+    return true
+  }
+
   zoom(id, delta) {
     const t = this.tabs.get(id); if (!t || !t.view) return
     const wc = t.view.webContents
@@ -1814,11 +1922,16 @@ class BrowserWin {
     const a = this.active()
     const awc = a && a.view && a.view.webContents
     return {
-      tabs: this.order.map(id => {
+      tabs: this.visibleOrder().map(id => {
         const t = this.tabs.get(id)
         return { id: t.id, title: t.title, url: t.url, favicon: t.favicon, pinned: t.pinned, loading: t.loading, audible: t.audible, muted: t.muted, asleep: t.asleep, crashed: t.crashed, hung: !!t.hung, playing: !!t.playing, mediaAt: t.mediaAt || 0, group: t.group || null, bgPaused: !!(t.bgPaused && t.bgAway), bgMuted: !!(t.autoMuted && t.bgAway), keepBg: !!t.keepBg }
       }),
       activeId: this.activeId, splitId: this.splitId, incognito: this.incognito, groups: [...this.groups.values()],
+      splitRatio: this.splitRatio, splitFlip: this.splitFlip, splitLeft: this.splitLeftId(),
+      spaces: this.little || this.incognito ? [] : Spaces.list().map(sp => ({ ...sp, icon: Spaces.icon(sp.id, D.settings.get('appIcon')), n: [...this.tabs.values()].filter(x => x.space === sp.id).length })),
+      spaceId: this.spaceId, spaceAccent: this.incognito ? '' : Spaces.accent(this.spaceId), little: this.little,
+      pip: !!(a && a.playing && a.video && /^https?:/.test(a.url || '')),
+      memFreed: MemSaved.total(),
       canBack: !!(awc && awc.navigationHistory.canGoBack()), canForward: !!(awc && awc.navigationHistory.canGoForward()),
       winFull: this.win.isFullScreen(), url: a ? a.url : '', zoom: a ? Math.round(Math.pow(1.2, a.zoom || 0) * 100) : 100,
       bookmarked: a ? D.isBookmarked(a.url) : false,
@@ -1946,10 +2059,15 @@ class BrowserWin {
     // Ctrl+Tab cycling (menu accelerators can't capture these reliably)
     if (input.control && input.key === 'Tab') {
       e.preventDefault(); this.cycle(input.shift ? -1 : 1)
+    } else if (input.control && input.alt && !input.shift && !input.meta && /^Digit[1-9]$/.test(input.code || '')) {
+      // Ctrl Option 1 to 9: the spaces, in order
+      e.preventDefault()
+      const sp = Spaces.list()[+input.code.slice(5) - 1]
+      if (sp) this.switchSpace(sp.id)
     } else if (mod && !input.shift && !input.alt && /^[1-9]$/.test(input.key)) {
       e.preventDefault()
-      const n = parseInt(input.key)
-      const id = n === 9 ? this.order[this.order.length - 1] : this.order[n - 1]
+      const n = parseInt(input.key), vis = this.visibleOrder()
+      const id = n === 9 ? vis[vis.length - 1] : vis[n - 1]
       if (id) this.activate(id)
     } else if (mod && !input.shift && !input.alt && (input.key === 't' || input.key === 'T')) {
       // Cmd T is handled right here, before the key goes anywhere else: the New Tab is on screen in the next frame
@@ -1959,17 +2077,26 @@ class BrowserWin {
     }
   }
   cycle(dir) {
-    if (!this.order.length) return
-    const i = this.order.indexOf(this.activeId)
-    this.activate(this.order[(i + dir + this.order.length) % this.order.length])
+    const vis = this.visibleOrder()
+    if (!vis.length) return
+    const i = vis.indexOf(this.activeId)
+    this.activate(vis[(i + dir + vis.length) % vis.length])
+  }
+  // Split View: the tab on the left (by tab order, or the other one after Swap Sides)
+  splitLeftId() {
+    const a = this.active(), s = this.splitId && this.tabs.get(this.splitId)
+    if (!a || !s || s.id === a.id) return null
+    const first = this.order.indexOf(a.id) < this.order.indexOf(s.id) ? a : s
+    return (this.splitFlip ? (first === a ? s : a) : first).id
   }
 }
 
-function createWindow({ urls = null, incognito = false, restore = null, bounds } = {}) {
-  const w = new BrowserWin({ incognito, bounds })
+function createWindow({ urls = null, incognito = false, restore = null, bounds, little = false } = {}) {
+  const w = new BrowserWin({ incognito, bounds, little })
   if (restore && restore.tabs && restore.tabs.length) {
     for (const g of restore.groups || []) { w.groups.set(g.id, { ...g }); const n = parseInt(String(g.id).slice(1)) || 0; if (n > w.groupSeq) w.groupSeq = n }
-    restore.tabs.forEach((t, i) => { const x = w.createTab(t.url, { active: false, pinned: t.pinned, title: t.title, favicon: t.favicon, asleep: i !== restore.active }); if (t.group && w.groups.has(t.group)) x.group = t.group })
+    if (restore.space && Spaces.has(restore.space)) w.spaceId = restore.space
+    restore.tabs.forEach((t, i) => { const x = w.createTab(t.url, { active: false, pinned: t.pinned, title: t.title, favicon: t.favicon, asleep: i !== restore.active, space: t.space }); if (t.group && w.groups.has(t.group)) x.group = t.group })
     w.pruneGroups()
     w.activate(w.order[Math.min(restore.active || 0, w.order.length - 1)])
   } else {
@@ -1981,18 +2108,19 @@ function createWindow({ urls = null, incognito = false, restore = null, bounds }
 
 // ---------------------------------------------------------------- session save / restore
 let saveTimer
-function saveSession() { clearTimeout(saveTimer); saveTimer = setTimeout(saveSessionNow, 1000) }
+function saveSession() { clearTimeout(saveTimer); saveTimer = setTimeout(saveSessionNow, 1000); Handoff.soon() }
 // one window as the session keeps it: where it was, its groups and its tabs (also used to reopen a closed window)
 const windowState = w => ({
   bounds: w.win.getBounds(),
   active: Math.max(0, w.order.indexOf(w.activeId)),
+  space: w.spaceId,
   groups: [...w.groups.values()],
-  tabs: w.order.map(id => { const t = w.tabs.get(id); return { url: crashedOrigin((t.view && !t.view.webContents.isDestroyed() ? t.view.webContents.getURL() : t.url) || t.url), title: t.title, pinned: t.pinned, favicon: t.favicon, group: t.group || null } }),
+  tabs: w.order.map(id => { const t = w.tabs.get(id); return { url: crashedOrigin((t.view && !t.view.webContents.isDestroyed() ? t.view.webContents.getURL() : t.url) || t.url), title: t.title, pinned: t.pinned, favicon: t.favicon, group: t.group || null, space: t.space } }),
 })
 function saveSessionNow() {
   clearTimeout(saveTimer)
   const data = {
-    windows: windows.filter(w => !w.incognito && !w.win.isDestroyed()).map(windowState),
+    windows: windows.filter(w => !w.incognito && !w.little && !w.win.isDestroyed()).map(windowState),
   }
   // once the last window has closed (the normal way to quit on Windows) keep the tabs it saved on close
   if (data.windows.length || (quitting && windows.length)) D.session.replace(data)
@@ -2099,7 +2227,7 @@ function separateAppsCheck() {
   if (!had) { D.settings.set({ separateAppsShown: false }); return }
   let tries = 0
   const wait = () => {
-    const w = windows.find(x => !x.incognito && !x.win.isDestroyed())
+    const w = windows.find(x => !x.incognito && !x.little && !x.win.isDestroyed())
     // never over a sheet or menu of the chrome, and only once a window is up; give up quietly after a few minutes
     if (!w || w.overlay || !w.win.isVisible()) { if (++tries < 120) setTimeout(wait, 1500); return }
     D.settings.set({ separateAppsShown: true }); D.settings.flush()   // stored first: a crash here never brings it back
@@ -2612,12 +2740,28 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'stopFind': if (wc) wc.stopFindInPage('clearSelection'); return
       case 'prompt': { const fn = pendingPrompts.get(a[0]); pendingPrompts.delete(a[0]); if (fn) fn(a[1]); return }
       case 'bookmark': { if (!t) return; if (D.isBookmarked(t.url)) D.removeBookmark(t.url); else D.addBookmark(t.url, t.title); w.pushState(); return }
-      case 'pin': { const x = w.tabs.get(a[0]); if (x) { x.pinned = !x.pinned; const others = w.order.filter(i => i !== x.id); const pinnedCount = others.filter(i => w.tabs.get(i).pinned).length; w.moveTab(x.id, x.pinned ? pinnedCount : pinnedCount) } return }
+      case 'pin': { const x = w.tabs.get(a[0]); if (x) { x.pinned = !x.pinned; const others = w.visibleOrder().filter(i => i !== x.id); const pinnedCount = others.filter(i => w.tabs.get(i).pinned).length; w.moveTab(x.id, x.pinned ? pinnedCount : pinnedCount) } return }
       // click the tab you are already on: the page glides back to the top (its main scroller, even inside web apps)
       case 'scrollTop': { const x = w.tabs.get(a[0]); if (!x || !x.view || x.view.webContents.isDestroyed()) return false; try { return !!(await x.view.webContents.executeJavaScriptInIsolatedWorld(1014, [{ code: SCROLL_TOP.replace('__STILL__', D.settings.get('motion') === 'off' ? 'true' : 'false') }])) } catch { return false } }
       case 'mute': { const x = w.tabs.get(a[0]); if (x && x.view) { x.muted = !x.muted; x.autoMuted = false; x.view.webContents.setAudioMuted(x.muted); w.pushState() } return }
-      case 'split': { if (a[0] && a[0] !== w.activeId) { w.splitId = a[0]; w.layout(); w.pushState() } return }
-      case 'unsplit': w.splitId = null; w.layout(); w.pushState(); return
+      case 'split': { const x = w.tabs.get(a[0]); if (x && x.id !== w.activeId) { if (x.space !== w.spaceId) { x.space = w.spaceId; x.group = null; w.pruneGroups() } w.splitId = x.id; w.splitRatio = 0.5; w.layout(); w.pushState() } return }
+      case 'unsplit': w.splitId = null; w.splitFlip = false; w.layout(); w.pushState(); return
+      // the divider between the two pages (the chrome sends where it is while you drag it; settle=true at the end)
+      case 'splitRatio': { const r = +a[0]; if (!w.splitId || !isFinite(r)) return; w.splitRatio = Math.max(0.2, Math.min(0.8, r)); w.layout(); if (a[1]) w.pushState(); return w.splitRatio }
+      case 'splitSwap': if (!w.splitId) return false; w.splitFlip = !w.splitFlip; w.layout(); w.pushState(); return true
+      // ---- Spaces
+      case 'spaceSwitch': return w.switchSpace(String(a[0] || ''))
+      case 'spaceNew': { const sp = Spaces.add(String(a[0] || ''), a[1]); if (!sp) { w.send('toast', `You can have up to ${Spaces.MAX} spaces`); return null } spacesChanged(); if (a[2] !== false) { w.switchSpace(sp.id); if (!a[0]) setTimeout(() => w.send('command', 'rename-space:' + sp.id), 250) } return sp.id }
+      case 'spaceRename': { const ok = Spaces.rename(String(a[0] || ''), a[1]); spacesChanged(); return ok }
+      case 'spaceColor': { const ok = Spaces.recolor(String(a[0] || ''), String(a[1] || '')); spacesChanged(); return ok }
+      case 'spaceMove': { const ok = Spaces.move(String(a[0] || ''), +a[1] || 0); spacesChanged(); return ok }
+      case 'spaceDelete': return deleteSpace(w, String(a[0] || ''))
+      case 'spaceMenu': return spaceMenu(w, String(a[0] || ''), a[1])
+      case 'tabToSpace': { const x = w.tabs.get(a[0] == null ? w.activeId : a[0]); if (!x) return false; let to = String(a[1] || ''); if (to === 'new') { const sp = Spaces.add('', null); if (!sp) return false; to = sp.id; spacesChanged() } const ok = w.moveToSpace(x.id, to); if (ok) w.send('toast', `Moved to ${(Spaces.get(to) || {}).name || 'space'}`); return ok }
+      // ---- little windows
+      case 'littleOpen': return !!littleToMain(w)
+      // ---- Handoff: the tabs open on your other devices
+      case 'remoteTabs': return w.incognito ? [] : Handoff.read()
       case 'tabMenu': return tabMenu(w, a[0])
       case 'liveUI': return { ...LiveUI.info(), window: LiveUI.isLive(w.uiRoot) ? path.basename(w.uiRoot) : '', fallback: !!w.uiFallback }
       case 'soundMenu': return soundMenu(w, a[0], a[1])
@@ -2677,7 +2821,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'savePage': return wc && savePage(wc)
       case 'reopenAt': return reopenAt(w, a[0])
       case 'closeDuplicates': { const urlOf = x => samePage(x.view ? x.view.webContents.getURL() : x.url); const seen = new Set(t ? [urlOf(t)] : []), dup = []; for (const id of [...w.order]) { if (id === w.activeId) continue; const x = w.tabs.get(id); const u = urlOf(x); if (seen.has(u) && !x.pinned) dup.push(id); else seen.add(u) } if (!dup.length) { w.send('toast', 'No duplicate tabs'); return 0 } return closeMany(w, dup, 'duplicates') }
-      case 'closeOthers': return closeMany(w, w.order.filter(id => id !== w.activeId && !w.tabs.get(id).pinned))
+      case 'closeOthers': return closeMany(w, w.visibleOrder().filter(id => id !== w.activeId && !w.tabs.get(id).pinned))
       // 4.6.1: every tab in every window, for Search Tabs (Cmd K, Shift Cmd L); a private window only sees itself
       case 'allTabs': return windows.filter(x => x.incognito === w.incognito).flatMap(x => x.order.map(id => x.tabs.get(id)).filter(Boolean).map(x2 => ({ id: x2.id, win: windows.indexOf(x), here: x === w, active: x.activeId === x2.id, title: x2.title || '', url: (x2.view && !x2.view.webContents.isDestroyed() ? x2.view.webContents.getURL() : x2.url) || '', favicon: x2.favicon || '', asleep: !!x2.asleep, audible: !!x2.audible, pinned: !!x2.pinned })))
       // 4.6.1: wake every sleeping tab in this window, or put every other tab to sleep (memory saver, now)
@@ -2830,20 +2974,54 @@ function updateMenu(w, at) {
 }
 // what the browser chrome's Update button shows: only a staged update that was not put off with Later
 function updateButton(s) { return { show: !!(s && s.status === 'ready' && s.staged && !s.hidden), version: String((s && s.latest) || '').replace(/^v/, '') } }
+// ---- Spaces: helpers for the chrome's switcher and menus
+function spacesChanged() {
+  // a space that went away: its tabs were moved already; every window shows a space that exists
+  for (const w of windows) { if (!Spaces.has(w.spaceId)) w.switchSpace(Spaces.first().id); w.pushState() }
+  saveSession()
+}
+function deleteSpace(w, id) {
+  const sp = Spaces.get(id); if (!sp) return false
+  const to = Spaces.remove(id); if (!to) { w.send('toast', 'Wisp needs at least one space'); return false }
+  let n = 0
+  for (const x of windows) { for (const t of x.tabs.values()) if (t.space === id) { t.space = to.id; t.group = null; n++ } x.pruneGroups(); if (x.spaceId === id) x.switchSpace(to.id) }
+  spacesChanged()
+  w.send('toast', n ? `Deleted ${sp.name}. Its ${n === 1 ? 'tab moved' : n + ' tabs moved'} to ${to.name}` : `Deleted ${sp.name}`)
+  return true
+}
+function spaceMenu(w, id, at) {
+  const sp = Spaces.get(id); if (!sp) return
+  const list = Spaces.list(), i = list.findIndex(x => x.id === id)
+  Nova.popupMenu(w, [
+    ...(w.spaceId !== id ? [{ label: `Switch to ${sp.name}`, click: () => w.switchSpace(id) }, { type: 'separator' }] : []),
+    { label: 'Rename...', click: () => w.send('command', 'rename-space:' + id) },
+    { label: 'Colour', submenu: [{ label: 'Match App Icon', type: 'radio', checked: !sp.color, click: () => { Spaces.recolor(id, ''); spacesChanged() } }, { type: 'separator' },
+      ...Spaces.COLORS.map(c => ({ label: Spaces.NAMES[c], type: 'radio', checked: sp.color === c, click: () => { Spaces.recolor(id, c); spacesChanged() } }))] },
+    { label: 'Move Left', enabled: i > 0, click: () => { Spaces.move(id, i - 1); spacesChanged() } },
+    { label: 'Move Right', enabled: i < list.length - 1, click: () => { Spaces.move(id, i + 1); spacesChanged() } },
+    { type: 'separator' },
+    { label: 'New Space', enabled: list.length < Spaces.MAX, click: () => { const n = Spaces.add('', null); if (n) { spacesChanged(); w.switchSpace(n.id); setTimeout(() => w.send('command', 'rename-space:' + n.id), 250) } } },
+    { label: 'Delete Space', enabled: list.length > 1, click: () => deleteSpace(w, id) },
+  ], { kind: 'space', ...(at && typeof at === 'object' ? { at } : {}) })
+}
+
 function tabMenu(w, id) {
   const t = w.tabs.get(id); if (!t) return
-  const others = w.order.filter(i => i !== id)
+  const others = w.visibleOrder().filter(i => i !== id)
+  const spaces = w.incognito || w.little ? [] : Spaces.list()
   Nova.popupMenu(w, [
     { label: 'New Tab Below', click: () => w.createTab('lumen://newtab', { index: w.order.indexOf(id) + 1 }) },
     { label: 'Duplicate', click: () => w.createTab(t.view ? t.view.webContents.getURL() : t.url, { index: w.order.indexOf(id) + 1 }) },
-    { label: t.pinned ? 'Unpin' : 'Pin', click: () => { t.pinned = !t.pinned; const pc = w.order.filter(i => i !== id && w.tabs.get(i).pinned).length; w.moveTab(id, pc) } },
+    { label: t.pinned ? 'Unpin' : 'Pin', click: () => { t.pinned = !t.pinned; const pc = w.visibleOrder().filter(i => i !== id && w.tabs.get(i).pinned).length; w.moveTab(id, pc) } },
     { label: t.muted ? 'Unmute' : 'Mute', enabled: !!t.view, click: () => { t.muted = !t.muted; t.view.webContents.setAudioMuted(t.muted); w.pushState() } },
     { label: 'Keep Playing in the Background', type: 'checkbox', checked: !!t.keepBg, click: () => bgKeep(w, t, !t.keepBg) },
-    { label: id === w.splitId || id === w.activeId && w.splitId ? 'Exit Split View' : 'Open in Split View', enabled: w.order.length > 1, click: () => {
-      if (w.splitId) { w.splitId = null; w.layout(); w.pushState(); return }
-      if (id === w.activeId) { const other = others[others.length - 1]; if (other) { w.splitId = other; w.layout(); w.pushState() } }
-      else { w.splitId = id; w.layout(); w.pushState() }
+    { label: id === w.splitId || id === w.activeId && w.splitId ? 'Exit Split View' : 'Open in Split View', enabled: others.length > 0, click: () => {
+      if (w.splitId) { w.splitId = null; w.splitFlip = false; w.layout(); w.pushState(); return }
+      if (id === w.activeId) { const other = others[others.length - 1]; if (other) { w.splitId = other; w.splitRatio = 0.5; w.layout(); w.pushState() } }
+      else { w.splitId = id; w.splitRatio = 0.5; w.layout(); w.pushState() }
     } },
+    ...((id === w.splitId || id === w.activeId) && w.splitId ? [{ label: 'Swap Sides', click: () => { w.splitFlip = !w.splitFlip; w.layout(); w.pushState() } }] : []),
+    ...(spaces.length ? [{ label: 'Move to Space', submenu: [...spaces.filter(sp => sp.id !== t.space).map(sp => ({ label: sp.name, click: () => { if (w.moveToSpace(id, sp.id)) w.send('toast', `Moved to ${sp.name}`) } })), ...(spaces.length > 1 ? [{ type: 'separator' }] : []), { label: 'New Space', enabled: spaces.length < Spaces.MAX, click: () => { const sp = Spaces.add('', null); if (sp) { spacesChanged(); w.moveToSpace(id, sp.id); w.send('toast', `Moved to ${sp.name}`) } } }] }] : []),
     { type: 'separator' },
     ...(t.pinned ? [] : [
       { label: 'Add to New Group', click: () => w.newGroup([id]) },
@@ -2861,8 +3039,8 @@ function tabMenu(w, id) {
     { type: 'separator' },
     { label: 'Close Tab', click: () => w.closeTab(id, { undo: true }) },
     { label: 'Close Other Tabs', enabled: others.length > 0, click: () => closeMany(w, others.filter(i => !w.tabs.get(i).pinned)) },
-    { label: D.settings.get('tabLayout') === 'top' ? 'Close Tabs to the Left' : 'Close Tabs Above', click: () => closeMany(w, w.order.slice(0, w.order.indexOf(id)).filter(i => !w.tabs.get(i).pinned)) },
-    { label: D.settings.get('tabLayout') === 'top' ? 'Close Tabs to the Right' : 'Close Tabs Below', click: () => closeMany(w, w.order.slice(w.order.indexOf(id) + 1).filter(i => !w.tabs.get(i).pinned)) },
+    { label: D.settings.get('tabLayout') === 'top' ? 'Close Tabs to the Left' : 'Close Tabs Above', click: () => closeMany(w, w.visibleOrder().slice(0, w.visibleOrder().indexOf(id)).filter(i => !w.tabs.get(i).pinned)) },
+    { label: D.settings.get('tabLayout') === 'top' ? 'Close Tabs to the Right' : 'Close Tabs Below', click: () => closeMany(w, w.visibleOrder().slice(w.visibleOrder().indexOf(id) + 1).filter(i => !w.tabs.get(i).pinned)) },
     { type: 'separator' },
     { label: 'Mute Other Tabs', enabled: others.length > 0, click: () => { for (const i of others) { const o = w.tabs.get(i); if (o && o.view && !o.muted) { o.muted = true; o.view.webContents.setAudioMuted(true) } } w.pushState() } },
   ], { kind: 'tab' })
@@ -2908,7 +3086,7 @@ function downloadAction(id, what) {
   broadcast('downloads', listDownloads())
 }
 
-const PUBLIC_SETTINGS = ['googleSignInMode', 'aiWebSearch', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'bgSoundPause', 'bgSoundSites', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'dlAutoShow', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
+const PUBLIC_SETTINGS = ['littleWindows', 'handoff', 'googleSignInMode', 'aiWebSearch', 'ntpParcels', 'parcelsAuto', 'whatsNewSeen', 'archiveTabsAfterH', 'bookmarksBar', 'ntpStats', 'ntpRecent', 'ntpReadLater', 'darkStyle', 'uiSounds', 'darkOffSites', 'translateFlipDir', 'searchShortcuts', 'rememberZoom', 'soundActiveOnly', 'bgSoundPause', 'bgSoundSites', 'linksBackground', 'confirmQuit', 'wheelTabs', 'adblockAllow', 'aiModel', 'aiTabGroups', 'aiSelBubble', 'browserTheme', 'themeCustom', 'compact', 'appIcon', 'cleanLinks', 'swipeNav', 'videoSpeedKeys', 'hideCookieBanners', 'blockNotifications', 'forceDark', 'translateTo', 'offerTranslate', 'autoPip', 'ntpShortcuts', 'ntpWallpaper', 'ntpClock', 'searchEngine', 'motion', 'theme', 'accent', 'adblock', 'blockTrackers', 'httpsOnly', 'sleepTabsAfterMin', 'restoreSession', 'sidebarCollapsed', 'sidebarWidth', 'tabLayout', 'introSeen', 'autoUpdate', 'askWhereToSave', 'dlAutoShow', 'doNotTrack', 'showSuggestions', 'homeTiles', 'ntpOrder', 'ntpHide', 'ntpWeather', 'ntpName', 'ntpNote', 'ntpFocus', 'ntpSizes', 'ntpZones', 'ntpBanner']
 function publicSettings() { const s = D.settings.get(); return Object.fromEntries(PUBLIC_SETTINGS.map(k => [k, s[k]])) }
 function setSetting(k, v) {
   if (!PUBLIC_SETTINGS.includes(k)) return
@@ -2933,7 +3111,8 @@ function setSetting(k, v) {
   if (k === 'theme') nativeTheme.themeSource = v
   if (k === 'autoUpdate') Updater.setEnabled(!!v)
   if (k === 'tabLayout') buildMenu()
-  if (k === 'appIcon') applyAppIcon()
+  if (k === 'appIcon') { applyAppIcon(); for (const w of windows) w.pushStateSoon() }
+  if (k === 'handoff') { if (v === false) Handoff.removeOwn(); else Handoff.writeNow() }
   broadcast('settings', publicSettings())
   for (const w of windows) for (const t of w.tabs.values()) if (t.view && (t.url || '').startsWith('lumen://')) t.view.webContents.send('lumen:settings', publicSettings())
 }
@@ -3069,8 +3248,10 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
       case 'setSetting': return setSetting(a[0], a[1])
       case 'topSites': return D.topSites(8)
       case 'siteIcons': return w && w.incognito ? {} : D.iconsFor(a[0])
-      case 'stats': return { blocked: blockedTotal, since: D.settings.get('statsSince') || 0 }
-      case 'home': { const week = blockedWeek(); return { private: !!(w && w.incognito), today: week[6].n, week, total: blockedTotal, adblock: !!D.settings.get('adblock'), closed: w && w.incognito ? [] : closedList(6, true).map(c => ({ url: c.url, title: c.title || '' })) } }
+      case 'stats': return { blocked: blockedTotal, since: D.settings.get('statsSince') || 0, memFreed: MemSaved.total(), memLabel: MemSaved.label(), memTabs: MemSaved.raw().tabs }
+      case 'home': { const week = blockedWeek(); return { private: !!(w && w.incognito), today: week[6].n, week, total: blockedTotal, adblock: !!D.settings.get('adblock'), memFreed: MemSaved.total(), memLabel: MemSaved.label(), closed: w && w.incognito ? [] : closedList(6, true).map(c => ({ url: c.url, title: c.title || '' })) } }
+      // Handoff: the newest tab open on another device (New Tab's "From your iPhone" card); read fresh as the page opens
+      case 'handoff': { if (w && w.incognito) return null; Handoff.read(); return Handoff.latest() }
       case 'suggest': return suggest(w || { incognito: false }, String(a[0] || '').slice(0, 300), a[1])
       case 'suggestWeb': return webSuggest(w || { incognito: false }, String(a[0] || '').slice(0, 300))
       case 'weather': return weatherFor(a[0])
@@ -3512,7 +3693,7 @@ function restoreWindows(all) {
   let first = null
   saved.forEach(sw => {
     const tabs = restore ? sw.tabs : sw.tabs.filter(t => t.pinned)
-    const w = createWindow({ restore: tabs.length ? { tabs, groups: sw.groups || [], active: restore ? sw.active : 0 } : null, bounds: sw.bounds })
+    const w = createWindow({ restore: tabs.length ? { tabs, groups: sw.groups || [], active: restore ? sw.active : 0, space: sw.space } : null, bounds: sw.bounds })
     first = first || w
   })
   return first || createWindow({})
@@ -3605,8 +3786,11 @@ function setFocusMode(w, on, { quiet = false } = {}) {
 const pendingOpen = []
 function openExternalURL(url) {
   if (!app.isReady() || !mainSession) { pendingOpen.push(url); return }
-  const w = windows.find(x => !x.incognito) || createWindow({ urls: [] })
+  // a web link from another app: a little window (setting littleWindows, on by default)
+  if (D.settings.get('littleWindows') !== false && /^https?:/i.test(url)) return openLittle(url)
+  const w = windows.find(x => !x.incognito && !x.little) || createWindow({ urls: [] })
   w.createTab(url); w.win.show(); w.win.focus()
+  return w
 }
 app.on('open-url', (e, url) => { e.preventDefault(); openExternalURL(url) })
 app.on('open-file', (e, file) => { e.preventDefault(); openExternalURL('file://' + file) })
@@ -3627,7 +3811,7 @@ function printPage(w, wc) {
   try { wc.print({}, (ok, why) => { if (!ok && w && !w.win.isDestroyed()) printFailed(w, why) }) } catch (e) { printFailed(w, e && e.message || 'failed') }
 }
 // the windows to open things in from the Dock or the taskbar
-function dockWin() { const w = windows.find(x => !x.incognito && !x.win.isDestroyed()) || comeBack(); if (w && w.win.isMinimized()) w.win.restore(); return w }
+function dockWin() { const w = windows.find(x => !x.incognito && !x.little && !x.win.isDestroyed()) || comeBack(); if (w && w.win.isMinimized()) w.win.restore(); return w }
 function dockOpen(url) { const w = dockWin(); if (!w) return; w.createTab(url); w.win.show(); w.win.focus() }
 // the five sites you opened last (one per host), for the Dock menu
 function recentSites(n = 5) {
@@ -3778,8 +3962,13 @@ app.whenReady().then(async () => {
     try { const pw = D.migrateSecrets(); if (pw) log(`vault: ${pw} passwords moved`) } catch (e) { log('vault migration failed', e.message) }
   }, 1500)
   Sync.start()
+  // Handoff: this Mac's open tabs for your other devices, and theirs for Cmd K and New Tab
+  Handoff.init({ D, log, tabs: () => windows.filter(x => !x.incognito && !x.win.isDestroyed()).flatMap(x => [...x.tabs.values()].map(t => ({ url: (t.view && !t.view.webContents.isDestroyed() ? t.view.webContents.getURL() : t.url) || t.url, title: t.title, time: t.lastActive || 0 }))) })
+  setTimeout(() => Handoff.writeNow(), 3000)
+  // others' tabs are read again every minute, but only while a Wisp window is in front (nothing runs while idle)
+  setInterval(() => { if (windows.some(x => !x.win.isDestroyed() && x.win.isFocused())) Handoff.read() }, 60000).unref?.()
   nativeTheme.on('updated', () => { applyAppIcon(); broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __tips: Tips, __ai: AI, __appIcon: { apply: f => applyAppIcon(f), id: () => appIconId(D.settings.get('appIcon')), shown: () => appIconShown, ICONS: APP_ICONS, file: appIconFile, migrate: () => migrateAppIcon() }, __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __spaces: Spaces, __spacesChanged: () => spacesChanged(), __deleteSpace: (w, id) => deleteSpace(w, id), __handoff: Handoff, __memSaved: MemSaved, __memOfTab: memOfTab, __openExternal: u => openExternalURL(u), __littleToMain: w => littleToMain(w), __mainWindow: i => mainWindow(i), __aiHost: AIHost, __saveSessionNow: () => saveSessionNow(), __restoreWindows: a => restoreWindows(a), __tips: Tips, __ai: AI, __appIcon: { apply: f => applyAppIcon(f), id: () => appIconId(D.settings.get('appIcon')), shown: () => appIconShown, ICONS: APP_ICONS, file: appIconFile, migrate: () => migrateAppIcon() }, __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

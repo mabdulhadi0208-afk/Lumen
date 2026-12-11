@@ -1,0 +1,85 @@
+/* Wisp: Spaces, Split View, Picture in Picture, little windows. Your colour only (var(--accent), which a space with a
+   colour of its own repaints), solid surfaces, Jelly springs from ui.js, no loops. In Liquid Glass every control here
+   is a lens like the rest (themes.js LIQUID_SEL). */
+
+/* ---------------------------------------------------------------- the space switcher */
+.spaces { display: none; align-items: center; gap: 2px; min-width: 0; -webkit-app-region: no-drag; }
+body.hasspaces:not(.little):not(.incognito) .spaces { display: inline-flex; }
+.space { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; min-width: 28px; padding: 0 6px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--fg2); font: 600 11.5px/1 var(--ui, system-ui); cursor: default; transition: background .18s, box-shadow .18s, color .18s; }
+.space img { width: 16px; height: 16px; border-radius: 4.5px; display: block; flex: none; box-shadow: 0 1px 2px rgba(20, 10, 40, .18); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+.space:hover { background: var(--m-tint, rgba(0, 0, 0, .05)); color: var(--fg); }
+.space:hover img { transform: scale(1.08); }
+.space .sp-n { display: none; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; outline: none; }
+.space.on { color: var(--fg); background: var(--m-card, var(--card)); box-shadow: inset 0 0 0 1px var(--m-line2, var(--line)), 0 4px 12px -6px color-mix(in srgb, var(--accent) 70%, transparent); padding-right: 10px; }
+.space.on .sp-n, .space.editing .sp-n { display: inline-block; }
+.space.editing { padding-right: 10px; box-shadow: inset 0 0 0 1.5px var(--accent); }
+.space.editing .sp-n { min-width: 40px; max-width: 140px; text-overflow: clip; cursor: text; }
+.space.add { width: 24px; min-width: 24px; height: 24px; padding: 0; justify-content: center; color: var(--fg3); }
+.space.add svg { width: 13px; height: 13px; }
+.space:not(.on):not(.add)::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: currentColor; opacity: 0; }
+/* the sidebar: the spaces get a row of their own above the buttons */
+body:not(.toplayout) .bottomrow { flex-wrap: wrap; height: auto !important; row-gap: 4px; }
+body:not(.toplayout).hasspaces .spaces { order: -1; flex: 1 0 100%; justify-content: center; padding: 2px 0 4px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+body.toplayout .spaces { margin: 0 2px; }
+body.toplayout:not(.compact) .space { height: 30px; }
+/* the command bar's space rows */
+.res .ri img.sp-ic { width: 18px; height: 18px; border-radius: 5px; display: block; }
+
+/* ---------------------------------------------------------------- Split View: Swap and Close beside the split button, and the divider */
+.splitctl { display: none; align-items: center; gap: 2px; }
+body.insplit:not(.little) .splitctl { display: inline-flex; }
+body.insplit #btn-split { color: var(--accent); }
+#splitbar { position: absolute; left: 0; top: 0; width: 8px; display: none; z-index: 5; cursor: col-resize; -webkit-app-region: no-drag; touch-action: none; }
+#splitbar.show { display: block; }
+#splitbar i { position: absolute; left: 2px; top: 50%; width: 4px; height: 44px; margin-top: -22px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 26%, transparent);
+  transition: background .18s, height .25s cubic-bezier(.2, .8, .2, 1), margin-top .25s cubic-bezier(.2, .8, .2, 1); }
+#splitbar:hover i, #splitbar.drag i { background: var(--accent); height: 72px; margin-top: -36px; }
+body.splitdrag, body.splitdrag * { cursor: col-resize !important; }
+
+/* ---------------------------------------------------------------- Picture in Picture in the address bar */
+#btn-pip { display: none; color: var(--accent); }
+#btn-pip.show { display: inline-grid; place-items: center; }
+#btn-pip svg { width: 15px; height: 15px; }
+
+/* ---------------------------------------------------------------- little windows */
+#littlebar { display: none; }
+body.little #sidebar, body.little #resizer, body.little #peekzone, body.little #dragstrip, body.little #tabcard { display: none !important; }
+body.little #littlebar { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 84px; z-index: 4;
+  background: var(--m-bg, var(--bg)); -webkit-app-region: drag; }
+body.little.nonmac #littlebar { padding-left: 12px; }
+body.little.winfs #littlebar { padding-left: 12px; }
+.lb-site { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; height: 32px; padding: 0 10px 0 8px; border-radius: 11px; -webkit-app-region: no-drag;
+  background: var(--m-card, var(--card)); box-shadow: inset 0 0 0 1px var(--m-line, var(--line)); }
+.lb-fav { flex: none; display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.lb-fav img, .lb-fav .fav { width: 16px; height: 16px; border-radius: 4px; }
+.lb-text { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.lb-text b { font: 600 12.5px/1.2 var(--ui, system-ui); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lb-text i { font: 500 11.5px/1.2 var(--ui, system-ui); font-style: normal; color: var(--fg3); white-space: nowrap; flex: none; }
+.lb-open { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 11px; border: 0; border-radius: 999px; -webkit-app-region: no-drag;
+  background: var(--accent); color: #fff; font: 650 12.5px/1 var(--ui, system-ui); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 16px -8px color-mix(in srgb, var(--accent) 90%, transparent);
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .2s; }
+.lb-open:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent), 0 8px 20px -8px color-mix(in srgb, var(--accent) 95%, transparent); }
+.lb-open:active { transform: scale(.97); }
+.lb-open svg { width: 14px; height: 14px; }
+.lb-close { display: none; }
+body.little.nonmac .lb-close { display: inline-grid; place-items: center; }
+
+/* ---------------------------------------------------------------- Liquid Glass: the new controls are lenses too */
+body.liquid:not(.incognito) :is(.space.on, .lb-site, #btn-pip.show, .splitctl) {
+  background:
+    radial-gradient(120px 80px at var(--lx, 24%) var(--ly, -20%), rgba(255, 255, 255, .5), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .26), rgba(255, 255, 255, 0) 46%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .12)),
+    rgba(255, 255, 255, .05) !important;
+  -webkit-backdrop-filter: var(--lg, blur(0)) saturate(180%) brightness(1.07) !important; backdrop-filter: var(--lg, blur(0)) saturate(180%) brightness(1.07) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .98), inset 0 -1px 0 rgba(255, 255, 255, .4), inset 0 0 12px 1px rgba(255, 255, 255, .26),
+    0 1px 1px rgba(20, 10, 40, .08), 0 10px 22px -12px rgba(20, 10, 40, .38) !important; }
+body.liquid:not(.incognito) .splitctl { border-radius: 999px; padding: 0 2px; }
+body.liquid.little:not(.incognito) #littlebar { background: radial-gradient(40% 160% at 10% 0%, color-mix(in srgb, var(--accent) 60%, #ffffff), transparent 70%), color-mix(in srgb, var(--accent) 22%, #f6f2ff); }
+body.liquid.lg-moving:not(.incognito) :is(.space.on, .lb-site, #btn-pip.show, .splitctl) { -webkit-backdrop-filter: saturate(180%) brightness(1.07) !important; backdrop-filter: saturate(180%) brightness(1.07) !important; }
+@media (prefers-color-scheme: dark) {
+  body.liquid:not(.incognito):not(.chrome-light) :is(.space.on, .lb-site, #btn-pip.show, .splitctl) {
+    background: radial-gradient(120px 80px at var(--lx, 24%) var(--ly, -20%), rgba(255, 255, 255, .24), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 46%), rgba(255, 255, 255, .03) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(255, 255, 255, .16), inset 0 0 12px 1px rgba(255, 255, 255, .1), 0 12px 24px -12px rgba(0, 0, 0, .65) !important; }
+  body.liquid.little:not(.incognito):not(.chrome-light) #littlebar { background: radial-gradient(40% 160% at 10% 0%, color-mix(in srgb, var(--accent) 70%, #000000), transparent 70%), color-mix(in srgb, var(--accent) 30%, #0b0814); }
+}

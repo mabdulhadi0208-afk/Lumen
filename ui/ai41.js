@@ -145,7 +145,7 @@ let aiOpen = false, aiSeq = 0, aiShown = null, aiSt = {}, aiReadyKnown = false
 const convs = new Map()          // tab id -> conversation
 const reqs = new Map()           // request id -> bot message
 let pendingQuote = ''
-const LABELS = { summarize: 'Summarize this page', keypoints: 'Key points', explain: 'Explain this', define: 'Define this', rewrite: 'Rewrite this more clearly', translate: 'Translate this', tabs: 'Compare my open tabs', improve: 'Improve my writing', shorten: 'Make it shorter', grammar: 'Fix spelling and grammar' }
+const LABELS = { history: 'Ask your history', summarize: 'Summarize this page', keypoints: 'Key points', explain: 'Explain this', define: 'Define this', rewrite: 'Rewrite this more clearly', translate: 'Translate this', tabs: 'Compare my open tabs', improve: 'Improve my writing', shorten: 'Make it shorter', grammar: 'Fix spelling and grammar' }
 const TOOL = new Set(['improve', 'shorten', 'grammar'])
 const PAGE_MODES = new Set(['summarize', 'keypoints', 'explain', 'define'])
 function convFor(tabId, reset) {
@@ -175,6 +175,7 @@ panel.innerHTML = `
     <button class="ai-chip" data-ai="keypoints">${ICONS.layers}<span>Key points</span></button>
     <button class="ai-chip" data-ai="explain">${ICONS.sparkle}<span>Explain selection</span></button>
     <button class="ai-chip" data-ai="tabs">${AI_IC.tabs}<span>All tabs</span><b id="ai-ntabs"></b></button>
+    <button class="ai-chip" data-ai="history">${ICONS.history}<span>History</span></button>
   </div>
   <div class="ai-log" id="ai-log" aria-live="polite"></div>
   <div class="ai-nokey" id="ai-nokey">
@@ -202,15 +203,16 @@ async function refreshAI(opts) {
 }
 function paintCtx() {
   const c = convs.get(aiShown)
-  const tabs = c && c.ctx === 'tabs'
+  const tabs = c && c.ctx === 'tabs', hist = c && c.ctx === 'history'
   // 4.6.2: Lumen AI is an assistant first. The page is optional context under the title, with an x to leave it out
-  $('#ai-title').textContent = tabs ? 'Your open tabs' : 'Ask anything'
-  const off = !tabs && (!aiSt.web || (c && c.noPage))
-  $('#ai-ctx').hidden = off; $('#ai-ctx-x').hidden = tabs
+  $('#ai-title').textContent = tabs ? 'Your open tabs' : hist ? 'Your history' : 'Ask anything'
+  const off = !tabs && !hist && (!aiSt.web || (c && c.noPage))
+  $('#ai-ctx').hidden = off; $('#ai-ctx-x').hidden = tabs || hist
   const t = (typeof S !== 'undefined' && S.tabs.find(x => x.id === aiShown)) || null
-  $('#ai-page').textContent = tabs ? `${aiSt.tabs || ''} tabs in this window` : (aiSt.title || hostOf(aiSt.url || '') || 'New Tab')
-  $('#ai-fav').innerHTML = tabs ? AI_IC.tabs : t ? favHTML(t) : ICONS.globe
-  aiQ.placeholder = tabs ? 'Ask about all your tabs' : 'Ask anything'
+  $('#ai-page').textContent = tabs ? `${aiSt.tabs || ''} tabs in this window` : hist ? 'Pages you visited, searched on this device' : (aiSt.title || hostOf(aiSt.url || '') || 'New Tab')
+  $('#ai-fav').innerHTML = tabs ? AI_IC.tabs : hist ? ICONS.history : t ? favHTML(t) : ICONS.globe
+  aiQ.placeholder = tabs ? 'Ask about all your tabs' : hist ? 'What did I read about...' : 'Ask anything'
+  panel.querySelector('[data-ai="history"]').classList.toggle('on', !!hist)
   panel.querySelector('[data-ai="summarize"]').disabled = panel.querySelector('[data-ai="keypoints"]').disabled = !aiSt.web
 }
 function openAI() {
@@ -247,7 +249,7 @@ function welcomeEl() {
   const web = !!aiSt.web
   const sug = web
     ? [['summarize', 'book', 'Summarize this page'], ['keypoints', 'layers', 'What are the key points?'], ['chat:Explain the hardest idea on this page in simple words.', 'sparkle', 'Explain it simply'], ['tabs', 'tabs', 'Compare all my tabs']]
-    : [['tabs', 'tabs', 'Compare all my tabs'], ['chat:Help me write a short, friendly email to ', 'pen', 'Help me write an email'], ['chat:Explain how ', 'sparkle', 'Explain how something works'], ['chat:Help me plan ', 'clock', 'Help me plan something']]
+    : [['tabs', 'tabs', 'Compare all my tabs'], ['chat:Help me write a short, friendly email to ', 'pen', 'Help me write an email'], ['chat:Explain how ', 'sparkle', 'Explain how something works'], ['history', 'clock', 'What did I read yesterday?']]
   el.innerHTML = `<div class="a4-w-eye">${web ? 'Grounded in this page' : 'Your assistant'}</div><div class="a4-w-t">${web ? 'What would you like to know?' : 'How can I help?'}</div>
     <div class="a4-sugs">${sug.map(([k, i, t], n) => `<button class="a4-sug" data-run="${esc(k)}" style="--d:${n * 45}ms"><span>${aiIcon(i)}</span>${esc(t)}</button>`).join('')}</div>
     <div class="a4-tips"><span><kbd>${K.cmd}</kbd><kbd>K</kbd> then a question</span><span>Select text for quick actions</span></div>`
@@ -419,14 +421,17 @@ async function aiRun(mode, text, opts = {}) {
   if (mode === 'explain' && !text) { note(tabId, 'Highlight some text on the page first, then press Explain selection, or use the bubble that appears over your selection.'); return }
   let c = convFor(tabId)
   if (mode === 'tabs' && c.ctx && c.ctx !== 'tabs') c = convFor(tabId, true)
-  else if (c.ctx === 'tabs' && PAGE_MODES.has(mode)) c = convFor(tabId, true)
+  else if (mode === 'history' && c.ctx && c.ctx !== 'history') c = convFor(tabId, true)
+  else if ((c.ctx === 'tabs' || c.ctx === 'history') && PAGE_MODES.has(mode)) c = convFor(tabId, true)
+  // Ask your history with no question yet: the chat turns to your history and waits for one
+  if (mode === 'history' && !String(text || '').trim()) { c.ctx = 'history'; paintCtx(); aiQ.focus(); return }
   if (c.noPage && PAGE_MODES.has(mode)) { c = convFor(tabId, true) }
-  if (!c.ctx) c.ctx = mode === 'tabs' ? 'tabs' : TOOL.has(mode) ? (st.web ? 'page' : 'none') : st.web && !c.noPage ? 'page' : 'none'
+  if (!c.ctx) c.ctx = mode === 'tabs' ? 'tabs' : mode === 'history' ? 'history' : TOOL.has(mode) ? (st.web ? 'page' : 'none') : st.web && !c.noPage ? 'page' : 'none'
   if (c.busy) api.do('aiStop', c.busy)
   let shown = mode === 'chat' ? text : LABELS[mode] || text, quote = ''
   if (['explain', 'define', 'rewrite', 'translate'].includes(mode) || TOOL.has(mode)) quote = text
   if (mode === 'chat' && opts.quote) { quote = opts.quote; text = `About this passage from the page:\n<passage>\n${opts.quote.slice(0, 6000)}\n</passage>\n\n${text}` ; shown = opts.shown || shown }
-  if (mode === 'tabs' && text) shown = text
+  if ((mode === 'tabs' || mode === 'history') && text) shown = text
   const u = { role: 'user', mode, text, label: shown, quote, tabId, solo: TOOL.has(mode), write: !!opts.write || TOOL.has(mode) }
   c.msgs.push(u)
   send(c, u)
@@ -504,7 +509,7 @@ $('#ai-form').addEventListener('submit', e => {
   aiQ.value = ''; aiQ.style.height = ''
   const quote = pendingQuote; setQuote('')
   const cur = convs.get(S.activeId)
-  aiRun(cur && cur.ctx === 'tabs' ? 'tabs' : 'chat', q, quote ? { quote, shown: q } : {})
+  aiRun(cur && cur.ctx === 'tabs' ? 'tabs' : cur && cur.ctx === 'history' ? 'history' : 'chat', q, quote ? { quote, shown: q } : {})
 })
 aiQ.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#ai-form').requestSubmit() } else if (e.key === 'Escape') closeAI() })
 aiQ.addEventListener('input', () => { aiQ.style.height = ''; aiQ.style.height = Math.min(140, aiQ.scrollHeight) + 'px'; panel.classList.toggle('typing', !!aiQ.value.trim()) })
@@ -574,8 +579,12 @@ function aiBubble(role, html) {
 // ---------------------------------------------------------------- the command bar: questions and actions
 const AI_Q = /^(what|why|how|who|whom|when|where|which|whats|what's|is|are|can|could|should|would|does|do|did|will|explain|summari[sz]e|tell me|compare|write|draft|translate|define|give me|help me)\b/i
 const AI_ACT = /^(close|group|open|reopen|mute|unmute|pin|unpin|switch to|go to|organi[sz]e|sort)\b.*\b(tabs?|pages?|sites?|windows?|youtube|github|videos?|articles?|ones?)\b/i
+// Ask your history: the panel opens on your history (with a question, it is asked at once)
+function aiHistory(q) { openAI(); aiRun('history', q || '') }
+const AI_HIST = /\b(yesterday|last (week|night|month)|earlier today|this morning|days? ago|did i (read|see|visit|watch|look)|i (read|saw|visited|watched|was reading)|my history|that (page|article|site|video) (about|on|with))\b/i
 function aiCmdRows(qq, out) {
   const q = qq.trim(); if (q.length < 4) return
+  if (AI_HIST.test(q) && q.split(/\s+/).length >= 3) { out.unshift({ sec: '', icon: `<span class="a4-ri">${ICONS.history}</span>`, title: q, sub: '  Ask your history', key: 'Ask', ai: true, go: () => { closeCmd(true); aiHistory(q) } }); return }
   const words = q.split(/\s+/).length
   if (AI_ACT.test(q) && words >= 2) { out.unshift({ sec: '', icon: `<span class="a4-ri">${AI_IC.spark}</span>`, title: q, sub: '  Do it with Wisp AI', key: 'AI', ai: true, go: () => cmdPlan(q) }); return }
   const qy = /\?\s*$/.test(q) || (AI_Q.test(q) && words >= 3) || words >= 7

@@ -319,6 +319,7 @@ function bindSound(m) {
 }
 async function general(m) {
   const isDefault = await L.invoke('defaultBrowser')
+  let st = {}; try { st = (await L.invoke('stats')) || {} } catch {}
   const eng = ENGINES[S.searchEngine] || 'Google'
   const sleep = { 0: 'Never', 15: '15 min', 30: '30 min', 60: '1 hour', 240: '4 hours' }[S.sleepTabsAfterMin || 0] || 'Never'
   const arch = { 0: 'Never', 12: '12 hours', 24: '1 day', 168: '1 week' }[S.archiveTabsAfterH || 0] || 'Never'
@@ -327,6 +328,8 @@ async function general(m) {
   ${glance([[isDefault ? 'Default' : 'Not default', 'Your browser', 'globe', 0, isDefault ? 'good' : ''], [esc(eng), 'Searches with', 'search', 50], [sleep, 'Tabs sleep after', 'moon', 200], [arch, 'Unused tabs archived', 'layers', 260]])}
   <div class="card"><h3>ESSENTIALS</h3>
     ${row('Default browser', isDefault ? 'Wisp is your default browser.' : 'Open links from other apps in Wisp.', isDefault ? '<span class="pill">Default</span>' : '<button class="btn primary" id="mkdef">Make default</button>')}
+    ${row('Little windows', 'A link you open from another app comes up in a small floating window. Open in Wisp moves it into your main window.', sw('littleWindows', S.littleWindows !== false))}
+    ${row('Handoff', 'Your open tabs show up on your iPhone and iPad, and theirs in Wisp, through iCloud. Private windows are never shared.', sw('handoff', S.handoff !== false))}
     ${row('Search engine', 'Used in the address bar and on the new tab page.', `<select data-sel="searchEngine" aria-label="Search engine">${Object.entries(ENGINES).map(([k, v]) => `<option value="${k}" ${k === S.searchEngine ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`)}
   </div>
   ${ftCard('EVERYDAY', [
@@ -366,6 +369,7 @@ async function general(m) {
   </div></div>
   <div class="card vcard" style="--ic:${tint(200)}"><div class="vart" aria-hidden="true"><span class="fa-tabs"><i class="on"></i><i></i><i class="zz"></i><i class="zz"></i><i class="zz"></i><i></i></span><span class="lbl">Tabs that look after themselves</span></div><div class="vrows"><h3>TABS</h3>
     ${row('Sleep inactive tabs', 'Frees memory from tabs you have not looked at in a while. They wake up instantly when you click them.', seg('sleepTabsAfterMin', [[0, 'Never'], [15, '15 min'], [30, '30 min'], [60, '1 hour'], [240, '4 hours']], S.sleepTabsAfterMin || 0))}
+    <div class="memfreed" id="memfreed"><span class="mf-ic" aria-hidden="true">${ICONS.moon || ''}</span><div class="grow"><b>${st.memLabel ? `Wisp freed ${esc(st.memLabel)} by resting tabs` : 'Nothing freed yet'}</b><span>${st.memLabel ? `${(st.memTabs || 0).toLocaleString('en-US')} ${st.memTabs === 1 ? 'tab has' : 'tabs have'} rested so far. A resting tab hands its memory back until you open it again.` : 'Tabs that rest give their memory back. The total shows up here.'}</span></div></div>
     ${row('Archive tabs you have not used', 'Tabs you have not opened in this long close themselves. Pinned tabs and tabs playing sound stay. Find them again in History, Archived tabs.', seg('archiveTabsAfterH', [[0, 'Never'], [12, '12 hours'], [24, '1 day'], [168, '1 week']], S.archiveTabsAfterH || 0))}
   </div></div>
   <div class="card" id="setfile"><h3>YOUR SETTINGS</h3>

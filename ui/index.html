@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="maison4614.css">
 <link rel="stylesheet" href="perms4611.css">
 <link rel="stylesheet" href="wisp481.css">
+<link rel="stylesheet" href="wisp490.css">
 </head>
 <body>
   <div id="app">
@@ -41,6 +42,7 @@
         <div class="urlactions">
           <span class="privchip" id="privchip" title="Private window: nothing you do here is saved"></span>
           <span class="readpill" id="readpill" title="Estimated reading time"></span>
+          <button class="ib sm pipbtn" id="btn-pip" type="button" title="Picture in Picture (Shift Cmd P)" aria-label="Picture in Picture"></button>
           <button class="capdot" id="capdot" type="button"></button>
           <span class="shield" id="shield" title="Trackers and ads blocked on this page"></span>
           <button class="ib sm" id="btn-star" title="Bookmark (Cmd+D)"></button>
@@ -70,6 +72,8 @@
           <button class="ib" id="btn-settings" title="Settings (Cmd+,)"></button>
           <button class="ib" id="btn-downloads" title="Downloads (Shift+Cmd+J)"><svg class="ring" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10.5"/></svg></button>
           <button class="ib" id="btn-split" title="Split view (Shift+Cmd+\)"></button>
+          <span class="splitctl" id="splitctl"><button class="ib" id="btn-swap" title="Swap sides"></button><button class="ib" id="btn-unsplit" title="Close split view"></button></span>
+          <div class="spaces" id="spaces" role="tablist" aria-label="Spaces"></div>
           <div class="spacer"></div>
           <button class="update" id="btn-update">Restart to update</button>
           <button class="ib" id="btn-menu" title="More from Wisp"></button>
@@ -94,6 +98,12 @@
       <button class="ib sm" id="find-close" title="Close (esc)"></button>
     </div>
     <div id="dragstrip" class="drag"></div>
+    <div id="splitbar" class="no-drag" title="Drag to resize. Double-click to even out."><i></i></div>
+    <div id="littlebar" class="drag">
+      <span class="lb-site" id="lb-site"><span class="lb-fav" id="lb-fav"></span><span class="lb-text"><b id="lb-title"></b><i id="lb-host"></i></span></span>
+      <button class="lb-open no-drag" id="lb-open" type="button" title="Move this page into your Wisp window"><span id="lb-ic"></span>Open in Wisp</button>
+      <button class="ib lb-close no-drag" id="lb-close" type="button" title="Close"></button>
+    </div>
   </div>
 
   <div id="trcard" aria-live="polite">

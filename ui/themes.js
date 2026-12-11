@@ -46,7 +46,7 @@ window.lumaOf = c => { const m = String(c || '').match(/[\d.]+/g); if (!m) retur
 // displacement map drawn at its exact size and corner radius: neutral in the middle, and in a band along the rim the
 // backdrop is pulled inward along the edge's normal (stronger towards the edge), so whatever is behind bends at the
 // rims like a thick clear pane. Maps are redrawn when a control changes size. Chromium only (backdrop-filter: url()).
-window.LIQUID_SEL = '#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel, ' +
+window.LIQUID_SEL = '#urlbar, .tab.active, .tab.on, .tab.sel, .newtab, #pill, .update.idle:not(.show), #findbar, #toast, #aipanel, .space.on, .lb-site, #btn-pip.show, .splitctl, ' +
   '.card, .grp, .group, .box, .panel, .sec, .tile, .fv, .hm-tile, .hm-stat, .pcard, .ftile, .bkc, .list, .drawer, .search, .sb, .row.card, .apv'
 window.liquidMap = (w, h, r, band) => {
   const c = document.createElement('canvas'); c.width = w; c.height = h

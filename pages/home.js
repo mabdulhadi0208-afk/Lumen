@@ -210,6 +210,7 @@
       else {
         const bits = [], n = H.home ? H.home.today || 0 : 0, moving = (H.parcels || []).filter(p => p.status !== 'delivered').length
         if (n) bits.push(`${n.toLocaleString('en-US')} ${n === 1 ? 'tracker' : 'trackers'} blocked`)
+        if (S.ntpStats !== false && H.home && H.home.memLabel) bits.push(`${H.home.memLabel} of memory freed by resting tabs`)
         if (H.laterCount) bits.push(`${H.laterCount} ${H.laterCount === 1 ? 'story' : 'stories'} saved to read`)
         if (moving) bits.push(`${moving} ${moving === 1 ? 'parcel' : 'parcels'} on the way`)
         const list = bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : bits[0]
@@ -319,6 +320,15 @@
   }
 
   // ---------------------------------------------------------------- data for the widgets
+  function paintHandoff() {
+    const el = qs('#handoff'); if (!el) return
+    const h = H.handoff
+    if (!h || !h.url) { el.hidden = true; el.textContent = ''; return }
+    const where = h.kind === 'iphone' ? 'your iPhone' : h.kind === 'ipad' ? 'your iPad' : h.device || 'your other Mac'
+    const html = `<a class="hm-ho" href="${esc(h.url)}" title="${esc(h.url)}"><span class="hm-ho-ic" aria-hidden="true">${ICONS.phone || ''}</span><span class="hm-ho-t"><i>From ${esc(where)}</i><b>${esc(h.title || hostOf(h.url))}</b></span><em>${esc(hostOf(h.url))}${h.time ? '  ·  ' + esc(ago(h.time)) : ''}</em><span class="hm-ho-go" aria-hidden="true">${ICONS.arrowRight || ''}</span></a>`
+    if (el.dataset.v === html) return
+    el.dataset.v = html; el.innerHTML = html; el.hidden = false
+  }
   async function loadData() {
     const safe = async (fn, fb) => { try { return (await fn()) || fb } catch { return fb } }
     const custom = Array.isArray(S.ntpShortcuts)
@@ -332,6 +342,9 @@
       safe(() => L.invoke('apps'), { list: [] }),
     ])
     H.home = home; H.private = !!home.private
+    // Handoff: the newest tab on your iPhone (or another device), one click to open here
+    H.handoff = H.private || S.handoff === false ? null : await safe(() => L.invoke('handoff'), null)
+    paintHandoff()
     H.sites = custom ? S.ntpShortcuts : top.map(s => ({ url: s.url, title: s.host.replace(/^www\./, '') }))
     H.top = custom ? [] : top
     const seen = new Set(); H.recent = []
@@ -366,7 +379,8 @@
     if (!h.adblock) return `${head('stats', 'Ad blocker')}<div class="st-off"><p>The ad blocker is off, so ads and trackers load on every page.</p><button class="btn primary" id="adon">${ICONS.shield}Turn it on</button></div>`
     return `${head('stats')}<div class="st-big"><b id="stn" data-n="${h.today}">${still() ? h.today.toLocaleString('en-US') : '0'}</b><span>ads and trackers</span></div>
       <div class="st-bars" aria-label="The last 7 days">${wk.map((x, i) => `<i style="--h:${Math.max(.06, x.n / max).toFixed(3)};--i:${i}" class="${i === 6 ? 'today' : ''}" title="${esc(new Date(x.day + 'T12:00').toLocaleDateString([], { weekday: 'long' }))}: ${x.n.toLocaleString('en-US')}"></i>`).join('')}</div>
-      <p class="st-sub">${h.total.toLocaleString('en-US')} all time${saved >= 1 ? `<i></i>about ${saved < 90 ? Math.round(saved) + ' sec' : Math.round(saved / 60) + ' min'} saved today` : ''}</p>`
+      <p class="st-sub">${h.total.toLocaleString('en-US')} all time${saved >= 1 ? `<i></i>about ${saved < 90 ? Math.round(saved) + ' sec' : Math.round(saved / 60) + ' min'} saved today` : ''}</p>
+      ${h.memLabel ? `<p class="st-sub st-mem">${ICONS.moon || ''}Wisp freed ${esc(h.memLabel)} by resting tabs</p>` : ''}`
   }
   const rowHTML = (h, later, tag) => `<a class="hm-row" href="${esc(h.url)}"${later ? ` data-rl="${esc(h.url)}"` : ''}>${siteFace(h.url)}<span class="hm-rb"><b>${esc(h.title || hostOf(h.url))}</b><i>${esc(hostOf(h.url))}</i></span><em>${tag || (later ? 'Saved ' + ago(h.t).toLowerCase() : ago(h.t))}</em>${later ? `<button class="tx rl-x" title="Remove" aria-label="Remove from Read later">${ICONS.close}</button>` : ''}</a>`
   R.recent = () => {
@@ -1181,6 +1195,7 @@
         <button type="button" class="hm-k" id="kcmd" title="Open the command bar" aria-label="${LKeys.text('Cmd K')}">${LKeys.caps('Cmd K')}</button>
         <button type="button" class="hm-ask" id="kask" title="Ask Wisp AI">${ICONS.sparkle}<span>Ask</span></button>
       </form><div class="hm-sug hm-glass" id="sug" role="listbox"></div><div class="hm-engs hm-glass" id="engs" role="listbox" aria-label="Search engine"></div></div>
+      ${p ? '' : '<div class="hm-handoff" id="handoff" hidden></div>'}
       ${p ? '' : '<section class="hm-favs" id="favs" aria-label="Favourites"></section>'}
       <section class="hm-pulse" id="pulse" aria-label="Your day">
         <div class="hm-stat hm-ringt hm-lq" data-in><div class="hm-ring" id="ring" aria-label="How much of today has gone"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--rc0)"/><stop offset=".55" style="stop-color:var(--rc1)"/><stop offset="1" style="stop-color:var(--rc2)"/></linearGradient></defs><circle class="rt" cx="60" cy="60" r="48"/><circle class="rp" cx="60" cy="60" r="48" pathLength="100"/></svg><b></b><span>of today</span></div></div>

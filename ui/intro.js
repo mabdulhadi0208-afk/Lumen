@@ -7,19 +7,20 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const ALL = [
-      { icon: 'sparkle', text: 'Lumen is now Wisp: the same browser, your tabs, history and passwords, with a new name everywhere you look' },
-      { icon: 'bolt', text: 'A brand new Wisp icon, in the Dock, the menus and every page' },
-      { icon: 'layers', text: 'Pick from 12 app icons in Settings, Appearance, App icon. The Dock icon changes right away and follows dark mode' },
-      { icon: 'check', text: 'New Tab matches your icon: a rich gradient in its colours, with the search, the clock and every card tinted to match' },
-      { icon: 'bolt', text: 'If you already use Wisp AI with your own Claude key, it stays free from Wisp for good, even if Wisp ever offers a paid built-in AI' },
-      { icon: 'lock', text: 'Turn on Sync and your free-for-good Wisp AI comes along to your other Macs, end-to-end encrypted like everything else' },
-      { icon: 'sparkle', mas: true, text: 'Support Wisp: a tip jar in Settings, About Wisp, and in the command bar. A tip unlocks nothing, it just keeps Wisp going' },
+      { icon: 'layers', text: 'Spaces: keep Personal, School and Work tabs apart. Each space has its own colour that tints the window, switch with Ctrl Option 1 to 9, the switcher by your tabs, or the command bar' },
+      { icon: 'tabs', text: 'Move any tab to another space from its right-click menu or the command bar, and every space comes back just as you left it' },
+      { icon: 'split', text: 'Split View, easier: pick a tab from the command bar, drag the divider to resize, swap sides or close it from the toolbar' },
+      { icon: 'globe', text: 'Little windows: a link from another app opens in a small floating window. Open in Wisp moves it into your main window' },
+      { icon: 'pip', text: 'A Picture in Picture button shows up in the address bar while a video plays' },
+      { icon: 'moon', text: 'See how much memory resting tabs gave back, on the tab, in Settings and on New Tab' },
+      { icon: 'sparkle', text: 'Ask your history: "what did I read about that yesterday?" Wisp AI answers from the pages you visited, with links. The search runs on your Mac' },
+      { icon: 'phone', text: 'Handoff: tabs open on your iPhone show up in the command bar and on New Tab, and yours on your iPhone' },
   ]
   const WHATS_NEW = {
     version: '4.8.0',
     // the sheet's headline and the line under it: both from this release
-    title: 'Lumen is now Wisp.',
-    tagline: 'A new name, a new icon, and a New Tab in your colour.',
+    title: 'Spaces, and more room to work.',
+    tagline: 'Tabs in spaces of their own, a Split View you can drag, little windows and your iPhone tabs.',
     // an item marked mas: true is only listed in the Mac App Store build (the tip jar lives there alone), read once
     // ui.js has marked the build (<html data-mas="1">)
     get items() { const mas = typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.mas === '1'; return ALL.filter(i => mas || !i.mas) },

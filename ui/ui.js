@@ -4,6 +4,9 @@ const $ = s => document.querySelector(s)
 const params = new URLSearchParams(location.search)
 const IS_MAC = params.get('platform') === 'darwin'
 const INCOGNITO = params.get('incognito') === '1'
+// a little window: a link from another app, in a small floating window with a minimal toolbar (src/main.js openLittle)
+const LITTLE = params.get('little') === '1'
+if (LITTLE) document.body.classList.add('little')
 document.body.classList.toggle('nonmac', !IS_MAC)
 document.body.classList.toggle('incognito', INCOGNITO)
 
@@ -99,11 +102,11 @@ let lastRectKey = ''
 function doLayout() {
   layoutQueued = false
   const W = innerWidth, H = innerHeight
-  const left = TOP ? GUT : Math.round(GUT + sideX.value)
-  const barTop = TOP ? Math.round(barH.value) : GUT
+  const left = LITTLE ? 6 : TOP ? GUT : Math.round(GUT + sideX.value)
+  const barTop = LITTLE ? 46 : TOP ? Math.round(barH.value) : GUT
   const top = Math.round(barTop + findH.value)
   const aiw = Math.max(0, aiW.value)
-  const live = { x: left, y: top, width: Math.max(80, W - left - GUT - aiw), height: Math.max(80, H - top - GUT) }
+  const live = LITTLE ? { x: left, y: top, width: Math.max(80, W - 12 - aiw), height: Math.max(80, H - top - 6) } : { x: left, y: top, width: Math.max(80, W - left - GUT - aiw), height: Math.max(80, H - top - GUT) }
   const ap = $('#aipanel')
   Object.assign(ap.style, { top: top + 'px', height: live.height + 'px', width: (AI_W - GUT) + 'px', transform: `translateX(${AI_W - aiw}px)`, opacity: Math.min(1, aiw / (AI_W * 0.6)), visibility: aiw < 2 ? 'hidden' : 'visible' })
   // 4.2: the web page is resized at most twice per animation, never on every frame (a site re-laying itself out 60
@@ -113,8 +116,8 @@ function doLayout() {
   const moving = [sideX, barH, findH, aiW].some(sp => sp.value !== sp.target)
   let rect = live
   if (moving) {
-    const tl = TOP ? GUT : Math.round(GUT + sideX.target), tt = Math.round((TOP ? Math.round(barH.target) : GUT) + findH.target)
-    const tg = { x: tl, y: tt, width: Math.max(80, W - tl - GUT - Math.max(0, aiW.target)), height: Math.max(80, H - tt - GUT) }
+    const tl = LITTLE ? 6 : TOP ? GUT : Math.round(GUT + sideX.target), tt = Math.round((LITTLE ? 46 : TOP ? Math.round(barH.target) : GUT) + findH.target)
+    const tg = LITTLE ? { x: tl, y: tt, width: Math.max(80, W - 12 - Math.max(0, aiW.target)), height: Math.max(80, H - tt - 6) } : { x: tl, y: tt, width: Math.max(80, W - tl - GUT - Math.max(0, aiW.target)), height: Math.max(80, H - tt - GUT) }
     // the page as it is now, cut down to what the final layout gives it: shrinking happens at once (and a spring
     // overshooting its target never makes the page follow it), growing waits until the animation is over
     const p = pageRect || live
@@ -141,6 +144,7 @@ function doLayout() {
   if (!TOP && (!collapsed || peeking)) sidebar.style.width = sidebarW + 'px'
   $('#resizer').style.left = (sidebarW - 4) + 'px'
   pageRect = rect
+  placeSplitbar()
   const key = JSON.stringify(rect)
   if (key !== lastRectKey) { lastRectKey = key; api.do('layout', rect) }
 }
@@ -241,6 +245,11 @@ function toggleSplit() {
   const other = S.tabs[i + 1] || S.tabs[i - 1]
   if (other) api.do('split', other.id)
   else toast('Open another tab to use split view')
+}
+// Cmd K, Split View: pick the tab to put beside this one
+function pickSplit() {
+  if (S.tabs.filter(t => t.id !== S.activeId).length < 1) { toast('Open another tab to use split view'); return }
+  setTimeout(() => openCmd('split', ''), 60)
 }
 const activeTab = () => S.tabs.find(t => t.id === S.activeId)
 
@@ -723,7 +732,11 @@ const COMMANDS = [
   { t: 'Passwords', k: ['passwords', 'logins', 'keys'], i: 'key', run: () => api.do('openPage', 'passwords') },
   { t: 'Extensions', k: ['extensions', 'addons', 'plugins'], i: 'puzzle', run: () => api.do('openPage', 'extensions') },
   { t: 'Chrome Web Store', k: ['web store', 'chrome store', 'extensions store'], i: 'puzzle', run: () => api.do('newTab', 'https://chromewebstore.google.com/') },
-  { t: 'Split View', s: () => `${K.sh} ${K.cmd} \\`, k: ['split', 'side by side'], i: 'split', run: () => toggleSplit() },
+  { t: 'Split View', s: () => `${K.sh} ${K.cmd} \\`, k: ['split', 'side by side', 'two tabs', 'pick a tab'], i: 'split', run: () => pickSplit() },
+  { t: 'Exit Split View', k: ['unsplit', 'close split', 'single'], i: 'split', when: () => !!S.splitId, run: () => api.do('unsplit') },
+  { t: 'Swap Split View Sides', k: ['swap', 'flip', 'split'], i: 'swap', when: () => !!S.splitId, run: () => api.do('splitSwap') },
+  { t: 'New Space', k: ['space', 'spaces', 'new space', 'workspace', 'profile', 'school', 'work', 'personal'], i: 'space', when: () => !INCOGNITO && !LITTLE, run: () => api.do('spaceNew', '', null) },
+  { t: 'Ask Your History', k: ['history', 'what did i read', 'yesterday', 'ai', 'remember', 'visited', 'find that page'], i: 'history', run: () => setTimeout(() => aiHistory(), 60) },
   { t: 'Keyboard Shortcuts', s: () => `${K.cmd} /`, k: ['shortcuts', 'keys', 'hotkeys', 'help'], i: 'bolt', run: () => openShortcuts() },
   { t: 'Save All Tabs as a Session', k: ['save tabs', 'session', 'save all'], i: 'star', run: () => api.do('saveSession') },
   { t: 'Clipboard History', s: () => `${K.opt} V`, k: ['clipboard', 'paste', 'copied', 'history of copies'], i: 'copy', run: () => openClipboard() },
@@ -791,8 +804,9 @@ async function openCmd(mode, prefill) {
   cmdMode = mode
   if (prefill === undefined && mode === 'location') { const u = S.url || ''; prefill = u.startsWith('lumen://newtab') ? '' : u }
   cmdInput.value = prefill || ''
-  cmdInput.placeholder = mode === 'location' ? 'Search or enter address' : mode === 'tabs' ? 'Search your tabs in every window' : 'Search, enter address, or type a command'
-  cmd.classList.toggle('tabsearch', mode === 'tabs')
+  cmdInput.placeholder = mode === 'location' ? 'Search or enter address' : mode === 'tabs' ? 'Search your tabs in every window' : mode === 'split' ? 'Pick a tab to open beside this one' : mode.startsWith('remote:') ? 'Search the tabs on ' + ((remoteDevs.find(d => 'remote:' + d.id === mode) || {}).name || 'your device') : mode === 'spaces' ? 'Switch to a space' : 'Search, enter address, or type a command'
+  cmd.classList.toggle('tabsearch', mode === 'tabs' || mode === 'split' || mode === 'spaces' || mode.startsWith('remote:'))
+  if (!INCOGNITO) loadRemote()
   showOverlay('cmd')
   recedePage(true)
   cmd.classList.add('show')
@@ -861,7 +875,7 @@ function buildResults(q, data) {
   if (data.shortcut) out.unshift({ sec: '', icon: ICONS.search, title: data.shortcut.query, sub: '  Search ' + data.shortcut.name, key: 'Search', go: () => go(qq) })
   if (qq && typeof aiCmdRows === 'function') aiCmdRows(qq, out)
   const lq = qq.toLowerCase()
-  const cmds = lq ? COMMANDS.map(c => [c, cmdScore(c, lq)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]) : []
+  const cmds = lq ? [...COMMANDS, ...dynCommands()].filter(c => !c.when || c.when()).map(c => [c, cmdScore(c, lq)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]) : []
   for (const c of cmds) out.push({ sec: 'Actions', icon: ICONS[c.i], title: c.t, sub: '', key: c.s ? c.s() : 'Run', go: () => { closeCmd(true); c.run() } })
   for (const c of (data.closed || [])) out.push({ sec: 'Recently closed', icon: c.kind === 'tab' ? favHTML({ url: c.url, favicon: '' }) : ICONS.tabs, title: c.title, sub: c.kind === 'tab' ? hostOf(c.url) : '', key: 'Reopen', go: () => { closeCmd(true); api.do('reopenAt', c.i) } })
   for (const t of (data.tabs || [])) out.push({ sec: 'Open tabs', icon: favHTML(t), title: titleOf(t), sub: hostOf(t.url), key: 'Switch', go: () => { closeCmd(true); api.do('switchTab', t.id, t.win) } })
@@ -873,7 +887,10 @@ function buildResults(q, data) {
     out.push({ sec: qq ? 'History' : 'Frequently visited', icon: favHTML({ url: h.url, favicon: '' }), title: h.title || h.url, sub: hostOf(h.url), key: '', go: () => go(h.url) })
   }
   for (const s of (data.search || [])) if (s.toLowerCase() !== lq) out.push({ sec: 'Suggestions', icon: ICONS.search, title: s, sub: '', key: '', go: () => go(s) })
-  if (!qq) for (const c of COMMANDS.filter(x => !QUICK.includes(x.t)).slice(0, 4)) out.push({ sec: 'Actions', icon: ICONS[c.i], title: c.t, sub: '', key: '', go: () => { closeCmd(true); c.run() } })
+  // things from your other devices, while the bar is empty
+  if (!qq) for (const d of remoteDevs.slice(0, 2)) { const r = d.tabs[0]; if (r) out.push({ sec: 'From ' + d.name, icon: favHTML({ url: r.url, favicon: '' }), title: r.title || hostOf(r.url), sub: hostOf(r.url), key: 'Open', go: () => go(r.url) }) }
+  else for (const d of remoteDevs) for (const r of d.tabs) if (out.length < 40 && ((r.title || '').toLowerCase().includes(lq) || r.url.toLowerCase().includes(lq))) out.push({ sec: 'From ' + d.name, icon: favHTML({ url: r.url, favicon: '' }), title: r.title || hostOf(r.url), sub: hostOf(r.url), key: 'Open', go: () => go(r.url) })
+  if (!qq) for (const c of COMMANDS.filter(x => !QUICK.includes(x.t) && !x.when).slice(0, 4)) out.push({ sec: 'Actions', icon: ICONS[c.i], title: c.t, sub: '', key: '', go: () => { closeCmd(true); c.run() } })
   return out
 }
 
@@ -1079,6 +1096,7 @@ async function refreshTabs(q) {
 }
 function refresh(q) {
   if (cmdMode === 'tabs') { ++suggestSeq; setGhost('', ''); ghostRow = null; return refreshTabs(q) }
+  if (cmdMode === 'split' || cmdMode === 'spaces' || cmdMode.startsWith('remote:')) { ++suggestSeq; setGhost('', ''); ghostRow = null; return refreshPick(q) }
   const my = ++suggestSeq
   setGhost('', ''); ghostRow = null
   const typed = q.slice(0, cmdInput.selectionStart === cmdInput.selectionEnd ? q.length : cmdInput.selectionStart)
@@ -1710,6 +1728,7 @@ window.__toastAct = () => { const b = toastEl.querySelector('.toast-btn'); if (b
 // ---------------------------------------------------------------- IPC
 api.on('state', s => {
   S = s
+  paintAccent(); renderSpaces(); renderSplitCtl(); renderPip(); renderLittle()
   updateLoadbar()
   if (document.body.classList.contains('winfs') !== !!s.winFull) { document.body.classList.toggle('winfs', !!s.winFull); queueLayout() }
   renderChrome(); renderTabs(); renderNowPlaying(); watchTabHealth()
@@ -1788,6 +1807,9 @@ api.on('command', c => {
   else if (c === 'tabsTop') api.do('setSetting', 'tabLayout', TOP ? 'side' : 'top')
   else if (c === 'split') toggleSplit()
   else if (c.startsWith && c.startsWith('rename-group:')) renameGroup(c.slice(13))
+  else if (c.startsWith && c.startsWith('rename-space:')) renameSpace(c.slice(13))
+  else if (c === 'splitPick') pickSplit()
+  else if (c === 'spaces') setTimeout(() => openCmd('spaces', ''), 30)
   else if (c === 'autoGroup') api.do('autoGroup')
   else if (c === 'pip') api.do('pip').then(ok => { if (ok === false) toast('No video on this page') })
 })
@@ -1820,7 +1842,7 @@ function applySettings(s) {
   const prevMotion = settings.motion
   settings = { ...settings, ...s }
   setMotion(settings.motion); Jelly.setMode(settings.motion === 'lively' ? 'jelly' : settings.motion)
-  document.documentElement.style.setProperty('--accent', settings.accent || '#7c3aed')
+  paintAccent()
   if (settings.sidebarWidth && settings.sidebarWidth !== sidebarW && !collapsed) { sidebarW = settings.sidebarWidth; sideX.to(sidebarW - 8) }
   if (prevMotion !== settings.motion) document.body.dataset.motion = settings.motion
   applyTheme()
@@ -2184,7 +2206,7 @@ async function tcShow(id, el) {
   let host = ''; try { host = new URL(t.url).hostname.replace(/^www\./, '') } catch { host = t.url }
   tcEl.querySelector('.tc-host span').textContent = /^lumen:/.test(t.url || '') ? 'Wisp' : host
   const fav = tcEl.querySelector('.tc-fav'); fav.onerror = () => { fav.style.display = 'none' }; fav.style.display = t.favicon ? '' : 'none'; if (t.favicon) fav.src = t.favicon
-  tcEl.querySelector('.tc-meta').textContent = t.asleep ? 'Sleeping to save memory' : t.audible && !t.muted ? 'Playing sound' : t.muted ? 'Muted' : t.loading ? 'Loading' : ''
+  tcEl.querySelector('.tc-meta').textContent = t.asleep ? (S.memFreed >= 1e6 ? `Resting. Wisp freed ${fmtMem(S.memFreed)} by resting tabs` : 'Resting to save memory') : t.audible && !t.muted ? 'Playing sound' : t.muted ? 'Muted' : t.loading ? 'Loading' : ''
   const img = tcEl.querySelector('.tc-thumb img'); tcEl.classList.add('nothumb'); img.removeAttribute('src')
   const r = el.getBoundingClientRect()
   if (TOP) { tcEl.style.left = Math.max(8, Math.min(innerWidth - 268, r.left)) + 'px'; tcEl.style.top = (r.bottom + 8) + 'px' }
@@ -2483,4 +2505,164 @@ window.__liveBusy = () => {
     cmd.classList.contains('show') || pop.classList.contains('show') || toastEl.classList.contains('act') ||
     promptsEl.querySelector('.prompt') || trCard.classList.contains('show') || taEl.classList.contains('show') ||
     document.querySelector('.dragging'))
+}
+
+// ---------------------------------------------------------------- Wisp: Spaces, Split View, Picture in Picture,
+// little windows and Handoff (the chrome's side; src/main.js keeps the state)
+const fmtMem = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace(/\.0$/, '') + ' GB' : Math.round(b / 1e6) + ' MB'
+const isDark = () => matchMedia('(prefers-color-scheme: dark)').matches
+// a space's colour paints the window's accent while it is in front ('' = your own accent)
+function paintAccent() {
+  const a = (S && S.spaceAccent) || settings.accent || '#7c3aed', st = document.documentElement.style
+  if (st.getPropertyValue('--accent').trim() !== a) st.setProperty('--accent', a)
+  document.body.classList.toggle('spacetint', !!(S && S.spaceAccent))
+}
+
+// ---- the space switcher: one icon per space (the space's colour), the one in front with its name; hidden until
+// there is more than one space, so nothing changes until you add one
+const spacesEl = $('#spaces')
+let spSig = '', spPrev = null
+function renderSpaces() {
+  const list = (S && S.spaces) || []
+  const show = list.length > 1 && !LITTLE && !INCOGNITO
+  document.body.classList.toggle('hasspaces', show)
+  if (spacesEl.querySelector('[contenteditable]')) return   // being renamed: leave it be
+  const sig = show ? JSON.stringify([list.map(x => [x.id, x.name, x.icon]), S.spaceId, isDark()]) : ''
+  if (sig === spSig) return
+  spSig = sig
+  if (!show) { spacesEl.textContent = ''; spPrev = null; return }
+  const opt = IS_MAC ? 'Ctrl Option' : 'Ctrl Alt'
+  spacesEl.innerHTML = list.map((x, i) => `<button class="space${x.id === S.spaceId ? ' on' : ''}" role="tab" aria-selected="${x.id === S.spaceId}" data-id="${esc(x.id)}" title="${esc(x.name)}${i < 9 ? ` (${opt} ${i + 1})` : ''}"><img src="../pages/icons/${esc(x.icon)}-${isDark() ? 'dark' : 'light'}.png" alt=""><span class="sp-n">${esc(x.name)}</span></button>`).join('') +
+    `<button class="space add" id="space-add" title="New space" aria-label="New space">${ICONS.plus}</button>`
+  const on = spacesEl.querySelector('.space.on')
+  if (on && spPrev && spPrev !== S.spaceId && getMotion() !== 'off') requestAnimationFrame(() => Jelly.kick && Jelly.kick(on, 0.6, 0.4))
+  spPrev = S.spaceId
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { spSig = ''; renderSpaces() })
+spacesEl.addEventListener('click', e => {
+  const b = e.target.closest('.space'); if (!b || b.querySelector('[contenteditable]')) return
+  if (b.id === 'space-add') { api.do('spaceNew', '', null); return }
+  if (b.dataset.id !== S.spaceId) api.do('spaceSwitch', b.dataset.id)
+})
+spacesEl.addEventListener('contextmenu', e => { const b = e.target.closest('.space[data-id]'); if (!b) return; e.preventDefault(); const r = b.getBoundingClientRect(); api.do('spaceMenu', b.dataset.id, { x: Math.round(r.left), y: Math.round(r.bottom + 6) }) })
+spacesEl.addEventListener('dblclick', e => { const b = e.target.closest('.space[data-id]'); if (b) { e.preventDefault(); renameSpace(b.dataset.id) } })
+let renameTries = 0
+function renameSpace(id) {
+  const b = spacesEl.querySelector(`.space[data-id="${CSS.escape(id)}"]`)
+  // a space made a moment ago: its chip arrives with the next state
+  if (!b) { if (++renameTries < 25) setTimeout(() => renameSpace(id), 80); else renameTries = 0; return }
+  renameTries = 0
+  const n = b.querySelector('.sp-n')
+  b.classList.add('editing'); n.contentEditable = 'plaintext-only'; n.spellcheck = false; n.focus()
+  getSelection().selectAllChildren(n)
+  requestAnimationFrame(() => Jelly.kick && Jelly.kick(b, 0.5, 0.3))
+  const done = save => { n.onblur = n.onkeydown = null; n.removeAttribute('contenteditable'); b.classList.remove('editing'); spSig = ''; const v = n.textContent.trim(); if (save && v) api.do('spaceRename', id, v); else renderSpaces() }
+  n.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(true) } else if (e.key === 'Escape') { e.preventDefault(); done(false) } }
+  n.onblur = () => done(true)
+}
+
+// ---- Split View: a divider you can drag between the two pages, and Swap / Close beside the split button
+setIcon('#btn-swap', 'swap'); setIcon('#btn-unsplit', 'close'); setIcon('#btn-pip', 'pip')
+$('#btn-swap').onclick = () => api.do('splitSwap')
+$('#btn-unsplit').onclick = () => api.do('unsplit')
+const splitbar = $('#splitbar')
+let splitDrag = null
+function renderSplitCtl() { document.body.classList.toggle('insplit', !!(S && S.splitId) && !LITTLE); placeSplitbar() }
+function placeSplitbar() {
+  const on = !!(S && S.splitId && S.splitId !== S.activeId) && !!pageRect && !LITTLE && !document.body.classList.contains('focusmode')
+  splitbar.classList.toggle('show', on); if (!on) return
+  const r = pageRect, gap = 8, ratio = Math.max(0.2, Math.min(0.8, splitDrag ? splitDrag.r : (S.splitRatio || 0.5)))
+  const x = r.x + Math.floor((r.width - gap) * ratio)
+  splitbar.style.transform = `translate(${x}px, ${r.y}px)`; splitbar.style.height = r.height + 'px'
+}
+splitbar.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || !pageRect) return
+  e.preventDefault(); splitbar.setPointerCapture(e.pointerId)
+  splitDrag = { r: S.splitRatio || 0.5, raf: 0 }
+  splitbar.classList.add('drag'); document.body.classList.add('splitdrag')
+})
+splitbar.addEventListener('pointermove', e => {
+  if (!splitDrag) return
+  const r = pageRect
+  splitDrag.r = Math.max(0.2, Math.min(0.8, (e.clientX - r.x - 4) / Math.max(1, r.width - 8)))
+  placeSplitbar()
+  if (!splitDrag.raf) splitDrag.raf = requestAnimationFrame(() => { if (!splitDrag) return; splitDrag.raf = 0; api.do('splitRatio', splitDrag.r) })
+})
+const splitEnd = () => {
+  if (!splitDrag) return
+  const r = splitDrag.r; cancelAnimationFrame(splitDrag.raf); splitDrag = null
+  splitbar.classList.remove('drag'); document.body.classList.remove('splitdrag')
+  api.do('splitRatio', r, true)
+  requestAnimationFrame(() => Jelly.kick && Jelly.kick(splitbar.firstElementChild, 0.6, 0.5))
+}
+splitbar.addEventListener('pointerup', splitEnd); splitbar.addEventListener('pointercancel', splitEnd)
+splitbar.addEventListener('dblclick', () => api.do('splitRatio', 0.5, true))
+
+// ---- Picture in Picture: a small button in the address bar while the tab in front plays a video
+function renderPip() {
+  const b = $('#btn-pip'), on = !!(S && S.pip)
+  if (b.classList.contains('show') === on) return
+  b.classList.toggle('show', on)
+  if (on && getMotion() !== 'off') requestAnimationFrame(() => Jelly.kick && Jelly.kick(b, 0.7, 0.6))
+}
+$('#btn-pip').addEventListener('click', e => { e.stopPropagation(); api.do('pip').then(ok => { if (ok === false) toast('No video on this page') }) })
+
+// ---- little windows: the site, and Open in Wisp (the page moves into your main window)
+if (LITTLE) {
+  $('#lb-ic').innerHTML = ICONS.arrowRight; setIcon('#lb-close', 'close')
+  $('#lb-open').onclick = () => { const b = $('#lb-open'); Jelly.kick && Jelly.kick(b, 0.6, 0.5); api.do('littleOpen') }
+  $('#lb-close').onclick = () => api.do('windowControl', 'close')
+  $('#lb-site').onclick = () => openSiteInfo()
+}
+let lbSig = ''
+function renderLittle() {
+  if (!LITTLE) return
+  const a = activeTab(), url = S.url || ''
+  const sig = [a && titleOf(a), url, a && a.favicon, S.secure].join('|'); if (sig === lbSig) return; lbSig = sig
+  $('#lb-title').textContent = a ? titleOf(a) : ''
+  $('#lb-host').textContent = (S.secure ? '' : 'Not secure  ·  ') + (hostOf(url) || url)
+  $('#lb-fav').innerHTML = a ? favHTML(a) : ''
+}
+
+// ---- Handoff: the tabs open on your other devices (src/handoff.js), for Cmd K
+let remoteDevs = [], remoteAt = 0
+function loadRemote() {
+  if (Date.now() - remoteAt < 3000) return
+  remoteAt = Date.now()
+  Promise.resolve(api.do('remoteTabs')).then(l => {
+    const next = Array.isArray(l) ? l : []
+    const changed = JSON.stringify(next) !== JSON.stringify(remoteDevs)
+    remoteDevs = next
+    if (changed && overlayOpen === 'cmd' && cmdMode === 'newtab' && cmdInput.selectionStart === cmdInput.selectionEnd && !(typeof aiCmdBusy === 'function' && aiCmdBusy())) refresh(cmdInput.value)
+  }).catch(() => {})
+}
+const devLabel = d => d.kind === 'iphone' ? 'iPhone' : d.kind === 'ipad' ? 'iPad' : 'Mac'
+// commands that depend on what you have: your spaces, your other devices
+function dynCommands() {
+  const out = []
+  if (INCOGNITO || LITTLE) return out
+  const sp = (S && S.spaces) || []
+  sp.forEach((x, i) => { if (x.id !== S.spaceId) out.push({ t: 'Switch to ' + x.name, s: i < 9 ? () => `Ctrl ${K.opt} ${i + 1}` : undefined, k: ['space', 'switch space', 'go to', x.name.toLowerCase()], i: 'space', run: () => api.do('spaceSwitch', x.id) }) })
+  for (const x of sp) if (x.id !== S.spaceId) out.push({ t: 'Move Tab to ' + x.name, k: ['move tab', 'space', 'send tab', x.name.toLowerCase()], i: 'arrowRight', run: () => api.do('tabToSpace', S.activeId, x.id) })
+  out.push({ t: 'Move Tab to New Space', k: ['move tab', 'new space', 'space'], i: 'space', run: () => api.do('tabToSpace', S.activeId, 'new') })
+  if (sp.length > 1) out.push({ t: 'Switch Space', k: ['spaces', 'space', 'workspace'], i: 'space', run: () => setTimeout(() => openCmd('spaces', ''), 60) })
+  for (const d of remoteDevs) out.push({ t: 'Tabs from ' + d.name, k: ['handoff', 'continue', 'other device', 'phone', 'iphone', 'ipad', 'mac', d.name.toLowerCase(), devLabel(d).toLowerCase()], i: 'devices', run: () => setTimeout(() => openCmd('remote:' + d.id, ''), 60) })
+  return out
+}
+// the pickers in the command bar: a tab for Split View, a space, a tab from another device
+function refreshPick(q) {
+  const s = q.trim().toLowerCase(), m = (text, host) => !s || fuzzyScore(s, text || '') >= 0 || fuzzyScore(s, host || '') >= 0
+  let rows = []
+  if (cmdMode === 'split') {
+    if (S.splitId) rows.push({ sec: '', icon: ICONS.split, title: 'Exit Split View', sub: '', key: 'Run', go: () => { closeCmd(true); api.do('unsplit') } })
+    for (const t of S.tabs) if (t.id !== S.activeId && m(titleOf(t), hostOf(t.url))) rows.push({ sec: 'Open beside this tab', icon: favHTML(t), title: titleOf(t), sub: [hostOf(t.url), t.id === S.splitId ? 'In split view' : '', t.asleep ? 'Sleeping' : ''].filter(Boolean).join('  ·  '), key: 'Split', go: () => { closeCmd(true); api.do('split', t.id) } })
+  } else if (cmdMode === 'spaces') {
+    for (const x of (S.spaces || [])) if (m(x.name)) rows.push({ sec: 'Spaces', icon: `<img class="sp-ic" src="../pages/icons/${esc(x.icon)}-${isDark() ? 'dark' : 'light'}.png" alt="">`, title: x.name, sub: `${x.n} ${x.n === 1 ? 'tab' : 'tabs'}`, key: x.id === S.spaceId ? 'Current' : 'Switch', go: () => { closeCmd(true); api.do('spaceSwitch', x.id) } })
+    rows.push({ sec: '', icon: ICONS.plus, title: 'New Space', sub: '', key: 'Run', go: () => { closeCmd(true); api.do('spaceNew', '', null) } })
+  } else {
+    const d = remoteDevs.find(x => 'remote:' + x.id === cmdMode)
+    if (d) for (const r of d.tabs) if (m(r.title, hostOf(r.url))) rows.push({ sec: `From ${d.name}`, icon: favHTML({ url: r.url, favicon: '' }), title: r.title || hostOf(r.url), sub: hostOf(r.url), key: 'Open', go: () => go(r.url) })
+  }
+  results = rows.length ? rows : [{ sec: '', icon: ICONS.search, title: s ? `Nothing matches "${q.trim()}"` : 'Nothing here yet', sub: '', key: '', go: () => closeCmd(true) }]
+  sel = 0; renderResults()
 }

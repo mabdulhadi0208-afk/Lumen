@@ -83,7 +83,7 @@ app.whenReady().then(async () => {
   await ex(`openWhatsNew(); 1`); await wait(900)
   ok(w.overlay && kids().includes(t.view) && uiAbovePage(), `What's new: the chrome is above the page while the sheet is open (${order()})`)
   const sh = await ex(`(() => { const p = document.querySelector('.popover.wn.show'); return p ? { h: p.querySelector('.wn-head b').textContent.trim(), sub: p.querySelector('.wn-head .sc-sub').textContent.replace(/\\s+/g, ' ').trim(), rows: p.querySelectorAll('.wn-row').length, film: !!p.querySelector('video, canvas') } : null })()`)
-  ok(sh && sh.h === `What's new in Wisp`, `the sheet's headline says Lumen, no number (${JSON.stringify(sh && sh.h)})`)
+  ok(sh && sh.h === `What's new in Lumen`, `the sheet's headline says Lumen, no number (${JSON.stringify(sh && sh.h)})`)
   ok(sh && sh.sub.includes(WN.title) && sh.sub.includes(WN.tag), `the sheet's line is this release's headline and tagline (${JSON.stringify(sh && sh.sub)})`)
   ok(sh && sh.rows === WN.n && !sh.film, `the sheet lists the ${WN.n} items, with no film in it`)
   ui.focus(); ui.sendInputEvent({ type: 'keyDown', keyCode: 'Escape' }); ui.sendInputEvent({ type: 'keyUp', keyCode: 'Escape' }); await wait(1200)

@@ -38,7 +38,7 @@ app.whenReady().then(async () => {
   await L.__checkParcels(true)
   ok(P.list().find(p => p.id === a.id).status === 'out', 'the background check finds Out for delivery')
   const n = notes.find(x => /New headphones/.test(x.o.body))
-  ok(!!n && n.shown && n.o.title === 'Wisp Parcels', 'a system notification says so: ' + (n && n.o.body))
+  ok(!!n && n.shown && n.o.title === 'Lumen Parcels', 'a system notification says so: ' + (n && n.o.body))
   ok(await ex(`document.getElementById('toast').textContent.includes('New headphones') && !!document.querySelector('#toast .toast-btn')`), 'the toast says so too, with a View button')
 
   // clicking the notification opens Parcels on that parcel

@@ -7,7 +7,7 @@ const L = require('../src/main.js'); const wait = ms => new Promise(r => setTime
 const grab = name => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'x11grab', '-video_size', '1440x900', '-i', process.env.DISPLAY, '-frames:v', '1', `${out}/${name}.png`])
 app.whenReady().then(async () => {
   if (dark) nativeTheme.themeSource = 'dark'
-  L.D.settings.set({ appIcon: icon, accent: '#1f6b52', ntpWallpaper: 'plain' })
+  L.D.settings.set({ appIcon: icon, accent: '#1f6b52', ntpWallpaper: 'plain', ...(process.env.SHOT_THEME ? { browserTheme: process.env.SHOT_THEME } : {}) })
   await wait(3500); const w = L.windows[0]
   w.win.setPosition(0, 0); w.win.setSize(1440, 900); w.win.focus(); await wait(800)
   for (const u of ['https://example.com', 'https://example.org']) { w.createTab(u, { active: false }); await wait(300) }

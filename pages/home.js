@@ -1143,7 +1143,7 @@
     try {
       if (!H.private && !localStorage.getItem('wispChrome')) {
         localStorage.setItem('wispChrome', '1')
-        if (S.browserTheme && S.browserTheme !== 'default' && S.browserTheme !== 'custom') { S.browserTheme = 'default'; L.invoke('setSetting', 'browserTheme', 'default') }
+        if (S.browserTheme && S.browserTheme !== 'default' && S.browserTheme !== 'custom' && S.browserTheme !== 'liquid') { S.browserTheme = 'default'; L.invoke('setSetting', 'browserTheme', 'default') }
       }
       if (!H.private && !localStorage.getItem('wispNtp2')) {
         localStorage.setItem('wispNtp2', '1')

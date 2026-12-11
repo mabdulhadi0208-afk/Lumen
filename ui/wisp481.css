@@ -32,3 +32,53 @@ body.chrome-dark:not(.incognito), .dark:not(.incognito) {
 /* the + button and the address bar's focus: your colour */
 .newtab { color: var(--accent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent) !important; }
 #url:focus-within, .omni:focus-within, .addr:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent) !important; }
+
+/* the Update button is always there: idle it is a quiet outlined pill in your colour that checks for a new Wisp;
+   once one is staged it becomes the filled pill (maison468.css) */
+.update.idle:not(.show) { display: inline-flex !important; background: transparent !important; color: var(--accent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent) !important; padding: 0 9px 0 7px !important; }
+.update.idle:not(.show) .up-chev { display: none !important; }
+body.chrome-dark:not(.incognito) .update.idle:not(.show), .dark:not(.incognito) .update.idle:not(.show) { color: color-mix(in srgb, var(--accent) 45%, #ffffff) !important; }
+@media (prefers-color-scheme: dark) { .update.idle:not(.show) { color: color-mix(in srgb, var(--accent) 45%, #ffffff) !important; } }
+
+/* ---------------------------------------------------------------- Liquid Glass (browserTheme 'liquid')
+   The same Wisp colours, but the bar is a mesh of your colour and every control floats on it as a sheet of glass:
+   frosted (backdrop blur and saturation), a bright rim of light on top, a soft dark rim below, a gentle shadow.
+   Light and dark. No loops. */
+body.liquid:not(.incognito) #sidebar {
+  background:
+    radial-gradient(60% 140% at 8% -30%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 70%),
+    radial-gradient(50% 160% at 70% 130%, color-mix(in srgb, var(--accent) 40%, #ff7ad9 0%), transparent 70%),
+    radial-gradient(40% 120% at 100% -20%, color-mix(in srgb, var(--accent) 35%, #ffffff), transparent 70%),
+    var(--m-bg) !important;
+}
+body.liquid:not(.incognito) #urlbar, body.liquid:not(.incognito) .tab.active, body.liquid:not(.incognito) .tab.on, body.liquid:not(.incognito) .tab.sel,
+body.liquid:not(.incognito) .newtab, body.liquid:not(.incognito) #pill, body.liquid:not(.incognito) .update.idle:not(.show),
+body.liquid:not(.incognito) #aipanel, body.liquid:not(.incognito) #findbar, body.liquid:not(.incognito) #toast {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .28)) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(190%); backdrop-filter: blur(22px) saturate(190%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 -1px 0 rgba(255, 255, 255, .25), inset 0 0 0 1px rgba(255, 255, 255, .45),
+    0 6px 18px -10px color-mix(in srgb, var(--accent) 55%, rgba(0, 0, 0, .35)) !important;
+}
+body.liquid:not(.incognito) .tab.active, body.liquid:not(.incognito) .tab.on, body.liquid:not(.incognito) .tab.sel {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(255, 255, 255, .45), inset 0 -2px 0 var(--accent),
+    0 6px 18px -10px color-mix(in srgb, var(--accent) 55%, rgba(0, 0, 0, .35)) !important;
+}
+@media (prefers-color-scheme: dark) {
+  body.liquid:not(.incognito):not(.chrome-light) #sidebar {
+    background:
+      radial-gradient(60% 140% at 8% -30%, color-mix(in srgb, var(--accent) 60%, transparent), transparent 70%),
+      radial-gradient(50% 160% at 70% 130%, color-mix(in srgb, var(--accent) 45%, transparent), transparent 70%),
+      radial-gradient(40% 120% at 100% -20%, color-mix(in srgb, var(--accent) 40%, #ffffff 10%), transparent 70%),
+      var(--m-bg) !important;
+  }
+  body.liquid:not(.incognito):not(.chrome-light) #urlbar, body.liquid:not(.incognito):not(.chrome-light) .tab.active,
+  body.liquid:not(.incognito):not(.chrome-light) .tab.on, body.liquid:not(.incognito):not(.chrome-light) .tab.sel,
+  body.liquid:not(.incognito):not(.chrome-light) .newtab, body.liquid:not(.incognito):not(.chrome-light) #pill,
+  body.liquid:not(.incognito):not(.chrome-light) .update.idle:not(.show), body.liquid:not(.incognito):not(.chrome-light) #aipanel,
+  body.liquid:not(.incognito):not(.chrome-light) #findbar, body.liquid:not(.incognito):not(.chrome-light) #toast {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .06)) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 -1px 0 rgba(255, 255, 255, .06), inset 0 0 0 1px rgba(255, 255, 255, .14),
+      0 8px 22px -12px rgba(0, 0, 0, .6) !important;
+  }
+}

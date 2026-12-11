@@ -211,14 +211,19 @@ $('#btn-downloads').onclick = () => openDownloads()
 // the Update pill: a click restarts and installs (the restart screen plays); right-click or the chevron offers
 // Restart now, What's new in X.Y.Z (the card, on demand) and Later (hidden until the next launch)
 const updateMenuAt = e => { e.preventDefault(); e.stopPropagation(); const r = $('#btn-update').getBoundingClientRect(); api.do('update', 'menu', { x: r.left, y: r.bottom + 6 }) }
-$('#btn-update').onclick = e => { if (upNote) { e.preventDefault(); endUpdatedNote(true); openWhatsNew(); return } if (e.target.closest('.up-chev')) return updateMenuAt(e); api.do('update', 'install') }
-$('#btn-update').addEventListener('contextmenu', e => { if (upNote) { e.preventDefault(); return } updateMenuAt(e) })
+$('#btn-update').onclick = e => { if (upNote) { e.preventDefault(); endUpdatedNote(true); openWhatsNew(); return } if (!upShown) return api.do('update', 'check'); if (e.target.closest('.up-chev')) return updateMenuAt(e); api.do('update', 'install') }
+$('#btn-update').addEventListener('contextmenu', e => { if (upNote || !upShown) { e.preventDefault(); return } updateMenuAt(e) })
 // shows the pill (with its one spring entrance the first time it appears) or hides it
 let upShown = false, upSpring = null
 function setUpdateButton(b) {
   const el = $('#btn-update'), show = !!(b && b.show)
   if (upNote && !(b && b.note)) { if (!show) return; endUpdatedNote(false, true) }   // the note holds; a newer staged update takes the pill back
   if (show && !b.note) el.title = 'A new Wisp is ready. Restart to update'
+  // Wisp: the button is always there. With nothing staged it is a quiet Updates pill that checks for a new Wisp
+  // (not in the App Store build, which updates through the store)
+  el.classList.toggle('idle', !show && document.documentElement.dataset.mas !== '1')
+  if (!show && !upNote) { const l = el.querySelector('.up-l'); if (l) l.textContent = 'Updates'; el.title = 'Check for a new Wisp' }
+  if (show && !b.note) { const l = el.querySelector('.up-l'); if (l) l.textContent = 'Update' }
   if (show === upShown) return
   upShown = show; el.classList.toggle('show', show)
   if (!show) { el.style.transform = ''; el.style.opacity = ''; return }
@@ -1779,6 +1784,7 @@ function applyTheme() {
   const b = document.body
   b.classList.toggle('themed', !!th.bg)
   b.classList.toggle('glass', !!th.glass)
+  b.classList.toggle('liquid', !!th.liquid)
   b.classList.toggle('chrome-dark', th.dark === true)
   b.classList.toggle('chrome-light', th.dark === false)
   document.documentElement.style.setProperty('--theme-bg', th.bg || 'none')

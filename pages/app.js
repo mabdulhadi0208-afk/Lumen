@@ -100,6 +100,7 @@ let sub = location.pathname.replace(/^\/+|\/+$/g, '')
 function applyLook(s) {
   document.documentElement.style.setProperty('--accent', s.accent || WISP_ACCENT[s.appIcon] || WISP_ACCENT.violet)
   document.body.dataset.motion = s.motion
+  document.documentElement.classList.toggle('liquid', s.browserTheme === 'liquid')
   Jelly.setMode(s.motion === 'lively' ? 'jelly' : s.motion)
   const was = window.Glass && Glass.on
   if (window.Glass) { Glass.setMode(page === 'newtab' || !page ? Jelly.getMode() : 'off'); if (was !== Glass.on && typeof buildClock === 'function' && document.getElementById('clock')) buildClock() }
@@ -471,7 +472,7 @@ function appearance(m) {
     </div>
   </div>
   <div class="card"><h3>BROWSER THEME</h3>
-    <div class="themes">${Object.entries(LUMEN_THEMES).map(([k, v]) => `<button class="thb ${k === (S.browserTheme || 'default') ? 'on' : ''}" data-th="${k}"><i style="background:${v.bg || 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 45%, #0d0a16), var(--accent))'}"><b class="${v.dark ? 'dk' : ''}"></b></i><span>${v.name}</span></button>`).join('')}
+    <div class="themes">${Object.entries(LUMEN_THEMES).map(([k, v]) => `<button class="thb ${k === (S.browserTheme || 'default') ? 'on' : ''}" data-th="${k}"><i style="background:${v.sw || v.bg || 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 45%, #0d0a16), var(--accent))'}"><b class="${v.dark ? 'dk' : ''}"></b></i><span>${v.name}</span></button>`).join('')}
       <button class="thb ${S.browserTheme === 'custom' ? 'on' : ''}" data-th="custom"><i id="cprev" style="background:linear-gradient(${(S.themeCustom || {}).angle || 135}deg, ${(S.themeCustom || {}).a || '#5b8cff'}, ${(S.themeCustom || {}).b || '#8a63f2'})"><b></b></i><span>Custom</span></button></div>
     <div class="row" id="customrow" style="${S.browserTheme === 'custom' ? '' : 'display:none'}"><div class="grow"><div class="t">Your colors</div><div class="d">Pick two colors for the gradient.</div></div>
       ${[['ca', (S.themeCustom || {}).a || '#5b8cff', 'First color'], ['cb', (S.themeCustom || {}).b || '#8a63f2', 'Second color']].map(([id, v, t]) => `<label class="cswatch" title="${t}" style="--c:${esc(v)}"><input type="color" id="${id}" value="${esc(v)}" aria-label="${t}"><i></i><span>${esc(v)}</span></label>`).join('')}

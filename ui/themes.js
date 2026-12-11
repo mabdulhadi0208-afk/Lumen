@@ -2,6 +2,8 @@
 // 4.6: every theme is one calm, deep or soft tone (no more multi-colour washes); Lumen paints it flat.
 window.LUMEN_THEMES = {
   default: { name: 'Wisp', bg: '', dark: null },
+  // Wisp in Liquid Glass: the same colours as Wisp, every surface a sheet of frosted glass over a mesh of your colour
+  liquid: { name: 'Liquid Glass', bg: '', dark: null, liquid: true, sw: 'radial-gradient(80% 90% at 20% 10%, rgba(255,255,255,.75), transparent 60%), radial-gradient(90% 90% at 90% 100%, color-mix(in srgb, var(--accent) 80%, #ffffff), transparent 70%), color-mix(in srgb, var(--accent) 55%, #ffffff)' },
   glass: { name: 'Paper', dark: false, glass: true, bg: 'linear-gradient(135deg, #f4f0e8, #ebe5da)' },
   glassdark: { name: 'Ink', dark: true, glass: true, bg: 'linear-gradient(135deg, #12141f, #16150f)' },
   midnight: { name: 'Midnight', dark: true, bg: 'linear-gradient(160deg, #141823, #1a1e2a)' },

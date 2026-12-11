@@ -107,7 +107,7 @@ if (!CHILD) {
       ok(b.label === 'Update' && b.chev, 'it is a small pill: "' + b.label + '" with a chevron for its menu')
       ok(b.h <= 26 && b.w < 110, `it is compact: ${Math.round(b.w)} x ${Math.round(b.h)}`)
       ok(b.title === 'A new Wisp is ready. Restart to update', 'the tooltip says Lumen, no number: ' + b.title)
-      ok(b.bg === 'rgb(31, 107, 82)', 'it is emerald (the accent): ' + b.bg)
+      ok(b.bg === 'rgb(124, 58, 237)', 'it is the Wisp accent (violet): ' + b.bg)
       ok(b.fg === 'rgb(246, 243, 237)', 'with paper text: ' + b.fg)
       ok(b.anim === 'none' && !b.tf && !b.op, `nothing loops and the entrance spring has settled (animation ${b.anim}, transform "${b.tf}")`)
       ok(b.x >= 0 && b.right <= b.iw && b.y >= 0 && b.bottom <= b.ih, `it sits inside the window (${Math.round(b.x)}, ${Math.round(b.y)})`)

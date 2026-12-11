@@ -136,10 +136,10 @@ app.whenReady().then(async () => {
   ok(!/\$\s?\d+\.\d\d|[0-9]\.99/.test(src), 'no price is written into the pages or the chrome')
 
   // Cmd K
-  const cmd = await ex(`(() => { const c = COMMANDS.find(c => c.t === 'Support Lumen'); return c ? c.k.join(',') : '' })()`)
-  ok(/tip/.test(cmd), 'Cmd K has Support Lumen (found by tip, support, donate)')
+  const cmd = await ex(`(() => { const c = COMMANDS.find(c => c.t === 'Support Wisp'); return c ? c.k.join(',') : '' })()`)
+  ok(/tip/.test(cmd), 'Cmd K has Support Wisp (found by tip, support, donate)')
   await ex(`openCmd('newtab', 'tip jar'); 1`); await wait(900)
-  ok(await ex(`[...document.querySelectorAll('#cmd-results .res')].some(r => /Support Lumen/.test(r.textContent))`), 'typing tip jar in the command bar finds Support Lumen')
+  ok(await ex(`[...document.querySelectorAll('#cmd-results .res')].some(r => /Support Wisp/.test(r.textContent))`), 'typing tip jar in the command bar finds Support Wisp')
   await ex(`closeCmd(true); 1`); await wait(400)
   await ex(`COMMANDS.find(c => c.t === 'Support Lumen').run(); 1`)
   let t = null

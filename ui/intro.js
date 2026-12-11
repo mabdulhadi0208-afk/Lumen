@@ -16,6 +16,9 @@
       { icon: 'bolt', text: 'A brand new Wisp icon, in the Dock, the menus and every page' },
       { icon: 'layers', text: 'Pick from 12 app icons in Settings, Appearance, App icon. The Dock icon changes right away and follows dark mode' },
       { icon: 'check', text: 'New Tab matches your icon: a rich gradient in its colours, with the search, the clock and every card tinted to match' },
+      { icon: 'bolt', text: 'If you already use Wisp AI with your own Claude key, it stays free from Wisp for good, even if Wisp ever offers a paid built-in AI' },
+      { icon: 'lock', text: 'Turn on Sync and your free-for-good Wisp AI comes along to your other Macs, end-to-end encrypted like everything else' },
+      { icon: 'sparkle', mas: true, text: 'Support Wisp: a tip jar in Settings, About Wisp, and in the command bar. A tip unlocks nothing, it just keeps Wisp going' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

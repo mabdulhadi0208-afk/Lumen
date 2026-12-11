@@ -4,66 +4,73 @@
 <meta charset="utf-8">
 <script>(function(){var h=location.hash.slice(1);if(h==='drop'){location.replace('https://drop.getlumen.info/');return}document.documentElement.setAttribute('data-view',h==='get-drop'?'drop':/^(koi|grab)$/.test(h)?h:'home')})()</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lumen 4.7.5 - A browser that feels alive</title>
-<meta name="description" content="Lumen 4.7.5 for Mac and Windows: fresh, the moment it ships. Small changes to how Lumen looks arrive within minutes, and the windows you already have open switch over by themselves when you are not using them, with every tab right where it was. Apple Passwords is Lumen's password manager. Apple Passwords fills your logins, your passwords and verification codes from iCloud Keychain, with one menu in every sign-in field, never two. Sign-ins never spin: sites offer your password straight away, and a plugged-in security key still works. Signed and notarized by its developer, so macOS opens it without warnings. Sound plays only from the tab you are on.">
-<link rel="canonical" href="https://getlumen.info/">
+<title>Wisp - A fast, private browser that feels alive</title>
+<meta name="description" content="Wisp is a fast, private browser for Mac, Windows and iPhone that feels alive: ads and trackers blocked, Apple Passwords built in, Wisp AI on every page, and twelve app icons whose colours flow into your New Tab.">
+<link rel="canonical" href="https://wisp.getlumen.info/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Lumen">
-<meta property="og:url" content="https://getlumen.info/">
-<meta property="og:title" content="Lumen - A browser that feels alive">
-<meta property="og:description" content="A free browser for Mac and Windows in calm paper and ink, with spring motion, Lumen AI on every page and zero clutter.">
-<meta property="og:image" content="https://getlumen.info/og.jpg">
+<meta property="og:site_name" content="Wisp">
+<meta property="og:url" content="https://wisp.getlumen.info/">
+<meta property="og:title" content="Wisp - A fast, private browser that feels alive">
+<meta property="og:description" content="A fast, private browser for Mac, Windows and iPhone. Ads blocked, Apple Passwords built in, Wisp AI on every page, and twelve icons to make it yours.">
+<meta property="og:image" content="https://wisp.getlumen.info/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://getlumen.info/og.jpg">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Lumen","alternateName":"Lumen Browser","applicationCategory":"BrowserApplication","operatingSystem":"macOS, Windows","url":"https://getlumen.info/","downloadUrl":"https://github.com/mabdulhadi0208-afk/lumen/releases/latest","image":"https://getlumen.info/og.jpg","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+<meta name="twitter:image" content="https://wisp.getlumen.info/og.jpg">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Wisp","alternateName":"Wisp Browser","applicationCategory":"BrowserApplication","operatingSystem":"macOS, Windows, iOS","url":"https://wisp.getlumen.info/","downloadUrl":"https://github.com/mabdulhadi0208-afk/lumen/releases/latest","image":"https://wisp.getlumen.info/og.jpg","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#f6f3ed" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0c0a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f1dfff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#211633" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/instrument-serif.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* =====================================================================
-   getlumen.info in Maison: warm paper and deep ink, hairlines, solid surfaces,
-   Instrument Serif for the big words, Geist for the rest, one emerald accent.
-   No gradients, no blur, no loops. Buttons fill from where the pointer comes in.
+   Wisp: soft violet washes taken from the Wisp icon, hairlines, solid surfaces,
+   Instrument Serif for the big words, Geist for the rest, one violet accent.
+   No blur, no loops. Buttons fill from where the pointer comes in.
    ===================================================================== */
 @font-face{font-family:"Geist";src:url("fonts/geist.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2013-2014,U+2018-201E,U+2020-2022,U+2026,U+2030,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2212}
 @font-face{font-family:"Geist";src:url("fonts/geist-ext.woff2") format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-024F,U+20A0-20AB,U+20AD-20CF}
 @font-face{font-family:"Instrument Serif";src:url("fonts/instrument-serif.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Instrument Serif";src:url("fonts/instrument-serif-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
 :root{
-  --bg:#f6f3ed;--bg2:#eeeae1;--card:#fcfbf8;--fg:#15130f;--fg2:#5a544a;--fg3:#766f63;
-  --line:rgba(21,19,15,.11);--line2:rgba(21,19,15,.22);
-  --solid:#15130f;--on-solid:#f6f3ed;--noir:#15130f;--on-noir:#f4efe5;--noir-line:rgba(244,239,229,.18);
-  --accent:#1f6b52;--accent-ink:#1f6b52;
-  --shadow:0 30px 60px -40px rgba(21,19,15,.45);
+  --bg:#f8f5ff;--bg2:#ece6ff;--card:#fdfcff;--fg:#17132b;--fg2:#544d70;--fg3:#6f678e;
+  --line:rgba(40,24,90,.11);--line2:rgba(40,24,90,.22);
+  --solid:#1c1536;--on-solid:#f8f5ff;--noir:#150f28;--on-noir:#f1edff;--noir-line:rgba(241,237,255,.16);
+  --accent:#8b5cf6;--accent-ink:#6d3fe0;
+  --wash:linear-gradient(180deg,#f1dfff 0,#dcd8ff 720px,#f8f5ff 1500px);
+  --grad:linear-gradient(100deg,#3730a3 0%,#8b5cf6 55%,#d79cff 100%);
+  --shadow:0 30px 60px -40px rgba(55,48,163,.45);
   --ease:cubic-bezier(.2,.8,.2,1);
   --sans:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
   --serif:"Instrument Serif","Iowan Old Style","Palatino Linotype",Georgia,serif;
   color-scheme:light;
 }
 :root[data-theme=dark]{
-  --bg:#0d0c0a;--bg2:#1b1916;--card:#131210;--fg:#f2eee5;--fg2:#aba495;--fg3:#8d8678;
-  --line:rgba(242,238,229,.1);--line2:rgba(242,238,229,.22);
-  --solid:#f2eee5;--on-solid:#0d0c0a;--noir:#191714;--on-noir:#f4efe5;--noir-line:rgba(244,239,229,.14);
-  --accent-ink:#7cc4a6;--shadow:0 30px 60px -36px rgba(0,0,0,.9);
+  --bg:#0e0b1c;--bg2:#1c1532;--card:#151027;--fg:#f1edff;--fg2:#b3abd0;--fg3:#948bb5;
+  --line:rgba(241,237,255,.1);--line2:rgba(241,237,255,.22);
+  --solid:#f1edff;--on-solid:#0e0b1c;--noir:#1a1230;--on-noir:#f1edff;--noir-line:rgba(241,237,255,.14);
+  --accent-ink:#c4a8ff;--wash:linear-gradient(180deg,#211633 0,#0e0b1c 900px);
+  --grad:linear-gradient(100deg,#a5a0ff 0%,#b48cff 50%,#e2b8ff 100%);
+  --shadow:0 30px 60px -36px rgba(0,0,0,.9);
   color-scheme:dark;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme=light]){
-    --bg:#0d0c0a;--bg2:#1b1916;--card:#131210;--fg:#f2eee5;--fg2:#aba495;--fg3:#8d8678;
-    --line:rgba(242,238,229,.1);--line2:rgba(242,238,229,.22);
-    --solid:#f2eee5;--on-solid:#0d0c0a;--noir:#191714;--on-noir:#f4efe5;--noir-line:rgba(244,239,229,.14);
-    --accent-ink:#7cc4a6;--shadow:0 30px 60px -36px rgba(0,0,0,.9);
+    --bg:#0e0b1c;--bg2:#1c1532;--card:#151027;--fg:#f1edff;--fg2:#b3abd0;--fg3:#948bb5;
+  --line:rgba(241,237,255,.1);--line2:rgba(241,237,255,.22);
+  --solid:#f1edff;--on-solid:#0e0b1c;--noir:#1a1230;--on-noir:#f1edff;--noir-line:rgba(241,237,255,.14);
+  --accent-ink:#c4a8ff;--wash:linear-gradient(180deg,#211633 0,#0e0b1c 900px);
+  --grad:linear-gradient(100deg,#a5a0ff 0%,#b48cff 50%,#e2b8ff 100%);
+  --shadow:0 30px 60px -36px rgba(0,0,0,.9);
     color-scheme:dark;
   }
 }
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;scroll-padding-top:88px;background:var(--bg)}
-body{margin:0;background:var(--bg);color:var(--fg);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+body{margin:0;background:var(--wash) top/100% 1500px no-repeat,var(--bg);color:var(--fg);font:400 16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
 img,video{display:block;max-width:100%;height:auto}
 a{color:inherit}
 h1,h2,h3{font-family:var(--serif);font-weight:400;letter-spacing:-.015em;line-height:1;margin:0;text-wrap:balance}
@@ -108,10 +115,10 @@ kbd{font:500 .82em/1 var(--sans);padding:3px 7px;border-radius:6px;box-shadow:in
 .band .btn.solid{background:var(--on-noir);color:var(--noir);box-shadow:none;--flow:var(--accent);--flow-fg:#fff}
 
 /* ---------- nav ---------- */
-.nav{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--line)}
 .nav .bar{display:flex;align-items:center;gap:10px;min-height:66px}
 .brand{display:flex;align-items:center;gap:11px;text-decoration:none;font:400 27px/1 var(--serif);letter-spacing:-.01em;color:var(--fg)}
-.brand img{width:30px;height:30px}
+.brand img{width:30px;height:30px;border-radius:7px}
 .brand small{font:500 11px/1 var(--sans);letter-spacing:.06em;padding:5px 8px;border-radius:99px;box-shadow:inset 0 0 0 1px var(--line2);color:var(--fg2)}
 .nav .links{display:flex;gap:2px;margin-left:auto}
 .nav .links a{text-decoration:none;font:500 14px/1 var(--sans);color:var(--fg2);padding:11px 14px;border-radius:99px;--flow:var(--bg2);--flow-fg:var(--fg)}
@@ -269,7 +276,7 @@ h3 kbd{font:inherit;font-size:.82em;padding:0 .18em;border-radius:.14em;vertical
 .app .btn{align-self:flex-start;margin-top:auto}
 
 /* closing bands */
-.band{background:var(--noir);color:var(--on-noir);padding:clamp(84px,11vw,150px) 0 clamp(64px,8vw,110px)}
+.band{background:radial-gradient(120% 90% at 85% 0%,#3b2a6b 0,transparent 60%),linear-gradient(160deg,#211633,#0e0b1c);color:var(--on-noir);padding:clamp(84px,11vw,150px) 0 clamp(64px,8vw,110px)}
 .band .kicker{color:rgba(244,239,229,.72)}
 .band-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px;align-items:end}
 .band h2{font-size:clamp(3.6rem,10vw,8.4rem);line-height:.88;letter-spacing:-.03em;margin-top:22px}
@@ -302,9 +309,9 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
 @media (prefers-reduced-motion:no-preference){
   .js .rv{opacity:0;transform:translateY(28px);transition:opacity .9s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
   .js .rv.in{opacity:1;transform:none}
-  .hero .wrap>:not(.hero-grid),.hero-copy>*,.hero-grid .seal{animation:rise .9s var(--ease) both}
+  .hero .wrap>:not(.hero-grid),.hero-copy>*,.hero-grid .seal,.hero-grid .appicon{animation:rise .9s var(--ease) both}
   .hero-copy>:nth-child(2){animation-delay:.06s}.hero-copy>:nth-child(3){animation-delay:.12s}.hero-copy>:nth-child(4){animation-delay:.18s}.hero-copy>:nth-child(5){animation-delay:.24s}
-  .hero-grid .seal{animation-delay:.16s}.hero .hero-plate{animation-delay:.3s}
+  .hero-grid .seal,.hero-grid .appicon{animation-delay:.16s}.hero .hero-plate{animation-delay:.3s}
 }
 @keyframes rise{from{opacity:0;transform:translateY(22px)}}
 @media (prefers-reduced-motion:reduce){:root{--flow-in:0s;--flow-out:0s;--flow-flip:0s}.fl,.fl:hover,.fl *,.fl:hover *,.fl::before,.fl:hover::before,.play{transition:none}}
@@ -353,17 +360,41 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
   .play{width:68px;height:68px;margin:-34px 0 0 -34px}
   .nav .cta{padding:8px 14px}
 }
+
+/* ---------- Wisp ---------- */
+.wisp-title{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.appicon{flex:none;width:clamp(150px,19vw,270px);margin-bottom:10px}
+.appicon img{width:100%;height:auto;filter:drop-shadow(0 26px 34px rgba(76,48,170,.32))}
+.appicon.sm{width:clamp(110px,12vw,170px)}
+.band .appicon img{filter:drop-shadow(0 24px 30px rgba(0,0,0,.5))}
+.icongrid{list-style:none;padding:0;margin:56px auto 0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:34px 22px;max-width:1080px}
+.icongrid li{display:flex;flex-direction:column;align-items:center;gap:12px;font:500 14px/1 var(--sans);color:var(--fg2)}
+.icongrid img{width:100%;max-width:160px;transition:transform .5s var(--ease)}
+.icongrid li:hover img{transform:translateY(-4px) scale(1.03)}
+.seticon{max-width:1080px;margin:64px auto 0}
+.pair.ntp{margin-top:56px}
+.iph{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,80px);align-items:center}
+.iph .head h2{font-size:clamp(3rem,6.4vw,5.4rem)}
+.phones{display:flex;justify-content:center;gap:clamp(14px,2.4vw,30px);align-items:flex-start}
+.phone{flex:0 1 230px;display:flex;flex-direction:column;align-items:center;gap:14px;font:400 13.5px/1.3 var(--sans);color:var(--fg2)}
+.phone:nth-child(2){margin-top:44px}
+.phone img{width:100%;aspect-ratio:202/440;object-fit:cover;border-radius:clamp(22px,3vw,36px);border:clamp(5px,.7vw,8px) solid #0d0a18;box-shadow:0 0 0 1px rgba(120,100,200,.35),0 40px 70px -36px rgba(40,24,110,.7)}
+.apps.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1000px){.apps.three{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.icongrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:900px){.iph{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.apps.three{grid-template-columns:minmax(0,1fr)}.hero-grid .appicon,.band-grid .appicon{order:-1;width:112px}.pair.ntp{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:520px){.icongrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 14px}.phones{gap:10px}.phone:nth-child(2){margin-top:24px}}
 </style>
 </head>
 <body>
 <header class="nav">
   <div class="wrap bar">
-    <a class="brand" href="#top"><img src="icon.webp" alt="" width="30" height="30">Lumen <small>4.7.5</small></a>
+    <a class="brand" href="#top"><img src="icon.webp" alt="" width="30" height="30">Wisp</a>
     <nav class="links" aria-label="Sections">
-      <a class="h fl" href="#new">What's new</a>
-      <a class="h fl" href="#speed">Speed</a>
-      <a class="h fl" href="#only">Only in Lumen</a>
-      <a class="p fl" href="#top">Lumen</a>
+      <a class="h fl" href="#icons">Icons</a>
+      <a class="h fl" href="#iphone">iPhone</a>
+      <a class="h fl" href="#features">Features</a>
+      <a class="p fl" href="#top">Wisp</a>
       <a class="nk fl" href="#koi">Koi</a>
       <a class="ng fl" href="#grab">Grab</a>
       <a class="nd fl" href="https://drop.getlumen.info/">Drop</a>
@@ -383,285 +414,152 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
   <div class="wrap">
     <div class="hero-grid">
       <div class="hero-copy">
-        <span class="kicker">New in 4.7.5</span>
-        <h1>Lumen <em>4.7.5</em></h1>
-        <p class="lede">Fresh, the moment it ships. Small changes to how Lumen looks and its pages now reach you within minutes: Lumen looks every 10 minutes and whenever you come back to it, and the windows you already have open switch over by themselves the moment you are not using them, with every tab right where it was. Apple Passwords, and only Apple Passwords, fills your logins in Lumen: your passwords and verification codes from iCloud Keychain, built in and on from the start, with one menu in every sign-in field, never two. Sign-ins never spin: sites offer your password straight away, and a security key you plug in still works. Signed and notarized by its developer, so macOS opens it without warnings. Every refresh is checked file by file. And sound plays only from the tab you are on.</p>
+        <span class="kicker">The browser for Mac and Windows</span>
+        <h1 class="wisp-title">Wisp</h1>
+        <p class="lede">A fast, private browser that feels alive. Ads and trackers blocked, Apple Passwords built in, Wisp AI on every page, and twelve icons to make it yours.</p>
         <div class="dl">
           <a class="btn solid fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-mac-arm64.dmg">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>
-            <span class="t">Download for Mac<small>Apple Silicon</small></span></a>
+            <span class="t">Download Wisp for Mac<small>Apple Silicon</small></span></a>
           <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-mac-x64.dmg">
             <span class="t">Mac Intel<small>x64 .dmg</small></span></a>
           <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-win-x64.exe">
             <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.2 10.3 4v7.3H3zm8.3-1.3L21 2.5v8.8h-9.7zM3 12.7h7.3V20L3 18.8zm8.3 0H21v8.8l-9.7-1.4z"/></svg>
             <span class="t">Windows<small>x64 installer</small></span></a>
         </div>
-        <p class="subdl">For Mac and Windows. Source and every release on <a href="https://github.com/mabdulhadi0208-afk/lumen">GitHub</a>.</p>
+        <p class="subdl">Free for Mac and Windows, and on <a href="https://apps.apple.com/app/id6840966854">the App Store</a> for iPhone. Source and every release on <a href="https://github.com/mabdulhadi0208-afk/lumen">GitHub</a>.</p>
       </div>
-      <div class="seal"><img src="icon.webp" alt="Lumen app icon" width="320" height="320"></div>
+      <div class="appicon"><img class="only-light" src="icon.webp" alt="The Wisp app icon, a violet W" width="320" height="320"><img class="only-dark" src="icon-dark.webp" alt="The Wisp app icon, a violet W" width="320" height="320"></div>
     </div>
-    <figure class="plate hero-plate"><img src="shots/home-dark.webp" alt="The Lumen home page in dark mode: a hero banner with a greeting, a live day summary and a large clock, smart search and pulse tiles" width="1280" height="820" fetchpriority="high"></figure>
+    <figure class="plate hero-plate"><img class="only-light" src="shots/ntp-violet-light.webp" alt="Wisp's New Tab in violet: a big card with a greeting and a clock, a search pill, and Favourites below" width="1424" height="790" fetchpriority="high"><img class="only-dark" src="shots/ntp-violet-dark.webp" alt="Wisp's New Tab in violet, in dark mode" width="1424" height="790"></figure>
   </div>
 </section>
 
 <main>
-<section class="sec film" id="film">
+<section class="sec ruled" id="icons">
   <div class="wrap">
     <div class="head c">
-      <span class="kicker">The film</span>
-      <h2>Lumen in <em>60 seconds.</em></h2>
-      <p>Only what Lumen does. Nothing every other browser already has.</p>
+      <span class="kicker">App icon</span>
+      <h2>Twelve icons. <em>Pick yours.</em></h2>
+      <p>Choose a colour in Settings, Appearance. On a Mac it changes Wisp's icon in the Dock right away. On iPhone it changes the Home Screen icon. Each one comes in light and dark.</p>
     </div>
-    <figure class="plate film-plate"><div class="player" id="player"><video src="shots/film.mp4" poster="shots/film-poster.webp" controls playsinline preload="none" width="1920" height="1080"></video><button class="play fl" type="button" aria-label="Play the film"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg></button></div></figure>
+    <ul class="icongrid">
+      <li><img class="only-light" src="icons/violet-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/violet-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Violet</span></li>
+      <li><img class="only-light" src="icons/sunset-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/sunset-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Sunset</span></li>
+      <li><img class="only-light" src="icons/teal-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/teal-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Teal</span></li>
+      <li><img class="only-light" src="icons/emerald-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/emerald-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Emerald</span></li>
+      <li><img class="only-light" src="icons/rose-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/rose-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Rose</span></li>
+      <li><img class="only-light" src="icons/gold-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/gold-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Gold</span></li>
+      <li><img class="only-light" src="icons/ocean-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/ocean-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Ocean</span></li>
+      <li><img class="only-light" src="icons/candy-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/candy-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Candy</span></li>
+      <li><img class="only-light" src="icons/berry-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/berry-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Berry</span></li>
+      <li><img class="only-light" src="icons/lime-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/lime-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Lime</span></li>
+      <li><img class="only-light" src="icons/glacier-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/glacier-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Glacier</span></li>
+      <li><img class="only-light" src="icons/graphite-light.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><img class="only-dark" src="icons/graphite-dark.webp" alt="" width="256" height="256" loading="lazy" decoding="async"><span>Graphite</span></li>
+    </ul>
+    <figure class="plate seticon"><img class="only-light" src="shots/set-icon-light.webp" alt="Wisp Settings, Appearance: the App icon card with the twelve colours, Violet chosen" width="1424" height="790" loading="lazy" decoding="async"><img class="only-dark" src="shots/set-icon-dark.webp" alt="Wisp Settings, Appearance in dark mode: the App icon card with the twelve colours" width="1424" height="790" loading="lazy" decoding="async"><figcaption>Settings, Appearance, App icon</figcaption></figure>
   </div>
 </section>
 
-<section class="sec ruled" id="new">
+<section class="sec ruled" id="newtab">
   <div class="wrap">
-    <div class="spread">
+    <div class="head c">
+      <span class="kicker">New Tab</span>
+      <h2>New Tab in <em>your colour.</em></h2>
+      <p>Every new tab opens on a big card with a greeting, a clock and your favourite sites. It takes on the colours of the icon you picked, in light and in dark, so Wisp feels like one thing from the Dock to the page.</p>
+    </div>
+    <div class="pair ntp"><figure class="plate"><img src="shots/ntp-sunset-light.webp" alt="Wisp's New Tab in Sunset, light: warm orange and red card, search pill and Favourites" width="1424" height="790" loading="lazy" decoding="async"><figcaption>Sunset, light</figcaption></figure><figure class="plate"><img src="shots/ntp-teal-dark.webp" alt="Wisp's New Tab in Teal, dark: a teal and blue card over a deep page" width="1424" height="790" loading="lazy" decoding="async"><figcaption>Teal, dark</figcaption></figure></div>
+  </div>
+</section>
+
+<section class="sec ruled" id="iphone">
+  <div class="wrap">
+    <div class="iph">
       <div class="head">
-        <span class="kicker">What's new in 4.7.5</span>
-        <h2>Fresh, the moment it ships. <em>In the windows you already have open.</em></h2>
+        <span class="kicker">iPhone</span>
+        <h2>Wisp for <em>iPhone.</em></h2>
+        <p>The same calm start page in your pocket: Cards, Smoked or Bento layouts, Wisp AI a tap away, blocked trackers counted on the page, and the same twelve icons for your Home Screen.</p>
+        <div class="dl"><a class="btn solid fl" href="https://apps.apple.com/app/id6840966854"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg><span class="t">App Store<small>Wisp Browser for iPhone</small></span></a></div>
       </div>
-      <p class="longread">Lumen 4.7.5 brings interface refreshes to you within minutes instead of hours. Lumen looks for one 5 seconds after it starts, every 10 minutes after that, and whenever you come back to it, and each look is nearly free: Lumen only asks whether anything changed, and downloads a refresh only when there is a new one. The windows you already have open no longer wait for a new window or tab: the moment you are not using one, because you switched to another app or have not touched it for a minute, its toolbar and tabs bar switch to the refresh by themselves, with every tab, the tab in front and your place on each page right where they were. Nothing switches while a menu, the command bar, the find bar, a dialog or a prompt is open, or while you type. Open New Tab and Settings pages switch over too, once they are not in front of you. Every refresh is still checked file by file, and a page or window that does not come up from one goes straight back to the built-in look, and that refresh is never used again. Settings, About shows when Lumen last looked and how often it looks, and Check for updates looks for an update and a refresh at once. Settings now has a Get Koi page, and the command bar links to Koi. Lumen 4.7.4 makes Apple Passwords its password manager. iCloud Passwords, Apple's extension for iCloud Keychain, is built into Lumen and on from the start: the first time Lumen starts it fetches the extension from the Chrome Web Store, the same copy Chrome uses, and connects it to your Mac. Type the 6-digit code your Mac shows once, and from then on Apple Passwords fills your logins, your passwords and verification codes, as you sign in. While it is connected, Lumen's own fill menu, strong password offer and save prompt stay out of the way, so a sign-in field only ever shows one menu, Apple's. The passwords you saved in Lumen before stay safe, sealed in its key vault, and step in by themselves if you turn iCloud Passwords off or use Lumen on a computer without it. Settings, Passwords now opens with iCloud Passwords and its switch, and says whether Lumen's own list is standing by or in use. Sign-ins never spin: sites offer your password straight away, the moment you press sign in, on Apple, Google and everywhere else, and if a security key is plugged in, Lumen hands the sign-in to it and waits for your touch. Every extension has its own On and Off switch in Extensions, and stays off when you turn it off. Lumen 4.7.1 is signed and notarized by its developer. Every copy of Lumen now carries its developer's Developer ID signature and Apple's notarization, so macOS opens it straight away, with no warning and no right-click, Open. Because macOS now knows that every new version is the same Lumen, permissions like camera, microphone and screen sharing stay granted across updates, and saved passwords stay unlocked; macOS may ask one last time after this update, and then not again. Before an update is installed, Lumen checks that the new copy is signed by its developer and throws away any copy that is not. Lumen 4.7 started keeping itself fresh between versions. Small changes to Lumen's look and to its own pages, like Settings and the New Tab page, now arrive on their own, as fast as the website changes, with no download to install and no restart. Nothing changes under you: since 4.7.5 a window you are using waits until you look away, then switches with its tabs exactly as they were. Every file is checked against its fingerprint before Lumen uses it, only the interface ever changes this way, and if a refreshed interface ever fails to come up, Lumen goes straight back to the one built into it and never uses that refresh again. Settings, About shows when the interface was last refreshed, and it all follows your Automatic updates switch. Lumen 4.6.14 plays sound only from the tab you are on. Leave a tab that is playing a video or music and Lumen pauses it, in every frame of the page, embedded players included; come back and it picks up exactly where it stopped. Lumen only plays again what it paused itself, so a pause of your own always stays paused, and anything that will not pause, like a page making its own sound, is muted while you are away instead and unmuted when you return. A tab on a call, using your camera, microphone or screen, is never paused or muted, a video floating in picture in picture keeps playing, and the speaker on a playing tab opens its sound menu: Mute, Keep Playing in the Background for that tab, and Always Allow Sound for the site. The first time Lumen pauses a music site it offers to let that site play on, and Settings, General, Sound has the switch and your list of sites that always play in the background. The media pill in the toolbar says Paused while away, and its play button takes you back to that tab, where it plays again. A tab, window or Peek you close goes quiet at once. Lumen 4.6.13 opens straight to your tabs. There is no intro film any more: not the first time you open Lumen, not after an update, and no full-screen animation when Lumen restarts to update. After an update the emerald Update button simply says Updated to 4.6.13 for a few seconds and then goes, with nothing over your page. Click it while it is there, or open What's new from the command bar, the More menu or Settings, About, and a calm sheet lists what changed in this version, one line each. Lumen 4.6.12 makes extensions feel at home. Stylish used to say it could not run on Google Classroom and other sites: it marks a tab "unsupported" while the tab shows the New Tab page, and Lumen kept that mark after the tab went to a real site. Now an extension's button, with its popup, icon, title and badge for that tab, resets when the tab goes to another page, the way Chrome does it. Extensions that restyle pages, like Stylus and Dark Reader, can add styles from a file, to every frame of a page or to just one, and take them off again; they find the right tab, the one in front in this window, and tabs that match an address on any port; and an extension allowed on every site is told so when it checks, while it still only touches the sites it asked for. Lumen 4.6.11 puts you back on camera. Google Meet used to say "Permission needed" for your camera and microphone and never asked, because Lumen told sites they were blocked before you had a say. Now a site that has not asked yet sees that it may ask, the way Chrome works: it asks, Lumen shows its prompt, and Allow gives it a live camera and microphone, with the device names it needs. Camera and microphone are remembered one by one, and Settings, Privacy and security, Site permissions now lists every site with Allow, Ask and Block for each thing it asked for, so you can let a site ask again at any time. While a tab uses your camera, microphone or screen, a small emerald dot sits in the address bar; click it to see and change that site's permissions. Present now (screen sharing) shows a picker of your screens and windows with live thumbnails instead of sharing your first screen, and on macOS 15 and later the system picker takes over. If macOS itself is blocking Lumen's camera, microphone or screen recording, a clear card says so and opens the right page of System Settings, instead of failing silently. Notifications only show after you say yes, and sites see "ask" instead of "blocked" before you choose; location, MIDI and the clipboard ask properly; and HID, USB, serial and Bluetooth devices get a chooser instead of failing, with Bluetooth no longer connecting to the first device it finds by itself. Lumen 4.6.10 makes sure nothing goes missing. Updating or restarting Lumen used to empty the Downloads list; now your last 200 downloads are kept, through updates, restarts and even a crash, and the list is saved safely even while Lumen quits to install an update. A download that was still running when Lumen closed comes back marked as stopped, and Retry picks it up from where it stopped when the site allows it, or starts it again. Clear and Remove are remembered too, and downloads from private windows are never saved. Lumen 4.6.9 keeps everything in frame. Click an extension's button near the right end of the toolbar and its popup now opens fully inside the window, its right edge lined up under the button the way Chrome does it, sized to what it shows and kept clear of the window's and the screen's edges; if the popup grows after it opens, it is fitted again at once, so nothing is ever cut off. Lumen 4.6.8 keeps updates out of your way. The update card no longer pops up over what you are doing: Lumen still checks and downloads in the background, and once an update is ready a small emerald Update button appears by the toolbar, or at the bottom of the sidebar if your tabs are on the side. Point at it to see which version is waiting. Click it to restart and update right away, or simply keep going: when you quit Lumen, the update installs as Lumen closes, with no card and no restart, and the next launch is the new version. Right-click the button, or click its small arrow, for What's new in the new version, or Later to tuck it away until next time. Updates are safer too: if a new copy ever arrives incomplete, Lumen puts the old one back, so it always opens. Closing or quitting still never leaves a window behind, and the Downloads list still opens by itself under its button as a download starts.</p>
+      <div class="phones">
+        <figure class="phone"><img src="shots/iphone-cards-violet.webp" alt="Wisp on iPhone, the Cards layout in violet: a greeting card with search, Favourites and Recently Visited" width="202" height="440" loading="lazy" decoding="async"><figcaption>Cards, violet</figcaption></figure>
+        <figure class="phone"><img src="shots/iphone-smoked-teal.webp" alt="Wisp on iPhone, the Smoked layout in teal: greeting, search, Favourites and a privacy tile" width="202" height="440" loading="lazy" decoding="async"><figcaption>Smoked, teal</figcaption></figure>
+        <figure class="phone"><img src="shots/iphone-bento-emerald.webp" alt="Wisp on iPhone, the Bento layout in emerald: tiles for a story, privacy, open tabs, Ask Wisp AI and Favourites" width="202" height="440" loading="lazy" decoding="async"><figcaption>Bento, emerald</figcaption></figure>
+      </div>
     </div>
-    <div class="plates">
-      <figure class="plate span"><img src="shots/icloud-passwords.webp" alt="Lumen Settings, Passwords: the heading says Apple Passwords is Lumen's password manager, then the iCloud Passwords card with a key icon, a switch turned on, the status Connected, and the line Passkeys are not used in Lumen; sites offer your password, filled by Apple Passwords. The iCloud Passwords button sits in the toolbar" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New in 4.7.4: Settings, Passwords opens with Apple Passwords</figcaption></figure>
-      <figure class="plate"><img src="shots/ext-switch-dark.webp" alt="Lumen Extensions in dark mode: the iCloud Passwords extension card, version 3.4.0, with an On switch, a Built in label and a Remove button" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: every extension gets an On and Off switch, and stays off when you say so</figcaption></figure>
-      <figure class="plate"><img src="shots/icloud-passwords-dark.webp" alt="Settings, Passwords in dark mode with the iCloud Passwords card reading Connected" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: the same in dark mode</figcaption></figure>
-      <figure class="plate span"><img src="shots/passwords-standby.webp" alt="Further down Settings, Passwords: Lumen's own passwords, marked Standing by. While iCloud Passwords is on, Lumen does not fill these or offer to save new ones, so a sign-in field only ever shows Apple's menu. Below, two saved passwords, none reused or weak" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: Lumen's own passwords stand by while Apple Passwords fills</figcaption></figure>
-      <figure class="plate span"><img src="shots/about-live.webp" alt="Lumen Settings, About, the Updates card: Automatic updates on, What's new in 4.7.5 with a Show button, and Interface refreshes, Refreshed Dec 3 with an emerald dot and the line Looked just now, and looks again every 10 minutes" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New in 4.7.5: About says when Lumen last looked for a refresh, and how often it looks</figcaption></figure>
-      <figure class="plate"><img src="shots/whatsnew.webp" alt="A travel guide page with Lumen's What's new sheet open over it: What's new in Lumen 4.7.5, Fresh, the moment it ships, six numbered lines about refreshes arriving within minutes, open windows and pages switching over when you are not using them, every refresh being checked, About showing when Lumen last looked, and the Get Koi page, and a Done button" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New in 4.7.5: fresh, the moment it ships</figcaption></figure>
-      <figure class="plate"><img src="shots/about-live-dark.webp" alt="Settings, About in dark mode, with What's new in 4.7.5 and Interface refreshes reading Refreshed, Looked just now" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: the same in dark mode</figcaption></figure>
-      <figure class="plate span"><img src="shots/sound-menu.webp" alt="A travel guide page in front, with a Late Night Radio tab behind it showing a paused speaker. Its sound menu is open under the speaker: Mute Tab, Keep Playing in the Background, Always Allow Sound on radio.example.com and Sound Settings. The media pill in the toolbar reads Paused while away" width="1264" height="700" loading="lazy" decoding="async"><figcaption>4.6.14: the speaker on a tab opens its sound menu, with Keep Playing in the Background</figcaption></figure>
-      <figure class="plate"><img src="shots/sound-paused.webp" alt="A travel guide page in front; the Late Night Radio tab behind it shows a paused speaker, and the media pill reads Late Night Radio - Live, Paused while away, with a play button" width="1264" height="700" loading="lazy" decoding="async"><figcaption>4.6.14: leave a tab and its music waits for you. The pill says Paused while away</figcaption></figure>
-      <figure class="plate"><img src="shots/sound-settings-dark.webp" alt="Lumen Settings, General, in dark mode: the Sound card with Play sound only from the tab you're on switched on, and Always allow background sound listing open.spotify.com and music.youtube.com" width="1264" height="700" loading="lazy" decoding="async"><figcaption>4.6.14: Settings, General, Sound, with the sites that always play</figcaption></figure>
-      <figure class="plate"><img src="shots/updated-note.webp" alt="A travel guide page right after an update, untouched, with the emerald button at the right end of the toolbar reading Updated to 4.7.5" width="1264" height="700" loading="lazy" decoding="async"><figcaption>4.6.13: after an update, a quiet Updated note on the Update button</figcaption></figure>
-      <figure class="plate"><img src="shots/whatsnew-dark.webp" alt="The What's new sheet in dark mode over the travel guide, listing the 4.7.5 changes, with the Updated to 4.7.5 button in the toolbar" width="1264" height="700" loading="lazy" decoding="async"><figcaption>The same sheet in dark mode, with no film anywhere</figcaption></figure>
-      <figure class="plate span"><img src="shots/ext-styles.webp" alt="A class page restyled dark by a page styles extension, the embedded reading list in its frame restyled too, with the extension's button in the toolbar" width="1264" height="700" loading="lazy" decoding="async"><figcaption>4.6.12: extensions restyle every frame of a page, like in Chrome</figcaption></figure>
-      <figure class="plate span"><img src="shots/perms-prompt.webp" alt="A meeting page asking for the camera and microphone, with Lumen's prompt across the top: meet.example.com wants to use your camera and microphone, Remember for this site, Allow and Block" width="1264" height="700" loading="lazy" decoding="async"><figcaption>4.6.11: Meet and every other site can ask for your camera and microphone again</figcaption></figure>
-      <figure class="plate"><img src="shots/perms-indicator.webp" alt="The meeting page with the live camera on, and a small emerald dot with a camera glyph in the address bar" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: an emerald dot while a tab uses your camera, microphone or screen</figcaption></figure>
-      <figure class="plate"><img src="shots/perms-siteinfo.webp" alt="The site popover opened from the dot, listing the site's Microphone and Camera as Allowed, with Reset permissions" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: click the dot for the site's permissions</figcaption></figure>
-      <figure class="plate span"><img src="shots/perms-settings.webp" alt="Settings, Privacy and security, Site permissions: three sites, each permission with Allow, Ask and Block" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: Allow, Ask or Block for each site, in Settings</figcaption></figure>
-      <figure class="plate"><img src="shots/perms-picker.webp" alt="Lumen's screen picker across the top of the meeting page: Choose what to share, with a thumbnail of the entire screen, Share and Cancel" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: Present now shows a picker of screens and windows</figcaption></figure>
-      <figure class="plate"><img src="shots/perms-macos.webp" alt="A card over the meeting page: macOS is blocking Lumen's camera, with Not now and Open System Settings" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: when macOS blocks Lumen, a card takes you to the right setting</figcaption></figure>
-      <figure class="plate span"><img src="shots/dlkeep-pop.webp" alt="A travel guide page with the Downloads popover open after a restart: the video that was still coming in when Lumen closed is listed as Failed, with a Retry button, and the five finished files below it with their sizes" width="1264" height="700" loading="lazy" decoding="async"><figcaption>4.6.10: the Downloads list is still there after an update or a restart</figcaption></figure>
-      <figure class="plate"><img src="shots/dlkeep-page.webp" alt="The Downloads page in dark mode after a restart: six files, 136.2 MB, with the kind filters and Clear list" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: every file kept on the Downloads page</figcaption></figure>
-      <figure class="plate span"><img src="shots/extpop.webp" alt="A travel guide page with an extension's dark Page Styles popup open under its toolbar button at the right end of the toolbar, its right edge lined up with the button and the whole popup inside the window" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New in 4.6.9: extension popups open fully inside the window, under their button</figcaption></figure>
-      <figure class="plate span"><img src="shots/update-pill.webp" alt="Lumen's toolbar over a travel guide page, with a small emerald Update button at the right end of the toolbar, next to the menu button, and the page untouched below" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New in 4.6.8: a small Update button instead of a card over your page</figcaption></figure>
-      <figure class="plate"><img src="shots/update-hover.webp" alt="The Update button in dark mode with the pointer on it: the fill has flowed in and a tooltip says Lumen 4.6.8 is ready. Restart to update" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: point at it to see which version is waiting</figcaption></figure>
-      <figure class="plate"><img src="shots/update-menu.webp" alt="The Update button's menu open under it: Restart now, What's new in 4.6.8, and Later" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: Restart now, What's new, or Later</figcaption></figure>
-      <figure class="plate span"><img src="shots/update-side.webp" alt="Lumen with its tabs in the sidebar: the Update button sits in the sidebar's bottom row, next to the menu button" width="1264" height="700" loading="lazy" decoding="async"><figcaption>New: with tabs on the side, it waits at the bottom of the sidebar. Quit Lumen and the update installs on the way out</figcaption></figure>
-      <figure class="plate span"><img src="shots/dlpop.webp" alt="A travel guide page with the Downloads popover open under its toolbar button: the walking map PDF just started, its row ringed in green with its progress bar filling" width="1264" height="700" loading="lazy" decoding="async"><figcaption>Start a download and the list opens by itself</figcaption></figure>
-      <figure class="plate"><img src="shots/dlpop-dark.webp" alt="The Downloads popover with two files coming in at once, the list updated in place" width="1264" height="700" loading="lazy" decoding="async"><figcaption>Several at once, one list, updated live</figcaption></figure>
-      <figure class="plate"><img src="shots/theme-flip.webp" alt="The command bar open over the New Tab page, split down a diagonal into before and after a theme switch: on the left in light, on the right in dark, the command bar and the New Tab behind it changed together" width="1264" height="700" loading="lazy" decoding="async"><figcaption>Switch the theme and everything follows at once</figcaption></figure>
-      <figure class="plate"><img src="shots/cmdk-glide.webp" alt="The command bar with the highlight landed on the first row of the next section, stepped straight past the section name instead of sliding over it" width="1264" height="700" loading="lazy" decoding="async"><figcaption>The highlight steps cleanly between sections</figcaption></figure>
-      <figure class="plate"><img src="shots/reader-focus.webp" alt="Reader focus mode: the tabs, the toolbar and Reader's own tools have stepped away and the article on the quiet art of glass fills the whole window" width="1280" height="820" loading="lazy" decoding="async"><figcaption>Reader focus mode, <kbd>Shift</kbd> <kbd>F</kbd></figcaption></figure>
-      <figure class="plate"><img src="shots/cmdk-ghost.webp" alt="The command bar with getl typed in full ink and the rest of the suggestion, umen.info, drawn in grey right after it" width="1264" height="700" loading="lazy" decoding="async"><figcaption>Grey completions in Cmd K, with one keycap per key</figcaption></figure>
-      <figure class="plate"><img src="shots/flow-fill.webp" alt="A Settings button halfway through its hover: dark ink flowing in from the left edge where the pointer came in, the words flipping to paper as it reaches them" width="1264" height="700" loading="lazy" decoding="async"><figcaption>The fill flows in from where the pointer enters</figcaption></figure>
-      <figure class="plate span"><img src="shots/downloads.webp" alt="The Downloads page: kind filters with counts, an In progress card with a video coming in and the time left, and finished files below, each with Open, Show in folder and Copy download link" width="1264" height="730" loading="lazy" decoding="async"><figcaption>Downloads, with live speed and time left</figcaption></figure>
+  </div>
+</section>
+
+<section class="sec ruled" id="features">
+  <div class="wrap">
+    <div class="head c">
+      <span class="kicker">Only in Wisp</span>
+      <h2>Built in. <em>Not bolted on.</em></h2>
+      <p>The things you would normally add with extensions are simply part of Wisp.</p>
+    </div>
+    <div class="only">
+      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Ads and trackers blocked</h3><p>Built right in, on every site.</p></div>
+      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 8.5 13.2 11l2.3 1-2.3 1L12 15.5 10.8 13 8.5 12l2.3-1z"/></svg></div><h3>Wisp AI on any page</h3><p>Ask about whatever page you are on, or anything at all.</p></div>
+      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></div><h3>Apple Passwords</h3><p>Your iCloud Keychain logins and codes, one menu per field.</p></div>
+      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></div><h3>Dark mode for every website</h3><p>Even the sites that never made one.</p></div>
+      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z"/></svg></div><h3>Read later</h3><p>Save a story now, read it when you have time.</p></div>
     </div>
 
-    <!-- Lumen AI; the earlier stories (step into the page, a real assistant) kept as facts -->
     <div class="chap">
       <div class="copy">
-        <div class="num"><b>01</b>Lumen AI</div>
+        <div class="num"><b>01</b>Wisp AI</div>
         <h3>Ask anything, <em>with sources.</em></h3>
-        <p>Lumen AI slides in from its edge while the page beside it dims a touch, and it keeps going when a long web search pauses, so you get the whole answer. Ask it anything, not just about the page you are on. For current facts it searches the web and lists numbered sources, and when you ask about the page, answers quote it and clicking a source jumps to the exact passage. The page is an optional chip you can remove with its x. Ask about all your open tabs at once, or tell <kbd>Cmd</kbd> <kbd>K</kbd> what to do, like close all YouTube tabs.</p>
-        <ul class="tags"><li>Slides in, the page dims</li><li>Finishes long searches</li><li>Answers anything</li><li>Searches the web</li><li>Numbered sources</li><li>The page is optional</li><li>All open tabs</li><li>Tab commands in Cmd K</li></ul>
-      </div>
-      <div class="stack">
-        <figure class="plate"><img src="shots/ai-ask.webp" alt="The AI panel saying Ask anything beside a travel article, with the page as a removable chip: asked whether it will rain in Lisbon this weekend, it searched the web and answers with numbered web sources listed below" width="1280" height="820" loading="lazy" decoding="async"><figcaption>It searches the web, with numbered sources, and follows the theme</figcaption></figure>
-        <div class="facts">
-          <div class="r"><i>On cue</i><span>Switch between light and dark with the panel open and it changes with everything else, at once</span></div>
-          <div class="r"><i>Step into the page</i><span>Cmd K opens with the page stepping back behind it, Reader has a focus mode on Shift F, and Lumen AI slides in while the page dims a touch</span></div>
-          <div class="r"><i>A real assistant</i><span>Ask it anything and it answers directly; the page you are on is an optional chip you can remove</span></div>
-          <div class="r"><i>Long searches</i><span>When a web search pauses, Lumen AI picks it back up and finishes the answer</span></div>
-          <div class="r"><i>Search the web</i><span>News, prices, scores and ratings, with the search shown and every source numbered; turn it off in Settings, Lumen AI</span></div>
-          <div class="r"><i>Select text</i><span>A small orb waits at the end of your selection and opens into Explain, Define, Summarize, Translate, Rewrite and Ask, without covering what you read</span></div>
-          <div class="r"><i>Any text box</i><span>Improve, Make Shorter and Fix Spelling</span></div>
-          <div class="r"><i>Your models</i><span>Fast, Smart or Best, with a simple three step key setup</span></div>
-          <div class="r"><i>Every answer</i><span>Stop, Regenerate and Copy</span></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4.4 watch it work -->
-    <div class="chap flip">
-      <div class="copy">
-        <div class="num"><b>02</b>Watch it work</div>
-        <h3>See every <em>move.</em></h3>
-        <p>When Claude works in a tab, you watch it happen. A glowing Claude cursor glides to every button and field it uses, a small label says what it is doing, and every click sends out a ripple. The tab gets a soft edge of light while Claude is at it and lets go when the task is done. None of it gets in your way.</p>
-        <ul class="tags"><li>Claude's own cursor</li><li>Clicking and Typing labels</li><li>An edge of light while it works</li><li>One-tap starter tasks</li></ul>
-      </div>
-      <div class="stack">
-        <figure class="plate"><img src="shots/agent-watch.webp" alt="Claude at work in a tab: its glowing cursor and a Typing label on the description field of a video upload form, the tab edged in light, and every step listed live in the AI panel" width="1280" height="820" loading="lazy" decoding="async"><figcaption>Claude typing into the page, live</figcaption></figure>
-        <div class="facts">
-          <div class="r"><i>Cursor</i><span>Glides on a spring to the control Claude is about to use</span></div>
-          <div class="r"><i>Label</i><span>Clicking, Typing: always says what is happening</span></div>
-          <div class="r"><i>Ripple</i><span>A ring of light on every click Claude makes</span></div>
-          <div class="r"><i>Edge</i><span>The tab glows softly until the task is done</span></div>
-          <div class="r"><i>Ideas</i><span>One-tap tasks that fit the page, like closing a cookie popup or filling in a form</span></div>
-          <div class="r"><i>Run again</i><span>Repeat a finished task with one tap, or edit it and send it off</span></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4.3 Claude in Lumen -->
-    <div class="chap">
-      <div class="copy">
-        <div class="num"><b>03</b>Claude in Lumen</div>
-        <h3>Say it. <em>It's done.</em></h3>
-        <p>Switch the AI panel to Do it for me and tell Claude what you want done in the tab. It reads the page, clicks, types, scrolls, fills in forms and uploads files, and every step shows up live as it goes. It asks before anything that cannot be undone, never types passwords or card numbers, and only uploads files you named. Stop it any time.</p>
-        <ul class="tags"><li>Do it for me</li><li>Every step shown live</li><li>Asks before it sends, buys or posts</li><li>Never types your passwords</li></ul>
-      </div>
-      <div class="stack">
-        <figure class="plate"><img src="shots/ai-do.webp" alt="The AI panel in Do it for me mode after a finished task: a timeline of steps with a green check on each, the Allow this? card before publishing, Claude's notes, and Run again and Edit task buttons, next to the published video page" width="1280" height="820" loading="lazy" decoding="async"><figcaption>Do it for me, every step on the record</figcaption></figure>
-        <div class="facts">
-          <div class="r"><i>Reading</i><span>Finds the buttons, fields and links on the page</span></div>
-          <div class="r"><i>Typing</i><span>"Lisbon in three days" into the title field</span></div>
-          <div class="r"><i>Uploading</i><span>The file you named, after you say Allow</span></div>
-          <div class="r"><i>Allow this?</i><span>Publish the video publicly. Allow or Stop here</span></div>
-          <div class="r"><i>Done</i><span>Uploaded and published, every step on the record</span></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4.2 instant -->
-    <div class="chap flip">
-      <div class="copy">
-        <div class="num"><b>04</b>Instant</div>
-        <h3>Ready before <em>you click.</em></h3>
-        <p>Settings, History, Bookmarks, Downloads and Passwords are preloaded in the background, so they open the moment you ask. Settings sections switch in place with no reload. The AI panel, the find bar and the sidebar glide without making the web page redraw on every frame, so even heavy sites stay smooth. Every animation is still there.</p>
-        <ul class="tags"><li>Preloaded pages</li><li>Sections switch in place</li><li>No redraw while panels glide</li><li>Click your tab to go back to the top</li></ul>
+        <p>Wisp AI slides in from its edge while the page beside it dims a touch. Ask it anything, not just about the page you are on. For current facts it searches the web and lists numbered sources, and when you ask about the page, answers quote it and clicking a source jumps to the exact passage. Ask about all your open tabs at once, or tell <kbd>Cmd</kbd> <kbd>K</kbd> what to do, like close all YouTube tabs.</p>
+        <ul class="tags"><li>Searches the web</li><li>Numbered sources</li><li>The page is optional</li><li>All open tabs</li><li>Tab commands in Cmd K</li></ul>
       </div>
       <div class="facts">
-        <div class="r"><i>Settings</i><span>Opens at once, from a page drawn ahead of time</span></div>
-        <div class="r"><i>Library</i><span>History, Bookmarks, Downloads and Passwords, the same way</span></div>
-        <div class="r"><i>Lumen AI</i><span>Connects and reads the page as the panel opens; Fast answers without a pause to think</span></div>
-        <div class="r"><i>Animations</i><span>All of them kept, now drawn by the GPU instead of redrawing the page</span></div>
+        <div class="r"><i>Select text</i><span>A small orb waits at the end of your selection and opens into Explain, Define, Summarize, Translate, Rewrite and Ask</span></div>
+        <div class="r"><i>Any text box</i><span>Improve, Make Shorter and Fix Spelling</span></div>
+        <div class="r"><i>Your models</i><span>Fast, Smart or Best, with a simple three step key setup</span></div>
+        <div class="r"><i>Every answer</i><span>Stop, Regenerate and Copy</span></div>
       </div>
     </div>
 
-    <!-- 4.1 speed -->
-    <div class="chap">
-      <div class="copy">
-        <div class="num"><b>05</b>Speed</div>
-        <h3>Open in a <em>second.</em></h3>
-        <p>Lumen is ready in about 1 second instead of 4, with no freeze on first launch. Results show up as you type, and clicking, closing and switching tabs, Back and Forward, and menus all answer within about 20 ms.</p>
-        <ul class="tags"><li>No first launch freeze</li><li>Results as you type</li><li>Every click in about 20 ms</li></ul>
-      </div>
-      <div class="facts speed">
-        <div class="r"><b>1<small>s</small></b><span>to open<em>it used to take 4</em></span></div>
-        <div class="r"><b>10<small>ms</small></b><span>results<em>as you type</em></span></div>
-        <div class="r"><b>20<small>ms</small></b><span>every click<em>tabs, menus, Back</em></span></div>
-      </div>
-    </div>
-
-    <!-- 4.1 home -->
     <div class="chap flip">
       <div class="copy">
-        <div class="num"><b>06</b>Home</div>
-        <h3>A new, <em>modern banner.</em></h3>
-        <p>Home opens on a clean new banner with a premium clock and a live summary of your day. Prefer the old arrangement? Switch between Modern and Classic layouts in Settings or Customize. Jelly springs are back on every button, tab, menu and card, and every page glides when you scroll.</p>
-        <ul class="tags"><li>Premium clock</li><li>Modern or Classic layout</li><li>A + next to the tab you are on</li><li>Lives at getlumen.info</li><li>Real logos everywhere</li><li>Jelly springs everywhere</li><li>Cinematic new intro</li></ul>
+        <div class="num"><b>02</b>Do it for me</div>
+        <h3>Say it. <em>It's done.</em></h3>
+        <p>Switch the AI panel to Do it for me and tell Claude what you want done in the tab. It reads the page, clicks, types, scrolls and fills in forms, and you watch every move: a glowing cursor glides to each control and a small label says what it is doing. It asks before anything that cannot be undone, never types passwords or card numbers, and you can stop it any time.</p>
+        <ul class="tags"><li>Every step shown live</li><li>Asks before it sends, buys or posts</li><li>Never types your passwords</li></ul>
       </div>
-      <figure class="plate"><img src="shots/home41.webp" alt="The Modern Home banner: a greeting and day summary on the left, a large clock on the right" width="1440" height="900" loading="lazy" decoding="async"><figcaption>The new Home banner</figcaption></figure>
+      <div class="facts">
+        <div class="r"><i>Cursor</i><span>Glides on a spring to the control Claude is about to use</span></div>
+        <div class="r"><i>Label</i><span>Clicking, Typing: always says what is happening</span></div>
+        <div class="r"><i>Allow this?</i><span>Publish, send or buy only after you say Allow</span></div>
+        <div class="r"><i>Run again</i><span>Repeat a finished task with one tap</span></div>
+      </div>
     </div>
 
-    <div class="part">
-      <span class="kicker">Everything else in Lumen</span>
-      <h2>Rebuilt from the <em>first pixel.</em></h2>
-    </div>
-
-    <!-- 01 home -->
     <div class="chap">
       <div class="copy">
-        <div class="num"><b>01</b>Home</div>
-        <h3>A brand new <em>home.</em></h3>
-        <p>Every new tab opens on a big hero banner with a sleek clock and a live summary of your day, and it changes with the theme the moment you switch, with a clearer date and greeting line. Search smartly, glance at pulse tiles, drag widgets wherever you like, and let Match theme backgrounds tie it all together.</p>
-        <ul class="tags"><li>Follows the theme at once</li><li>Sleek clock</li><li>Live day summary</li><li>Smart search</li><li>Pulse tiles</li><li>Drag-around widgets</li><li>Match theme backgrounds</li></ul>
+        <div class="num"><b>03</b>Passwords</div>
+        <h3>Apple Passwords, <em>built in.</em></h3>
+        <p>On a Mac, Wisp fills your logins from Apple Passwords: your iCloud Keychain passwords and verification codes, on from the start, with one menu in every sign-in field, never two. Sign-ins never spin, and a security key you plug in still works. Wisp's own vault steps in when iCloud Passwords is off.</p>
+        <ul class="tags"><li>iCloud Keychain</li><li>Verification codes</li><li>One menu per field</li><li>Security keys</li></ul>
       </div>
-      <figure class="plate">
-        <img class="only-light" src="shots/home-light.webp" alt="Lumen home in light mode, with the Modern banner, smart search and pulse tiles" width="1280" height="820" loading="lazy" decoding="async">
-        <img class="only-dark" src="shots/home-dark.webp" alt="Lumen home in dark mode, with the Modern banner, smart search and pulse tiles" width="1280" height="820" loading="lazy" decoding="async">
-        <figcaption>Follows your light or dark mode, the moment you switch.</figcaption>
-      </figure>
+      <div class="facts">
+        <div class="r"><i>Signed</i><span>Signed by its developer and notarized by Apple, so macOS opens it without warnings</span></div>
+        <div class="r"><i>Sound</i><span>Plays only from the tab you are on; the rest pause and pick up where they were</span></div>
+        <div class="r"><i>Permissions</i><span>Camera, microphone and screen sharing asked in one calm card, with a dot while in use</span></div>
+      </div>
     </div>
 
-    <!-- 02 pages -->
     <div class="chap flip">
       <div class="copy">
-        <div class="num"><b>02</b>Pages</div>
-        <h3>Every page, <em>reborn.</em></h3>
-        <p>Every Settings and library page is finished in paper and ink: a big serif title, a sticky index whose selection glides from section to section, and calm, readable controls in light and dark.</p>
-        <ul class="tags"><li>Settings</li><li>History</li><li>Appearance</li><li>A selection that glides</li></ul>
-      </div>
-      <div class="stack">
-        <figure class="plate"><img src="shots/set-general.webp" alt="Settings, General section, with its hero banner" width="1264" height="730" loading="lazy" decoding="async"><figcaption>Settings</figcaption></figure>
-        <div class="pair">
-          <figure class="plate"><img src="shots/history.webp" alt="The History page with its hero banner and stats for today and this week" width="1264" height="730" loading="lazy" decoding="async"><figcaption>History</figcaption></figure>
-          <figure class="plate"><img src="shots/set-appearance.webp" alt="Settings, Appearance section, in dark mode" width="1264" height="730" loading="lazy" decoding="async"><figcaption>Appearance, in dark</figcaption></figure>
-        </div>
-      </div>
-    </div>
-
-    <!-- 03 command bar -->
-    <div class="chap">
-      <div class="copy">
-        <div class="num"><b>03</b>Command bar</div>
+        <div class="num"><b>04</b>Command bar</div>
         <h3>Press <kbd>Cmd</kbd> <kbd>K</kbd>. <em>Go anywhere.</em></h3>
-        <p>The command bar opens with the page stepping back behind it, a little smaller and softly dimmed, and the page comes forward again when you close it. The highlight steps straight from one section to the next. Plus right-click menus and dialogs that Lumen draws itself, instead of the plain system ones, and all of them follow a theme switch even while they are open.</p>
-        <ul class="tags"><li>Follows the theme at once</li><li>Clean section steps</li><li>The page steps back</li><li>A glide that reads</li><li>Right-click menus</li><li>Dialogs</li></ul>
+        <p>The command bar opens with the page stepping back behind it, softly dimmed. Search tabs, history, bookmarks and settings, run commands, or just type what you want done. Right-click menus and dialogs are drawn by Wisp itself and follow a theme switch even while they are open.</p>
+        <ul class="tags"><li>Tabs, history, settings</li><li>Commands</li><li>Right-click menus</li><li>Dialogs</li></ul>
       </div>
-      <div class="stack">
-        <figure class="plate"><img src="shots/cmdk.webp" alt="The command bar in dark mode open over an article, with the page stepped back behind it, a little smaller and softly dimmed, and quick actions and frequently visited sites in the bar" width="1280" height="800" loading="lazy" decoding="async"><figcaption>Cmd K, with the page stepped back behind it</figcaption></figure>
-        <div class="pair">
-          <figure class="plate"><img src="shots/ctxmenu.webp" alt="A Lumen right-click menu in light mode" width="900" height="700" loading="lazy" decoding="async"><figcaption>Right-click menu</figcaption></figure>
-          <figure class="plate"><img src="shots/dialog.webp" alt="A Lumen dialog in dark mode" width="900" height="700" loading="lazy" decoding="async"><figcaption>Dialog</figcaption></figure>
-        </div>
-      </div>
-    </div>
-
-    <!-- 04 reader -->
-    <div class="chap flip">
-      <div class="copy">
-        <div class="num"><b>04</b>Reader</div>
-        <h3>Reader mode, <em>reborn.</em></h3>
-        <p>Articles become magazines. The cover opens like a film: an ink curtain lifts and the title and the lead picture rise in. Press <kbd>Shift</kbd> <kbd>F</kbd> for focus mode and everything else steps away so the article fills the window. Six themes, a focus spotlight and a reading dock, and the contents slide in while the page dims.</p>
-        <ul class="tags"><li>A cinematic cover</li><li>Focus mode, Shift F</li><li>Cover art from the page</li><li>Magazine layout</li><li>Six themes</li><li>Focus spotlight</li><li>Reading dock</li></ul>
-      </div>
-      <div class="overlap">
-        <figure class="plate back-p"><img src="shots/reader.webp" alt="The Reader cover, just opened: the title and the lead picture risen in on the article's own colours, with the reading time and the sections" width="1264" height="656" loading="lazy" decoding="async"></figure>
-        <figure class="plate front"><img src="shots/reader-scrolled.webp" alt="Reader mode scrolled into the article, with the contents and reading progress cards" width="1264" height="656" loading="lazy" decoding="async"></figure>
-      </div>
-    </div>
-
-    <!-- 05 autofill -->
-    <div class="chap">
-      <div class="copy">
-        <div class="num"><b>05</b>In the page</div>
-        <h3>Sign in. <em>Read anything.</em></h3>
-        <p>Apple Passwords fills your logins: iCloud Passwords is built in for your iCloud Keychain passwords and verification codes, with one menu in every sign-in field. Sign-ins never spin, Lumen's own autofill and strong passwords step in when iCloud Passwords is off, and a translate card handles pages in other languages.</p>
-        <ul class="tags"><li>Apple Passwords</li><li>iCloud Passwords</li><li>Password autofill</li><li>Strong passwords</li><li>Translate card</li></ul>
-      </div>
-      <div class="pair">
-        <figure class="plate"><img src="shots/autofill.webp" alt="Lumen's own password autofill with three saved logins, the first one chosen, used when iCloud Passwords is off" width="600" height="590" loading="lazy" decoding="async"><figcaption>Autofill, when iCloud Passwords is off</figcaption></figure>
-        <figure class="plate"><img src="shots/translate.webp" alt="The translate card showing a paragraph in French, with the original below it" width="780" height="576" loading="lazy" decoding="async"><figcaption>Translate</figcaption></figure>
-      </div>
-    </div>
-
-    <!-- 06 updates -->
-    <div class="chap flip">
-      <div class="copy">
-        <div class="num"><b>06</b>Updates</div>
-        <h3>Updates, <em>without the fuss.</em></h3>
-        <p>Lumen opens straight to your tabs, every time: no intro film, and none after an update. Updates stay out of your way while they get ready: a small Update button waits by the toolbar, a click restarts into the new version, and if you would rather not stop, quitting Lumen installs it on the way out. Afterwards the button says Updated, quietly, for a few seconds. Between versions, small changes to the interface arrive within minutes, checked file by file, and the windows you have open switch over the moment you look away, with every tab where it was. What's new is a calm sheet you open when you want it, and the update card is still there when you ask for it. Since 4.7.1 every update is signed by Lumen's developer and notarized by Apple, Lumen checks that signature before it installs anything, and your camera, microphone and screen sharing permissions carry over from one version to the next.</p>
-        <ul class="tags"><li>Signed and notarized</li><li>Interface refreshes</li><li>Update button</li><li>Installs when you quit</li><li>What's new on demand</li></ul>
-      </div>
-      <div class="overlap">
-        <figure class="plate back-p"><img src="shots/whatsnew.webp" alt="The What's new sheet for Lumen 4.7.5 over a travel guide page: Fresh, the moment it ships, with six numbered lines and a Done button" width="1264" height="700" loading="lazy" decoding="async"></figure>
-        <figure class="plate front sm"><img src="shots/updated-pill-close.webp" alt="Close up of the toolbar after an update: the emerald button reads Updated to 4.7.5, next to the iCloud Passwords, settings, split view and menu buttons" width="600" height="402" loading="lazy" decoding="async"></figure>
+      <div class="facts">
+        <div class="r"><i>Reader</i><span>Articles become magazines: a cinematic cover, six themes and focus mode on Shift F</span></div>
+        <div class="r"><i>Downloads</i><span>A popover that keeps your list across restarts and resumes what was cut off</span></div>
+        <div class="r"><i>Updates</i><span>Quiet: a small Update button waits by the toolbar, or it installs when you quit</span></div>
       </div>
     </div>
   </div>
@@ -670,45 +568,28 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
 <section class="sec ruled" id="speed">
   <div class="wrap">
     <div class="head">
-      <span class="kicker">07 Faster and lighter</span>
+      <span class="kicker">Fast and light</span>
       <h2>Lighter than <em>ever.</em></h2>
-      <p>Lumen does less work. These are results from our own tests.</p>
+      <p>Wisp does less work, so your Mac does too. These are results from our own tests.</p>
     </div>
     <div class="perf">
-      <div class="stat"><div class="big"><kbd>Cmd T</kbd></div><p>Opens a new tab instantly.</p></div>
-      <div class="stat"><div class="big">&lt;0.5<small>%</small></div><p>A new tab at rest went from about 33% CPU to under half a percent, in our tests.</p></div>
-      <div class="stat"><div class="big">450<small> MB</small></div><p>About this much less memory, because Koi now runs as its own app, in our tests.</p></div>
-      <div class="stat"><div class="big">Smooth</div><p>Smooth scrolling all the way through Settings.</p></div>
+      <div class="stat"><div class="big">1<small>s</small></div><p>To open, with no freeze on first launch.</p></div>
+      <div class="stat"><div class="big">20<small>ms</small></div><p>Clicking, switching tabs, Back and menus all answer about this fast.</p></div>
+      <div class="stat"><div class="big">&lt;0.5<small>%</small></div><p>CPU for a new tab at rest, in our tests.</p></div>
+      <div class="stat"><div class="big">Smooth</div><p>Settings, History and Downloads are ready before you click.</p></div>
     </div>
     <p class="note">Figures are from our own testing and will vary with your machine and the pages you open.</p>
-  </div>
-</section>
-
-<section class="sec ruled" id="only">
-  <div class="wrap">
-    <div class="head c">
-      <span class="kicker">Only in Lumen</span>
-      <h2>Built in. <em>Not bolted on.</em></h2>
-      <p>The things you would normally add with extensions are simply part of Lumen.</p>
-    </div>
-    <div class="only">
-      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Ads and trackers blocked</h3><p>Built right in, on every site.</p></div>
-      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="M12 8.5 13.2 11l2.3 1-2.3 1L12 15.5 10.8 13 8.5 12l2.3-1z"/></svg></div><h3>Lumen AI on any page</h3><p>Ask about whatever page you are on.</p></div>
-      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></div><h3>Dark mode for every website</h3><p>Even the sites that never made one.</p></div>
-      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg></div><h3>Parcel tracking</h3><p>Your deliveries, right in the browser.</p></div>
-      <div class="tile"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v17H6.5A2.5 2.5 0 0 0 4 22.5zM20 5.5A2.5 2.5 0 0 0 17.5 3H12v17h5.5a2.5 2.5 0 0 1 2.5 2.5z"/></svg></div><h3>Read later</h3><p>Save a story now, read it when you have time.</p></div>
-    </div>
   </div>
 </section>
 
 <section class="sec ruled" id="apps">
   <div class="wrap">
     <div class="head c">
-      <span class="kicker">The Lumen family</span>
-      <h2>More apps, <em>same magic.</em></h2>
-      <p>Koi used to run inside Lumen. Now it is its own app, with its own download, and Lumen gets lighter for it. Grab, Drop and BarDock join the family too. In Lumen, Settings has Get Koi, with its download, and Cmd K has Get Koi.</p>
+      <span class="kicker">The family</span>
+      <h2>More apps, <em>same care.</em></h2>
+      <p>Small Mac apps made with the same eye for detail. In Wisp, Settings and Cmd K both have Get Koi.</p>
     </div>
-    <div class="apps">
+    <div class="apps three">
       <article class="app">
         <div class="pic"><img src="shots/koi.webp" alt="The Koi fan app switcher open with apps arranged in an arc" width="700" height="700" loading="lazy" decoding="async"></div>
         <div class="body">
@@ -724,8 +605,8 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
         <div class="body">
           <span class="kicker">App installer</span>
           <h3>Grab</h3>
-          <p>Search any app and install it in one click, straight from the official source. For Mac and Windows.</p>
-          <ul><li>7,000+ Mac apps</li><li>Official downloads only</li><li>Checksums checked</li><li>Updates all your apps</li><li>Paste a link</li></ul>
+          <p>Search any app and install it in one click, straight from the official source.</p>
+          <ul><li>7,000+ Mac apps</li><li>Official downloads only</li><li>Updates all your apps</li></ul>
           <a class="btn sm fl" href="#grab">Get Grab</a>
         </div>
       </article>
@@ -734,19 +615,9 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
         <div class="body">
           <span class="kicker">Shopping and tracking</span>
           <h3>Drop</h3>
-          <p>Shop any store in the world from one app, watch prices on anything you save, and track every order and parcel. New in the family.</p>
-          <ul><li>32,908 stores, 20,412 open right in Drop</li><li>Find any store by name</li><li>Opens in a blink</li><li>Buy in one step</li><li>Price drop alerts</li><li>441 carriers</li><li>Orders find themselves</li></ul>
+          <p>Shop any store from one app, watch prices on anything you save, and track every parcel.</p>
+          <ul><li>Every store</li><li>Price drop alerts</li><li>441 carriers</li></ul>
           <a class="btn sm fl" href="https://drop.getlumen.info/">Open Drop</a>
-        </div>
-      </article>
-      <article class="app">
-        <div class="pic ic"><img src="bardock-icon.png" alt="BarDock icon" width="256" height="256" loading="lazy" decoding="async"></div>
-        <div class="body">
-          <span class="kicker">Menu bar</span>
-          <h3>BarDock</h3>
-          <p>A dock that lives in your Mac's menu bar, full of live widgets for the things you reach for all day. New in the family.</p>
-          <ul><li>Music and Spotify</li><li>Calendar and meetings</li><li>Reminders</li><li>Voice memos</li><li>Screenshots and downloads</li><li>Photos and contacts</li><li>Dark Mode and volume</li></ul>
-          <span class="btn sm" aria-disabled="true">Coming soon</span>
         </div>
       </article>
     </div>
@@ -759,22 +630,22 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
     <div class="band-grid">
       <div>
         <span class="kicker">Download</span>
-        <h2>Get Lumen <em>4</em></h2>
-        <p class="lede">For Mac and Windows.</p>
+        <h2>Get <em>Wisp.</em></h2>
+        <p class="lede">Free for Mac and Windows. On the App Store for iPhone.</p>
         <div class="dl">
-          <a class="btn solid fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-mac-arm64.dmg"><span class="t">Mac<small>Apple Silicon</small></span></a>
-          <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-mac-x64.dmg"><span class="t">Mac<small>Intel</small></span></a>
-          <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-win-x64.exe"><span class="t">Windows<small>x64</small></span></a>
-          <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/lumen"><span class="t">GitHub<small>Source and releases</small></span></a>
+          <a class="btn solid fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-mac-arm64.dmg"><span class="t">Wisp for Mac<small>Apple Silicon</small></span></a>
+          <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-mac-x64.dmg"><span class="t">Wisp for Mac<small>Intel</small></span></a>
+          <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/lumen/releases/latest/download/Lumen-win-x64.exe"><span class="t">Wisp for Windows<small>x64</small></span></a>
+          <a class="btn fl" href="https://apps.apple.com/app/id6840966854"><span class="t">Wisp for iPhone<small>App Store</small></span></a>
         </div>
       </div>
-      <div class="seal"><img src="icon.webp" alt="" width="320" height="320" loading="lazy" decoding="async"></div>
+      <div class="appicon sm"><img src="icon-dark.webp" alt="" width="320" height="320" loading="lazy" decoding="async"></div>
     </div>
     <p class="faqh">Good to know</p>
     <div class="steps">
-      <div class="step"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>On a Mac</h3><p>Open the download, drag Lumen to Applications and open it. Lumen is signed by its developer and notarized by Apple, so macOS opens it without warnings.</p></div>
+      <div class="step"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>On a Mac</h3><p>Open the download, drag Wisp to Applications and open it. Wisp is signed by its developer and notarized by Apple, so macOS opens it without warnings.</p></div>
       <div class="step"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/></svg>On Windows</h3><p>If SmartScreen appears, click More info, then Run anyway.</p></div>
-      <div class="step"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>Already installed?</h3><p>Nothing to do. Lumen updates itself.</p></div>
+      <div class="step"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4"/></svg>Already installed?</h3><p>Nothing to do. Wisp updates itself, and keeps your tabs, passwords and settings.</p></div>
     </div>
   </div>
 </section>
@@ -784,7 +655,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
 <div class="view" id="v-koi">
 <section class="hero">
   <div class="wrap">
-    <a class="btn sm fl back" href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to Lumen</a>
+    <a class="btn sm fl back" href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to Wisp</a>
     <div class="hero-grid">
       <div class="hero-copy">
         <span class="kicker">App switcher for Mac</span>
@@ -795,7 +666,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
           <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-x64.dmg"><span class="t">Mac Intel<small>x64 .dmg</small></span></a>
           <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest"><span class="t">All releases<small>on GitHub</small></span></a>
         </div>
-        <p class="subdl">For Mac. Koi 2.3 updates itself and plays its What's new by itself after each update. New in 2.3: the fan has depth, with icons that lift off soft shadows as you point at them and swell into the app as it launches; in the window switcher, the window you pick zooms toward you as you let go; update checks draw themselves; and the tour and What's new play like a film, with a slow camera push and headlines that rise word by word. New in 2.3.1: the update card shows the right version numbers and what kind of update it is, with the download percent.</p>
+        <p class="subdl">For Mac. Koi updates itself and plays its What's new by itself after each update. New: the fan has depth, with icons that lift off soft shadows as you point at them and swell into the app as it launches; in the window switcher, the window you pick zooms toward you as you let go; update checks draw themselves; and the tour and What's new play like a film, with a slow camera push and headlines that rise word by word. Also new: the update card shows the right version numbers and what kind of update it is, with the download percent.</p>
       </div>
       <div class="seal"><svg viewBox="0 0 120 120" role="img" aria-label="Koi icon"><rect x="6" y="6" width="108" height="108" rx="32" class="mk-t"/><g class="mk-g"><ellipse cx="60" cy="50" rx="8" ry="24" opacity=".32" transform="rotate(-62 60 80)"/><ellipse cx="60" cy="50" rx="8" ry="24" opacity=".58" transform="rotate(-31 60 80)"/><ellipse cx="60" cy="48" rx="8.5" ry="26"/><ellipse cx="60" cy="50" rx="8" ry="24" opacity=".58" transform="rotate(31 60 80)"/><ellipse cx="60" cy="50" rx="8" ry="24" opacity=".32" transform="rotate(62 60 80)"/></g><circle cx="60" cy="80" r="8" class="mk-c"/></svg></div>
     </div>
@@ -813,9 +684,9 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
 
     <div class="chap flip">
       <div class="copy">
-        <div class="num"><b>2.1</b>Cmd Tab</div>
+        <div class="num"><b>New</b>Cmd Tab</div>
         <h3>Cmd Tab, <em>with live previews.</em></h3>
-        <p>Koi 2.3 replaces the Mac app switcher with one that shows a live preview of every window. Hold <kbd>Cmd</kbd> and tap <kbd>Tab</kbd>, and the selection glides from window to window. A quick tap jumps straight back to the app you really used last.</p>
+        <p>Koi replaces the Mac app switcher with one that shows a live preview of every window. Hold <kbd>Cmd</kbd> and tap <kbd>Tab</kbd>, and the selection glides from window to window. A quick tap jumps straight back to the app you really used last.</p>
         <ul class="tags"><li>Live window previews</li><li>Smooth gliding selection</li><li>Quick tap for your last app</li><li>Q to quit, W to close</li></ul>
       </div>
       <figure class="plate"><img src="shots/koi-switch.webp" alt="The Koi Cmd Tab switcher showing a grid of window previews" width="1220" height="560" loading="lazy" decoding="async"><figcaption>The new Cmd Tab switcher</figcaption></figure>
@@ -828,7 +699,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
         <p>Press your shortcut and your apps spring open around the cursor. Every app has a letter: type it to open that app. Press Return to open the one in the middle, or scroll for more.</p>
         <ul class="tags"><li>Opens under the cursor</li><li>Type a letter to open</li><li>Scroll for more</li></ul>
       </div>
-      <figure class="plate mid"><img src="shots/koi-fan-light.webp" alt="What is new in Koi 2.3.0, shown in the Koi tour: a fan with depth, windows that follow you, smooth from end to end, and small things fixed" width="1280" height="665" loading="lazy" decoding="async"><figcaption>The Koi 2.3 tour</figcaption></figure>
+      <figure class="plate mid"><img src="shots/koi-fan-light.webp" alt="What is new in Koi, shown in the Koi tour: a fan with depth, windows that follow you, smooth from end to end, and small things fixed" width="1280" height="665" loading="lazy" decoding="async"><figcaption>The Koi tour</figcaption></figure>
     </div>
 
     <div class="chap flip">
@@ -902,7 +773,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
     </div>
     <div class="more">
       <a class="btn sm fl" href="#grab">Meet Grab, the app installer</a>
-      <a class="btn sm fl" href="#top">Back to Lumen</a>
+      <a class="btn sm fl" href="#top">Back to Wisp</a>
     </div>
   </div>
 </section>
@@ -912,7 +783,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
 <div class="view" id="v-grab">
 <section class="hero">
   <div class="wrap">
-    <a class="btn sm fl back" href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to Lumen</a>
+    <a class="btn sm fl back" href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to Wisp</a>
     <div class="hero-grid">
       <div class="hero-copy">
         <span class="kicker">App installer for Mac and Windows</span>
@@ -923,7 +794,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
           <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/grab/releases/latest/download/Grab-win-x64.exe"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.2 10.3 4v7.3H3zm8.3-1.3L21 2.5v8.8h-9.7zM3 12.7h7.3V20L3 18.8zm8.3 0H21v8.8l-9.7-1.4z"/></svg><span class="t">Windows<small>10 and 11</small></span></a>
           <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/grab/releases/latest"><span class="t">All releases<small>on GitHub</small></span></a>
         </div>
-        <p class="subdl">For Apple Silicon Macs and Windows. Grab 2.3 updates itself, shows What's new after each update, and asks for macOS App Management so it can keep your apps up to date. New in 2.3: click an app and its tile grows into a full-window page with a big icon, a dark cover and Get up front; a finished install draws a check in its button; starter packs open as collections with a full-width cover; the selection glides in the side rail and every switch; and a new ink and paper icon, like the rest of the family. New in 2.3.1: the right version everywhere, dark app icons you can see on dark pages, and finished updates that slide out of the list.</p>
+        <p class="subdl">For Apple Silicon Macs and Windows. Grab updates itself, shows What's new after each update, and asks for macOS App Management so it can keep your apps up to date. New: click an app and its tile grows into a full-window page with a big icon, a dark cover and Get up front; a finished install draws a check in its button; starter packs open as collections with a full-width cover; the selection glides in the side rail and every switch; and a new ink and paper icon, like the rest of the family. Also new: the right version everywhere, dark app icons you can see on dark pages, and finished updates that slide out of the list.</p>
       </div>
       <div class="seal"><img src="grab-icon.webp" alt="Grab icon" width="512" height="512" loading="lazy" decoding="async"></div>
     </div>
@@ -967,10 +838,10 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
     </div>
     <div class="chap flip">
       <div class="copy">
-        <div class="num"><b>04</b>Grab 2.3</div>
-        <h3>Part of the <em>Lumen family.</em></h3>
-        <p>Grab 2.3 takes on the family's calm Maison look: warm paper and deep ink, serif titles and one quiet green, with colour that flows into every button. Light, dark or automatic, and it updates itself.</p>
-        <ul class="tags"><li>Light and dark</li><li>Lumen motion</li><li>Updates itself</li></ul>
+        <div class="num"><b>04</b>Grab</div>
+        <h3>Part of the <em>Wisp family.</em></h3>
+        <p>Grab takes on the family's calm Maison look: warm paper and deep ink, serif titles and one quiet green, with colour that flows into every button. Light, dark or automatic, and it updates itself.</p>
+        <ul class="tags"><li>Light and dark</li><li>Wisp motion</li><li>Updates itself</li></ul>
       </div>
       <figure class="plate"><img src="shots/grab-whats-new-dark.webp" alt="What is new in Grab" width="1600" height="1000" loading="lazy" decoding="async"><figcaption>What is new in Grab</figcaption></figure>
     </div>
@@ -1010,7 +881,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
     </div>
     <div class="more">
       <a class="btn sm fl" href="#koi">Meet Koi, the app switcher</a>
-      <a class="btn sm fl" href="#top">Back to Lumen</a>
+      <a class="btn sm fl" href="#top">Back to Wisp</a>
     </div>
   </div>
 </section>
@@ -1020,7 +891,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
 <div class="view" id="v-drop">
 <section class="hero">
   <div class="wrap">
-    <a class="btn sm fl back" href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to Lumen</a>
+    <a class="btn sm fl back" href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Back to Wisp</a>
     <div class="hero-grid">
       <div class="hero-copy">
         <span class="kicker">Shopping and tracking for Mac and Windows</span>
@@ -1030,7 +901,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
           <a class="btn solid fl" href="https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-cart/releases/latest/download/Drop-mac-arm64.dmg"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-4zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg><span class="t">Download for Mac<small>Apple Silicon</small></span></a>
           <a class="btn fl" href="https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-cart/releases/latest/download/Drop-win-x64.exe"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.2 10.3 4v7.3H3zm8.3-1.3L21 2.5v8.8h-9.7zM3 12.7h7.3V20L3 18.8zm8.3 0H21v8.8l-9.7-1.4z"/></svg><span class="t">Windows<small>10 and 11</small></span></a>
         </div>
-        <p class="subdl">For Apple Silicon Macs and Windows. Drop updates itself and shows What's new after each update. New in 1.10.6: Drop opens in a blink. A first visit shows real products at once from a fresh pick made every morning, Drop on the web keeps itself on your device so coming back paints at once, even offline, and its first load is about three times faster. New in 1.10.5: searching inside a store looks through all of it. New in 1.10.4: search finds a brand wherever a store keeps it, like adidas at Pro:Direct. New in 1.10.3: type a store, get the store. Search any store by name, like prodirect or jd, and it comes first as a big banner that opens the store right in Drop, with its best sellers and stores like it underneath, and a store's page keeps loading as you scroll through everything it sells. New in 1.10.2: prices from stores abroad convert correctly. New in 1.10.1: the big names Drop was missing, Pro:Direct, JD Sports and Foot Locker in more countries, more Zalando countries, Supreme, Palace, BAPE, Patta and more, each with its real logo, and a store found by its name run together, like prodirect. New in 1.10: on the way to 150,000 stores, 16,824 more real stores joined, every one checked live; 32,908 in all, 20,412 of them open right here in Drop, and Stores and search stay quick with the bigger directory. New in 1.9.2: search that finds the thing. Type a name like Nike Mind 001 and every product called that shows up: the stores that sell it are asked first, up to 150 of them in waves, products land the moment they arrive, exact matches come first with close matches after, model numbers have to match exactly, and the same piece sold by several stores shows once.</p>
+        <p class="subdl">For Apple Silicon Macs and Windows. Drop updates itself and shows What's new after each update. New: Drop opens in a blink. A first visit shows real products at once from a fresh pick made every morning, Drop on the web keeps itself on your device so coming back paints at once, even offline, and its first load is about three times faster. Also new: searching inside a store looks through all of it. Also new: search finds a brand wherever a store keeps it, like adidas at Pro:Direct. Also new: type a store, get the store. Search any store by name, like prodirect or jd, and it comes first as a big banner that opens the store right in Drop, with its best sellers and stores like it underneath, and a store's page keeps loading as you scroll through everything it sells. Also new: prices from stores abroad convert correctly. Also new: the big names Drop was missing, Pro:Direct, JD Sports and Foot Locker in more countries, more Zalando countries, Supreme, Palace, BAPE, Patta and more, each with its real logo, and a store found by its name run together, like prodirect. Also new: on the way to 150,000 stores, 16,824 more real stores joined, every one checked live; 32,908 in all, 20,412 of them open right here in Drop, and Stores and search stay quick with the bigger directory. Also new: search that finds the thing. Type a name like Nike Mind 001 and every product called that shows up: the stores that sell it are asked first, up to 150 of them in waves, products land the moment they arrive, exact matches come first with close matches after, model numbers have to match exactly, and the same piece sold by several stores shows once.</p>
       </div>
       <div class="seal"><img src="drop-icon.webp" alt="Drop icon" width="512" height="512" loading="lazy" decoding="async"></div>
     </div>
@@ -1115,7 +986,7 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
     </div>
     <div class="more">
       <a class="btn sm fl" href="#grab">Meet Grab, the app installer</a>
-      <a class="btn sm fl" href="#top">Back to Lumen</a>
+      <a class="btn sm fl" href="#top">Back to Wisp</a>
     </div>
   </div>
 </section>
@@ -1125,12 +996,13 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
   <div class="wrap">
     <div class="foot">
       <div>
-        <a class="brand" href="#top"><img src="icon.webp" alt="" width="34" height="34" loading="lazy" decoding="async">Lumen 4.7.5</a>
-        <p class="say">A browser for Mac and Windows, and a small family of apps around it.</p>
+        <a class="brand" href="#top"><img src="icon.webp" alt="" width="34" height="34" loading="lazy" decoding="async">Wisp</a>
+        <p class="say">A fast, private browser for Mac, Windows and iPhone, and a small family of apps around it.</p>
       </div>
       <nav aria-label="Footer">
-        <h4>Lumen</h4>
-        <a href="#new">What's new</a>
+        <h4>Wisp</h4>
+        <a href="#icons">Icons</a>
+        <a href="#iphone">Wisp for iPhone</a>
         <a href="#download">Download</a>
         <a href="https://github.com/mabdulhadi0208-afk/lumen">GitHub</a>
         <a href="/privacy/">Privacy</a>
@@ -1140,11 +1012,10 @@ footer nav a:hover{text-decoration:underline;text-underline-offset:4px;text-deco
         <a href="#koi">Koi</a>
         <a href="#grab">Grab</a>
         <a href="https://drop.getlumen.info/">Drop</a>
-        <a href="#apps">BarDock</a>
         <a href="#get-drop">Download Drop</a>
       </nav>
     </div>
-    <div class="fine"><span>getlumen.info</span><span>Set in Geist and Instrument Serif, under the <a href="fonts/OFL-Geist.txt">SIL Open Font License</a>.</span></div>
+    <div class="fine"><span>wisp.getlumen.info</span><span>Set in Geist and Instrument Serif, under the <a href="fonts/OFL-Geist.txt">SIL Open Font License</a>.</span></div>
   </div>
 </footer>
 
@@ -1221,7 +1092,7 @@ var LumenSound=(function(){
       io.unobserve(e);io.observe(e);
     });
   }
-  var titles={home:'Lumen 4.7.5 - A browser that feels alive',koi:'Koi - Every app, one flick away - Lumen',grab:'Grab - Any app, one click - Lumen',drop:'Drop - Every store, every parcel - Lumen'};
+  var titles={home:'Wisp - A fast, private browser that feels alive',koi:'Koi - Every app, one flick away - Wisp',grab:'Grab - Any app, one click - Wisp',drop:'Drop - Every store, every parcel - Wisp'};
   var cta={home:['#download','Download'],koi:['https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-koi/releases/latest/download/Koi-mac-arm64.dmg','Get Koi'],grab:['https://github.com/mabdulhadi0208-afk/grab/releases/latest/download/Grab-mac-arm64.dmg','Get Grab'],drop:['https://github.com/mabdulhadi0208-afk/mabdulhadi0208-afk-cart/releases/latest/download/Drop-mac-arm64.dmg','Get Drop']};
   var current=null,btn=document.getElementById('navcta');
   function route(){

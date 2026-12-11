@@ -56,6 +56,7 @@ function favHTML(t) {
   const url = t.url || ''
   if (url.startsWith('lumen://')) {
     const page = hostOf(url).split('.')[0] || url.slice(8).split('/')[0]
+    if (page === 'newtab') return `<span class="fav wfav"><img src="${wispIcon()}" alt=""></span>`
     const map = { newtab: 'globe', settings: 'gear', history: 'clock', downloads: 'download', bookmarks: 'star', passwords: 'key', extensions: 'puzzle', error: 'globe' }
     return `<span class="fav" style="color:var(--fg2)">${ICONS[map[page] || 'globe']}</span>`
   }
@@ -1799,7 +1800,7 @@ function applySettings(s) {
   const prevMotion = settings.motion
   settings = { ...settings, ...s }
   setMotion(settings.motion); Jelly.setMode(settings.motion === 'lively' ? 'jelly' : settings.motion)
-  document.documentElement.style.setProperty('--accent', settings.accent || '#5b8cff')
+  document.documentElement.style.setProperty('--accent', settings.accent || '#7c3aed')
   if (settings.sidebarWidth && settings.sidebarWidth !== sidebarW && !collapsed) { sidebarW = settings.sidebarWidth; sideX.to(sidebarW - 8) }
   if (prevMotion !== settings.motion) document.body.dataset.motion = settings.motion
   applyTheme()

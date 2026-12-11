@@ -177,7 +177,7 @@ async function main() {
   const nv = () => L.__nova.state(w)
   await until(() => nv().dialogOpen && nv().dialogView, 6000); await wait(900)
   const card = nv().dialogView ? await nv().dialogView.webContents.executeJavaScript(`document.body.innerText`) : ''
-  ok(/macOS is blocking Lumen's camera/.test(card) && /Open System Settings/.test(card), 'macOS-denied camera shows the card: ' + card.replace(/\s+/g, ' ').slice(0, 120))
+  ok(/macOS is blocking Wisp's camera/.test(card) && /Open System Settings/.test(card), 'macOS-denied camera shows the card: ' + card.replace(/\s+/g, ' ').slice(0, 120))
   await shot(w, 'perms-macos-blocked')
   await nv().dialogView.webContents.executeJavaScript(`document.querySelector('.btn[data-i="0"]').click()`)
   await wait(600)
@@ -189,7 +189,7 @@ async function main() {
   await px(`window.__m = navigator.mediaDevices.getUserMedia({ audio: true }).then(() => 'live', e => e.name); 1`)
   await until(() => nv().dialogOpen && nv().dialogView, 6000); await wait(700)
   const card2 = nv().dialogView ? await nv().dialogView.webContents.executeJavaScript(`document.body.innerText`) : ''
-  ok(/blocking Lumen's microphone/.test(card2), 'a restricted microphone says so too')
+  ok(/blocking Wisp's microphone/.test(card2), 'a restricted microphone says so too')
   await nv().dialogView.webContents.executeJavaScript(`document.querySelector('.btn[data-i="0"]').click()`); await wait(500)
   ok(opened[1] === 'x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone', 'and opens the Microphone pane')
   L.__macBlockedReset()
@@ -197,7 +197,7 @@ async function main() {
   await px(`window.__d = navigator.mediaDevices.getDisplayMedia({ video: true }).then(() => 'live', e => 'error:' + e.name); 1`)
   await until(() => nv().dialogOpen && nv().dialogView, 6000); await wait(700)
   const card3 = nv().dialogView ? await nv().dialogView.webContents.executeJavaScript(`document.body.innerText`) : ''
-  ok(/blocking Lumen's screen recording/.test(card3), 'macOS-denied Screen Recording shows the card before any picker')
+  ok(/blocking Wisp's screen recording/.test(card3), 'macOS-denied Screen Recording shows the card before any picker')
   await nv().dialogView.webContents.executeJavaScript(`document.querySelector('.btn[data-i="0"]').click()`); await wait(500)
   ok(opened[2] === 'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture', 'and opens the Screen Recording pane')
   L.__macBlockedReset()

@@ -141,16 +141,16 @@ app.whenReady().then(async () => {
   await ex(`openCmd('newtab', 'tip jar'); 1`); await wait(900)
   ok(await ex(`[...document.querySelectorAll('#cmd-results .res')].some(r => /Support Wisp/.test(r.textContent))`), 'typing tip jar in the command bar finds Support Wisp')
   await ex(`closeCmd(true); 1`); await wait(400)
-  await ex(`COMMANDS.find(c => c.t === 'Support Lumen').run(); 1`)
+  await ex(`COMMANDS.find(c => c.t === 'Support Wisp').run(); 1`)
   let t = null
   ok(await until(() => { t = [...w.tabs.values()].find(x => /^lumen:\/\/settings\/about/.test(x.url || '')); return t && t.view }), 'Support Lumen opens Settings, About Lumen')
   const wc = t.view.webContents, pg = s => wc.executeJavaScript(s)
   ok(await until(() => pg(`document.querySelector('#support') && document.querySelector('#support').dataset.state === 'ready'`), 8000), 'the Support Lumen card is there and ready')
   await wait(900)
   ok(await pg(`(() => { const r = document.querySelector('#support').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 120 })()`), 'the card is brought into view')
-  ok(await pg(`document.querySelector('#support .tj-lead').textContent === 'Lumen is free and collects nothing. If it makes your day better, you can leave a tip. It unlocks nothing, it just keeps Lumen going.'`), 'the card says what a tip is, word for word')
+  ok(await pg(`document.querySelector('#support .tj-lead').textContent === 'Wisp is free and collects nothing. If it makes your day better, you can leave a tip. It unlocks nothing, it just keeps Wisp going.'`), 'the card says what a tip is, word for word')
   ok(await pg(`JSON.stringify([...document.querySelectorAll('#support .tipb .tb-price')].map(e => e.textContent))`) === '["$1.99","$4.99","$9.99"]', 'the three buttons show the store prices')
-  ok(await pg(`/Support Lumen/.test(document.querySelector('#support h3').textContent)`), 'its title is Support Lumen')
+  ok(await pg(`/Support Wisp/.test(document.querySelector('#support h3').textContent)`), 'its title is Support Lumen')
   // nothing overlaps or spills at 1280 and 900 wide
   for (const W of [1280, 900]) {
     w.win.setContentSize(W, 860); await wait(700)

@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
   ok(!r.acts.some(t => r.tiles.includes(t)), `Cmd K lists nothing twice (tiles ${r.tiles.length}, actions ${r.acts.join(', ')})`)
   await ex(`closeCmd(true)`); await wait(300)
   // 6. the address bar names each library page
-  for (const [p, name] of [['history', 'History'], ['downloads', 'Downloads'], ['parcels', 'Parcels'], ['about', 'About Lumen']]) {
+  for (const [p, name] of [['history', 'History'], ['downloads', 'Downloads'], ['parcels', 'Parcels'], ['about', 'About Wisp']]) {
     w.createTab('lumen://settings/' + p, { active: true }); await wait(1600)
     const host = await ex(`document.querySelector('#urltext .host').textContent`)
     ok(host === name, `the address bar says "${name}" on lumen://settings/${p} ("${host}")`)

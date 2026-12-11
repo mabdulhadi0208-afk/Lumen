@@ -202,7 +202,7 @@ app.whenReady().then(async () => {
   const page2 = w.createTab(`chrome-extension://${ID}/page.html`); await wait(1500)
   const e2 = s => page2.view.webContents.executeJavaScript(s)
   for (let i = 0; i < 2; i++) await e2(`new Promise(res => { const p = chrome.runtime.connectNative('com.apple.passwordmanager'); p.onDisconnect.addListener(() => res(1)); p.postMessage({ cmd: 14 }); setTimeout(() => res(0), 3000) })`).catch(() => {})
-  ok(ICloud.status().state === 'blocked' && /did not let Lumen connect/.test(ICloud.status().label), 'a helper that closes at once twice is reported as blocked: ' + ICloud.status().label)
+  ok(ICloud.status().state === 'blocked' && /did not let Wisp connect/.test(ICloud.status().label), 'a helper that closes at once twice is reported as blocked: ' + ICloud.status().label)
   ok(require('../src/data').settings.get('icloudBlockedShown') === true, 'and Lumen says so once')
   writeManifest('com.apple.passwordmanager', ROOT + '/host.js', [`chrome-extension://${ID}/`])
   // no manifest at all: Not available on this Mac

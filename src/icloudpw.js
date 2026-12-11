@@ -141,10 +141,10 @@ function state() {
   if (!supported()) return { ...base, state: 'unavailable', label: 'Not available on this computer', detail: 'iCloud Passwords needs a Mac.' }
   if (!on) return { ...base, state: 'off', label: 'Off', detail: 'Turn it on to fill passwords and codes from iCloud Keychain.' }
   if (st.phase === 'downloading') return { ...base, state: 'installing', label: 'Getting it from the Chrome Web Store', detail: 'One moment.' }
-  if (st.phase === 'failed') return { ...base, state: 'failed', label: 'Could not download it', detail: 'Lumen will try again the next time it starts. ' + st.error }
+  if (st.phase === 'failed') return { ...base, state: 'failed', label: 'Could not download it', detail: 'Wisp will try again the next time it starts. ' + st.error }
   const host = NM.findHost(HOST, ID)
   if (!host) return { ...base, state: 'unavailable', label: 'Not available on this Mac', detail: 'This Mac does not have Apple\'s iCloud Passwords helper. It comes with macOS 14 and later, with iCloud Keychain on.' }
-  if (st.blocked) return { ...base, state: 'blocked', label: 'macOS did not let Lumen connect', detail: 'Apple\'s helper closed the connection as soon as Lumen opened it. Apple may only allow browsers it knows. Your passwords are safe and Lumen\'s own password manager keeps working.' }
+  if (st.blocked) return { ...base, state: 'blocked', label: 'macOS did not let Wisp connect', detail: 'Apple\'s helper closed the connection as soon as Wisp opened it. Apple may only allow browsers it knows. Your passwords are safe and Wisp\'s own password manager keeps working.' }
   if (st.paired === true) return { ...base, state: 'connected', label: 'Connected', detail: 'Passwords and verification codes from iCloud Keychain fill in as you sign in.' }
   return { ...base, state: 'needs-code', label: 'Needs the code from your Mac', detail: 'Click iCloud Passwords in the toolbar and type the 6-digit code your Mac shows.' }
 }

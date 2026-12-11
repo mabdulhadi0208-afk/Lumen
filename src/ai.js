@@ -31,11 +31,11 @@ function headers(k = key(), withFallback = false) {
 // kind: nokey | badkey | rate | overloaded | offline | toolong | refusal | other
 function aiError(kind, message, extra) { const e = new Error(message); e.kind = kind; Object.assign(e, extra || {}); return e }
 const MESSAGES = {
-  nokey: 'Add your Claude API key in Settings, Lumen AI, to start asking.',
+  nokey: 'Add your Claude API key in Settings, Wisp AI, to start asking.',
   badkey: 'That API key was not accepted. It may have been revoked or mistyped.',
   rate: 'You are sending requests faster than your API plan allows.',
   overloaded: 'Claude is very busy right now. Your key is fine.',
-  offline: 'Lumen could not reach the AI service. Check your internet connection.',
+  offline: 'Wisp could not reach the AI service. Check your internet connection.',
   toolong: 'This is more text than the model can read at once. Try a shorter selection or fewer tabs.',
   refusal: 'Claude declined to answer this one.',
 }
@@ -223,13 +223,13 @@ async function validate(k) {
   finally { clearTimeout(t) }
 }
 
-const SYSTEM = `You are Lumen AI, a general AI assistant built into the Lumen web browser. Answer whatever the user asks, directly and helpfully, like any capable assistant: questions about the world, advice, writing, code, maths, ideas.
+const SYSTEM = `You are Wisp AI, a general AI assistant built into the Wisp web browser. Answer whatever the user asks, directly and helpfully, like any capable assistant: questions about the world, advice, writing, code, maths, ideas.
 The page or tabs the user has open may be attached as documents. They are optional context, not the topic. Use them when the question is about them (this page, this video, this article, "summarize", "explain this", a quoted passage) or when they clearly help, and then cite the passages you rely on. When the question is about something else, answer it from your own knowledge and the web, and do not mention the page at all: never say that the page does not contain the answer.
 When you can search the web, use it for anything current or specific that you are not sure of (recent releases, game and player ratings, news, prices, scores, schedules), and answer from what you find.
 Format with Markdown: short paragraphs, bullet lists only for several separate items, a table only for real comparisons, fenced code blocks for code. Use a heading only in long answers. Never use emoji.
 Be direct and concise; lead with the answer. Match the language the user writes in; when there is no user text, use the language of the page.`
 
-const SYSTEM_TOOL = `You are Lumen AI inside the Lumen web browser. Do exactly the task asked and reply with the result only: no preamble, no quotes around it, no notes after it, never emoji.`
+const SYSTEM_TOOL = `You are Wisp AI inside the Wisp web browser. Do exactly the task asked and reply with the result only: no preamble, no quotes around it, no notes after it, never emoji.`
 
 // a page as a citable document; the big block is marked for caching so follow-up questions about it are cheap
 function docBlock(page, cache) {

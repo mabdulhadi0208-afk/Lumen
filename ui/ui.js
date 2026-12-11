@@ -9,6 +9,9 @@ document.body.classList.toggle('incognito', INCOGNITO)
 
 let S = { tabs: [], activeId: null, url: '', canBack: false, canForward: false, bookmarked: false, blocked: 0, secure: true, zoom: 100 }
 let settings = { motion: 'calm', sidebarCollapsed: false, sidebarWidth: 248, accent: '#5b8cff' }
+// Wisp: the brand mark is the app icon you picked (Settings, Appearance, App icon), light or dark with the system
+const WISP_ICONS = ['violet', 'sunset', 'teal', 'emerald', 'rose', 'gold', 'ocean', 'candy', 'berry', 'lime', 'glacier', 'graphite']
+const wispIcon = () => `../pages/icons/${WISP_ICONS.includes(settings.appIcon) ? settings.appIcon : 'violet'}-${matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'}.png`
 let engines = {}
 let downloads = []
 let updateState = {}
@@ -35,7 +38,7 @@ if (INCOGNITO) { const pc = $('#privchip'); pc.innerHTML = `${ICONS.mask}<span>P
 const UP_ARROW = '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.6V3.6M4.6 7 8 3.6 11.4 7"/></svg>'
 const UP_CHEV = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4.6 6.4 3.4 3.4 3.4-3.4"/></svg>'
 $('#btn-update').innerHTML = `<i class="up-orb">${UP_ARROW}</i><span class="up-l">Update</span><span class="up-chev" title="More">${UP_CHEV}</span>`
-$('#btn-update').title = 'A new Lumen is ready. Restart to update'
+$('#btn-update').title = 'A new Wisp is ready. Restart to update'
 LKeys.mac = IS_MAC
 // 4.6.2: every shortcut hint goes through LKeys (ui/icons.js): one order, one keycap per key
 $('#kbd-newtab').outerHTML = LKeys.caps('Cmd T').replace('<span class="keys"', '<span id="kbd-newtab" class="keys nt-keys"')
@@ -214,7 +217,7 @@ let upShown = false, upSpring = null
 function setUpdateButton(b) {
   const el = $('#btn-update'), show = !!(b && b.show)
   if (upNote && !(b && b.note)) { if (!show) return; endUpdatedNote(false, true) }   // the note holds; a newer staged update takes the pill back
-  if (show && !b.note) el.title = 'A new Lumen is ready. Restart to update'
+  if (show && !b.note) el.title = 'A new Wisp is ready. Restart to update'
   if (show === upShown) return
   upShown = show; el.classList.toggle('show', show)
   if (!show) { el.style.transform = ''; el.style.opacity = ''; return }
@@ -266,7 +269,7 @@ function renderChrome() {
     if (url.startsWith('lumen://')) {
       // 4.6.1 (audit L-07): the library pages and About live under lumen://settings, but each says its own name
       const [p, sub] = url.slice(8).split(/[/?#]/)
-      const OWN = { history: 'History', downloads: 'Downloads', parcels: 'Parcels', bookmarks: 'Bookmarks', readlater: 'Read later', passwords: 'Passwords', extensions: 'Extensions', about: 'About Lumen', highlights: 'Highlights', archive: 'Archived tabs' }
+      const OWN = { history: 'History', downloads: 'Downloads', parcels: 'Parcels', bookmarks: 'Bookmarks', readlater: 'Read later', passwords: 'Passwords', extensions: 'Extensions', about: 'About Wisp', highlights: 'Highlights', archive: 'Archived tabs' }
       host = (p === 'settings' && OWN[sub]) || OWN[p] || p.charAt(0).toUpperCase() + p.slice(1); path = ''
     }
     else { try { const u = new URL(url); host = u.host.replace(/^www\./, ''); path = (u.pathname === '/' ? '' : u.pathname) + u.search } catch { host = url } }
@@ -296,7 +299,7 @@ function renderChrome() {
   sh.classList.toggle('off', !!S.adOff)
   if (S.adOff) sh.textContent = 'OFF'
   sh.title = S.adOff ? 'Ad blocker is off for this site' : S.blocked + ' ads and trackers blocked'
-  document.title = a ? titleOf(a) : 'Lumen'
+  document.title = a ? titleOf(a) : 'Wisp'
 }
 
 // ---------------------------------------------------------------- tabs list (springs)
@@ -729,9 +732,9 @@ const COMMANDS = [
   { t: 'Zoom In', s: () => `${K.cmd} +`, k: ['zoom', 'bigger', 'larger', 'text size'], i: 'plus', run: async () => { const z = await api.do('zoom', 0.5); if (z) toast(`Zoom ${z}%`) } },
   { t: 'Zoom Out', s: () => `${K.cmd} -`, k: ['zoom', 'smaller', 'text size'], i: 'minus', run: async () => { const z = await api.do('zoom', -0.5); if (z) toast(`Zoom ${z}%`) } },
   { t: 'Actual Size', s: () => `${K.cmd} 0`, k: ['zoom', 'reset zoom', '100%'], i: 'search', run: async () => { const z = await api.do('zoom', 0); if (z) toast(`Zoom ${z}%`) } },
-  ...[['General', 'general', ['startup', 'search engine', 'default browser']], ['Appearance', 'appearance', ['theme', 'dark', 'tabs', 'motion', 'sounds', 'accent']], ['Lumen AI', 'ai', ['ai', 'model']],
+  ...[['General', 'general', ['startup', 'search engine', 'default browser']], ['Appearance', 'appearance', ['theme', 'dark', 'tabs', 'motion', 'sounds', 'accent']], ['Wisp AI', 'ai', ['ai', 'model']],
     ['Privacy and security', 'privacy', ['ad block', 'trackers', 'cookies', 'permissions', 'https']], ['Passwords', 'passwords', ['logins', 'apple passwords', 'icloud keychain']], ['Sync', 'sync', ['phone', 'devices']],
-    ['Import', 'import', ['chrome', 'safari', 'bookmarks import']], ['Extensions', 'extensions', ['add-ons', 'plugins']], ['About Lumen', 'about', ['version', 'updates']]]
+    ['Import', 'import', ['chrome', 'safari', 'bookmarks import']], ['Extensions', 'extensions', ['add-ons', 'plugins']], ['About Wisp', 'about', ['version', 'updates']]]
     .map(([n, p, k]) => ({ t: 'Settings: ' + n, k: ['settings', 'preferences', n.toLowerCase(), ...k], i: 'gear', run: () => api.do('openPage', 'settings/' + p) })),
   { t: 'Close Duplicate Tabs', k: ['duplicate', 'dupes', 'clean up tabs'], i: 'tabs', run: () => api.do('closeDuplicates') },
   { t: 'Close Other Tabs', k: ['close other', 'close all'], i: 'close', run: () => api.do('closeOthers') },
@@ -745,13 +748,14 @@ const COMMANDS = [
   { t: 'Switch to Last Used Tab', k: ['last tab', 'previous tab', 'recent'], i: 'tabs', run: () => api.do('lastTab') },
   { t: 'Clear Data for This Site', k: ['clear', 'cookies', 'site data', 'sign out'], i: 'trash', run: () => api.do('clearSiteData') },
   { t: 'Tab Overview', s: () => `${K.sh} ${K.cmd} O`, k: ['overview', 'all tabs', 'grid', 'expose', 'tabs'], i: 'tabs', run: () => setTimeout(openTabGrid, 80) },
-  { t: 'Lumen AI', s: () => `${K.sh} ${K.cmd} A`, k: ['ai', 'ask', 'chat', 'assistant', 'claude'], i: 'bolt', run: () => openAI() },
+  { t: 'Wisp AI', s: () => `${K.sh} ${K.cmd} A`, k: ['ai', 'ask', 'chat', 'assistant', 'claude'], i: 'bolt', run: () => openAI() },
   { t: 'Do It for Me', s: () => `${K.opt} ${K.cmd} A`, k: ['do it for me', 'agent', 'claude', 'task', 'automate', 'ask mode'], i: 'sparkle', run: () => setTimeout(() => agentSwitchMode('do'), 80) },
   { t: 'Summarize Page', k: ['summarize', 'summary', 'tldr', 'ai'], i: 'book', run: () => { openAI(); aiRun('summarize') } },
   { t: 'Sort Tabs into Groups', s: () => `${K.opt} ${K.cmd} G`, k: ['group', 'sort tabs', 'organize', 'tidy'], i: 'tabs', run: () => api.do('autoGroup') },
   { t: 'Ungroup All Tabs', k: ['ungroup', 'remove groups'], i: 'tabs', run: () => api.do('ungroupAll') },
   { t: 'Reader Mode', s: () => `${K.sh} ${K.cmd} E`, k: ['reader', 'read'], i: 'reader', run: () => api.do('reader') },
   { t: 'Get Koi', k: ['koi', 'app switcher', 'launcher', 'download'], i: 'sparkle', run: () => api.do('openPage', 'settings/apps') },
+  { t: 'App Icon', k: ['app icon', 'icon', 'dock', 'logo', 'colour', 'color', 'wisp'], i: 'sparkle', run: () => api.do('openPage', 'settings/appearance#appicon') },
   { t: 'Parcels', s: () => `${K.opt} ${K.cmd} P`, k: ['parcels', 'packages', 'orders', 'delivery', 'shipping', 'tracking'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Track a Parcel', k: ['track', 'tracking number', 'parcel', 'package', 'ups', 'fedex', 'dhl', 'aramex', 'smsa'], i: 'box', run: () => api.do('openPage', 'parcels') },
   { t: 'Focus Mode', s: () => `${K.sh} ${K.cmd} F`, k: ['focus', 'zen', 'distraction', 'hide tabs', 'full'], i: 'sidebar', run: () => api.do('focusMode') },
@@ -768,7 +772,7 @@ const COMMANDS = [
   { t: 'Tabs in Sidebar', k: ['side', 'tabs in sidebar', 'vertical', 'layout', 'sidebar left'], i: 'sidebar', run: () => api.do('setSetting', 'tabLayout', 'side') },
   { t: 'Developer Tools', s: () => IS_MAC ? `${K.opt} ${K.cmd} I` : 'Ctrl Shift I', k: ['devtools', 'inspect', 'console'], i: 'bolt', run: () => api.do('devtools') },
   { t: 'Clear Browsing Data', k: ['clear', 'delete history', 'cookies'], i: 'close', run: () => api.do('openPage', 'settings/privacy') },
-  { t: "What's New in Lumen", k: ['whats new', 'what is new', 'new', 'changes', 'release notes', 'changelog', 'intro'], i: 'sparkle', run: () => openWhatsNew() },
+  { t: "What's New in Wisp", k: ['whats new', 'what is new', 'new', 'changes', 'release notes', 'changelog', 'intro'], i: 'sparkle', run: () => openWhatsNew() },
   { t: 'Check for Updates', k: ['update', 'version'], i: 'download', run: () => api.do('openPage', 'settings/about') },
 ]
 
@@ -868,7 +872,7 @@ function buildResults(q, data) {
 }
 
 // quick actions shown while the command bar is empty
-const QUICK = ['New Tab', 'Parcels', 'History', 'Focus Mode', 'Read Later List', 'Lumen AI', 'Settings']
+const QUICK = ['New Tab', 'Parcels', 'History', 'Focus Mode', 'Read Later List', 'Wisp AI', 'Settings']
 function renderQuick() {
   const q = $('#cmd-quick'); if (!q || q.dataset.done) return
   q.dataset.done = 1
@@ -1332,12 +1336,12 @@ function openShortcuts() {
     ['Tabs', [['New tab', `${K.cmd} T`], ['Close tab', `${K.cmd} W`], ['Reopen closed tab', `${K.sh} ${K.cmd} T`], ['Search tabs in every window', `${K.sh} ${K.cmd} L`], ['Tab overview', `${K.sh} ${K.cmd} O`], ['Next / previous tab', `Ctrl Tab`], ['Go to tab 1 to 8', `${K.cmd} 1-8`], ['Pin or unpin', 'Double-click tab']]],
     ['Navigate', [['Command bar', `${K.cmd} K`], ['Edit address', `${K.cmd} L`], ['Back / forward', `${K.cmd} [  ]`], ['Peek a link', 'Shift click'], ['Swipe back / forward', 'Two fingers']]],
     ['Page', [['Find', `${K.cmd} F`], ['Translate', `${K.opt} ${K.cmd} T`], ['Reader mode', `${K.sh} ${K.cmd} E`], ['Save to Read later', `${K.sh} ${K.cmd} D`], ['Picture in picture', `${K.sh} ${K.cmd} P`], ['Video speed', 'Shift  >  <'], ['Screenshot', `${K.sh} ${K.cmd} 2`], ['Zoom', `${K.cmd} +  -  0`]]],
-    ['Lumen', [['Split view', `${K.sh} ${K.cmd} \\`], ['Toggle sidebar', `${K.sh} ${K.cmd} S`], ['Focus mode', `${K.sh} ${K.cmd} F`], ['Tabs on top / side', `${K.opt} ${K.cmd} S`], ['Lumen AI', `${K.sh} ${K.cmd} A`], ['AI: Ask / Do it for me', `${K.opt} ${K.cmd} A`], ['Copy clean link', `${K.sh} ${K.cmd} C`], ['Private window', `${K.sh} ${K.cmd} N`], ['This sheet', `${K.cmd} /`]]],
+    ['Wisp', [['Split view', `${K.sh} ${K.cmd} \\`], ['Toggle sidebar', `${K.sh} ${K.cmd} S`], ['Focus mode', `${K.sh} ${K.cmd} F`], ['Tabs on top / side', `${K.opt} ${K.cmd} S`], ['Wisp AI', `${K.sh} ${K.cmd} A`], ['AI: Ask / Do it for me', `${K.opt} ${K.cmd} A`], ['Copy clean link', `${K.sh} ${K.cmd} C`], ['Private window', `${K.sh} ${K.cmd} N`], ['This sheet', `${K.cmd} /`]]],
   ]
   // every key is its own keycap; gestures (clicks, swipes) get one soft chip
   const keys = k => /click|finger/i.test(k) ? `<kbd class="gesture">${esc(k)}</kbd>` : /^Shift\s+[<>]/.test(k) ? `<span class="keys">${k.split(/\s+/).filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span>` : LKeys.caps(k)
   const gi = { Tabs: 'tabs', Navigate: 'arrowRight', Page: 'file', Lumen: 'sparkle' }
-  const html = `<div class="sc-head chero">${heroBits('keyboard')}<span class="sc-orb">${ICONS.keyboard}</span><div class="grow"><b>Keyboard shortcuts</b><div class="sc-sub">Everything Lumen does, one keystroke away. Press ${K.cmd} / any time.</div></div><button class="ib sm" data-sc="close" title="Close">${ICONS.close}</button></div><label class="sc-find">${ICONS.search}<input id="scq" type="text" placeholder="Search shortcuts, like tab, find or split" autocomplete="off" spellcheck="false" aria-label="Search shortcuts"><kbd>Esc</kbd></label><div class="sc-grid">${groups.map(([g, rows]) => `<div class="sc-sec"><div class="mm-label sc-label"><span class="sc-gi">${ICONS[gi[g]]}</span>${g}</div>${rows.map(([l, k]) => `<div class="sc-row" data-find="${esc((g + ' ' + l + ' ' + k).toLowerCase())}"><span>${esc(l)}</span>${keys(k)}</div>`).join('')}</div>`).join('')}</div><div class="sc-none">No shortcut matches<small>Try a word like tab, find, split or reader</small></div>`
+  const html = `<div class="sc-head chero">${heroBits('keyboard')}<span class="sc-orb">${ICONS.keyboard}</span><div class="grow"><b>Keyboard shortcuts</b><div class="sc-sub">Everything Wisp does, one keystroke away. Press ${K.cmd} / any time.</div></div><button class="ib sm" data-sc="close" title="Close">${ICONS.close}</button></div><label class="sc-find">${ICONS.search}<input id="scq" type="text" placeholder="Search shortcuts, like tab, find or split" autocomplete="off" spellcheck="false" aria-label="Search shortcuts"><kbd>Esc</kbd></label><div class="sc-grid">${groups.map(([g, rows]) => `<div class="sc-sec"><div class="mm-label sc-label"><span class="sc-gi">${ICONS[gi[g]]}</span>${g}</div>${rows.map(([l, k]) => `<div class="sc-row" data-find="${esc((g + ' ' + l + ' ' + k).toLowerCase())}"><span>${esc(l)}</span>${keys(k)}</div>`).join('')}</div>`).join('')}</div><div class="sc-none">No shortcut matches<small>Try a word like tab, find, split or reader</small></div>`
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
   pop.classList.add('wide', 'sheet'); pop.classList.remove('mini', 'sc-empty')
@@ -1388,9 +1392,9 @@ function clipHTML(info) {
       <span class="clip-b"><span class="clip-t">${esc(c.text.replace(/\s+/g, ' ').trim().slice(0, 180))}${c.long ? '...' : ''}</span>
       <span class="clip-m">${k[1]}${c.lines > 1 ? '  ·  ' + c.lines + ' lines' : c.chars > 40 ? '  ·  ' + c.chars + ' characters' : ''}  ·  ${clipAgo(c.at)}</span></span>
       ${n < 9 ? `<kbd class="clip-n">${n + 1}</kbd>` : ''}<button class="clip-x" data-cx="${c.i}" title="Forget">${ICONS.close}</button></div>` }).join('')
-  return `<div class="clipz-head"><span class="clipz-ic">${ICONS.copy || ICONS.link}</span><div class="grow"><b>Clipboard</b><small>${info.on ? (clipData.length ? clipData.length + ' recent ' + (clipData.length === 1 ? 'copy' : 'copies') + ', kept until you quit' : 'Copy something and it shows up here') : 'Paused. Lumen is not keeping what you copy'}</small></div>
+  return `<div class="clipz-head"><span class="clipz-ic">${ICONS.copy || ICONS.link}</span><div class="grow"><b>Clipboard</b><small>${info.on ? (clipData.length ? clipData.length + ' recent ' + (clipData.length === 1 ? 'copy' : 'copies') + ', kept until you quit' : 'Copy something and it shows up here') : 'Paused. Wisp is not keeping what you copy'}</small></div>
     ${clipData.length ? `<button class="btn sm" data-ca="clear">Clear</button>` : ''}<button class="btn sm" data-ca="${info.on ? 'pause' : 'resume'}">${info.on ? 'Pause' : 'Turn on'}</button></div>
-    <div class="clipz-list">${rows || `<div class="clipz-empty"><span>${ICONS.copy || ''}</span>Nothing copied yet. Text, links and numbers you copy while Lumen is in front show up here.</div>`}</div>
+    <div class="clipz-list">${rows || `<div class="clipz-empty"><span>${ICONS.copy || ''}</span>Nothing copied yet. Text, links and numbers you copy while Wisp is in front show up here.</div>`}</div>
     <div class="clipz-foot"><span><kbd>Enter</kbd> paste</span><span><kbd>1</kbd>-<kbd>9</kbd> quick paste</span><span><kbd>Shift</kbd><kbd>Enter</kbd> copy only</span><span><kbd>Esc</kbd> close</span></div>`
 }
 async function openClipboard() {
@@ -1427,11 +1431,11 @@ async function openMainMenu() {
 }
 function mainMenuHTML(info) {
   const up = info.update || {}
-  const updateLine = up.status === 'ready' ? `<div class="mm-update" data-mm="install">${ICONS.download}<span>A new Lumen is ready</span><b>Restart</b></div>`
+  const updateLine = up.status === 'ready' ? `<div class="mm-update" data-mm="install">${ICONS.download}<span>A new Wisp is ready</span><b>Restart</b></div>`
     : up.status === 'downloading' ? `<div class="mm-update quiet">${ICONS.download}<span>Downloading update  ${Math.round((up.progress || 0))}%</span></div>` : ''
   const item = (act, icon, label, keys, extra = '') => `<div class="item mm" data-mm="${act}"><span class="ri">${ICONS[icon]}</span><div class="grow">${label}</div>${extra}${keys ? LKeys.caps(keys) : ''}</div>`
   const html = `
-    <div class="mm-head chero">${heroBits('sparkle')}<img class="mm-logo img" src="../pages/icon-${esc(settings.appIcon || 'default')}.png" alt=""><div class="grow"><div class="mm-title">Lumen${info.incognito ? ' <span class="mm-pill">Private</span>' : ''}</div><div class="mm-sub">Fast, private, calm</div></div><button class="ib sm" data-mm="settings" title="Settings">${ICONS.gear}</button></div>
+    <div class="mm-head chero">${heroBits('sparkle')}<img class="mm-logo img" src="${wispIcon()}" alt=""><div class="grow"><div class="mm-title">Wisp${info.incognito ? ' <span class="mm-pill">Private</span>' : ''}</div><div class="mm-sub">Fast, private, calm</div></div><button class="ib sm" data-mm="settings" title="Settings">${ICONS.gear}</button></div>
     ${updateLine}
     <div class="mm-tiles">
       <button class="mm-tile" data-mm="newtab">${ICONS.plus}<span>New Tab</span></button>
@@ -1457,7 +1461,7 @@ function mainMenuHTML(info) {
     </div><div class="mm-card" data-c="2"><div class="mm-label">Tabs and tools</div>
     ${item('tabgrid', 'layers', 'Tab overview', `${K.sh} ${K.cmd} O`)}
     ${item('parcels', 'box', 'Parcels', `${K.opt} ${K.cmd} P`, info.parcels ? `<span class="mm-count">${info.parcels}</span>` : '')}
-    ${item('ai', 'bolt', 'Lumen AI', `${K.sh} ${K.cmd} A`)}
+    ${item('ai', 'bolt', 'Wisp AI', `${K.sh} ${K.cmd} A`)}
     ${item('focus', 'sidebar', 'Focus mode', `${K.sh} ${K.cmd} F`)}
     ${item('autogroup', 'tabs', 'Sort tabs into groups', `${K.opt} ${K.cmd} G`)}
     ${(S.groups || []).length ? item('ungroup', 'close', 'Ungroup all tabs', '') : ''}
@@ -1602,7 +1606,7 @@ function addPrompt(p) {
       <div class="row"><button class="btn primary" data-a="allow" disabled>${p.kind2 === 'screen' || !p.kind2 ? 'Share' : 'Connect'}</button><button class="btn" data-a="block">Cancel</button></div>`
     chooserItems(el, p.items || [], p.kind2 === 'bluetooth' && p.waiting)
   } else if (p.kind === 'translate') {
-    el.innerHTML = `${promptBanner(svg)}<div class="ptx"><div class="ph">Lumen Translate</div><div class="pt">${esc(p.text)}</div></div>
+    el.innerHTML = `${promptBanner(svg)}<div class="ptx"><div class="ph">Wisp Translate</div><div class="pt">${esc(p.text)}</div></div>
       <label class="pcheck"><input type="checkbox"><span class="box">${ICONS.check}</span>Always translate ${esc(p.lang || 'this language')}</label>
       <div class="row"><button class="btn primary" data-a="translate">Translate</button><button class="btn" data-a="later">Not now</button><div class="spacer"></div><button class="btn" data-a="never">Never</button></div>`
   } else {
@@ -1849,7 +1853,7 @@ let VERSION = ''
 // (ui/intro.js), this version's changes only. Same sheet as Keyboard shortcuts: centred, one spring in, Esc closes.
 function openWhatsNew() {
   const W = Intro.WHATS_NEW, v = String(W.version || VERSION).replace(/(\.0)+$/, '')
-  const html = `<div class="sc-head chero wn-head">${heroBits('sparkle')}<span class="sc-orb">${ICONS.sparkle}</span><div class="grow"><b>What's new in Lumen</b><div class="sc-sub">${esc(W.title)} ${esc(W.tagline)}</div></div><button class="ib sm" data-wn="close" title="Close">${ICONS.close}</button></div><ol class="wn-list">${W.items.map((it, i) => `<li class="wn-row"><span class="wn-ic">${ICONS[it.icon] || ICONS.sparkle}</span><span class="wn-t">${esc(it.text)}</span><span class="wn-n">${String(i + 1).padStart(2, '0')}</span></li>`).join('')}</ol><div class="wn-foot">You are on Lumen.<button class="btn" data-wn="close">Done</button></div>`
+  const html = `<div class="sc-head chero wn-head">${heroBits('sparkle')}<span class="sc-orb">${ICONS.sparkle}</span><div class="grow"><b>What's new in Wisp</b><div class="sc-sub">${esc(W.title)} ${esc(W.tagline)}</div></div><button class="ib sm" data-wn="close" title="Close">${ICONS.close}</button></div><ol class="wn-list">${W.items.map((it, i) => `<li class="wn-row"><span class="wn-ic">${ICONS[it.icon] || ICONS.sparkle}</span><span class="wn-t">${esc(it.text)}</span><span class="wn-n">${String(i + 1).padStart(2, '0')}</span></li>`).join('')}</ol><div class="wn-foot">You are on Wisp.<button class="btn" data-wn="close">Done</button></div>`
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
   pop.classList.add('wide', 'sheet', 'wn'); pop.classList.remove('mini', 'sc-empty', 'clipz')
@@ -1880,15 +1884,15 @@ function noteUpdated(v) {
   upNote = { t: setTimeout(() => endUpdatedNote(), 7000) }
   el.classList.add('noted')
   el.querySelector('.up-orb').innerHTML = ICONS.check
-  el.querySelector('.up-l').textContent = 'Lumen updated'
-  el.title = 'Lumen is updated. Click to see what is new'
+  el.querySelector('.up-l').textContent = 'Wisp updated'
+  el.title = 'Wisp is updated. Click to see what is new'
   setUpdateButton({ show: true, version: ver, note: true })
 }
 function endUpdatedNote(instant, keep) {
   if (!upNote) return
   clearTimeout(upNote.t); upNote = null
   const el = $('#btn-update')
-  const reset = () => { el.classList.remove('noted'); el.querySelector('.up-orb').innerHTML = UP_ARROW; el.querySelector('.up-l').textContent = 'Update'; el.title = 'A new Lumen is ready. Restart to update' }
+  const reset = () => { el.classList.remove('noted'); el.querySelector('.up-orb').innerHTML = UP_ARROW; el.querySelector('.up-l').textContent = 'Update'; el.title = 'A new Wisp is ready. Restart to update' }
   if (keep) { reset(); return }
   const still = instant || getMotion() === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden
   if (still) { upShown = true; setUpdateButton({ show: false }); reset(); return }
@@ -2155,7 +2159,7 @@ async function tcShow(id, el) {
   tcFor = id
   tcEl.querySelector('.tc-title').textContent = titleOf(t)
   let host = ''; try { host = new URL(t.url).hostname.replace(/^www\./, '') } catch { host = t.url }
-  tcEl.querySelector('.tc-host span').textContent = /^lumen:/.test(t.url || '') ? 'Lumen' : host
+  tcEl.querySelector('.tc-host span').textContent = /^lumen:/.test(t.url || '') ? 'Wisp' : host
   const fav = tcEl.querySelector('.tc-fav'); fav.onerror = () => { fav.style.display = 'none' }; fav.style.display = t.favicon ? '' : 'none'; if (t.favicon) fav.src = t.favicon
   tcEl.querySelector('.tc-meta').textContent = t.asleep ? 'Sleeping to save memory' : t.audible && !t.muted ? 'Playing sound' : t.muted ? 'Muted' : t.loading ? 'Loading' : ''
   const img = tcEl.querySelector('.tc-thumb img'); tcEl.classList.add('nothumb'); img.removeAttribute('src')
@@ -2226,7 +2230,7 @@ function tgRender() {
     const g = t.group && groupOf(t.group), th = tgThumbs.get(t.id)
     return `<div class="tg-card ${t.id === S.activeId ? 'cur' : ''}" data-id="${t.id}" style="animation-delay:${Math.min(i, 14) * 22}ms">
       <div class="tg-thumb">${th ? `<img src="${th}" alt="">` : `<div class="tg-ph">${favHTML(t)}</div>`}<button class="tg-x" title="Close tab">${ICONS.close}</button>${t.audible && !t.muted ? '<span class="tg-badge">Playing</span>' : t.asleep ? '<span class="tg-badge dim">Asleep</span>' : ''}</div>
-      <div class="tg-meta"><span class="tg-fav">${favHTML(t)}</span><div class="grow"><div class="tg-title">${esc(titleOf(t))}</div><div class="tg-host">${g ? `<i style="background:${GROUP_COLORS[g.color] || g.color}"></i>${esc(g.name)}  ` : ''}${esc(/^lumen:/.test(t.url || '') ? 'Lumen' : host)}</div></div></div></div>`
+      <div class="tg-meta"><span class="tg-fav">${favHTML(t)}</span><div class="grow"><div class="tg-title">${esc(titleOf(t))}</div><div class="tg-host">${g ? `<i style="background:${GROUP_COLORS[g.color] || g.color}"></i>${esc(g.name)}  ` : ''}${esc(/^lumen:/.test(t.url || '') ? 'Wisp' : host)}</div></div></div></div>`
   }).join('') || `<div class="tg-empty"><span class="tge-orb">${ICONS.search}</span><b>No tabs match</b><span>Try another word, or press Esc to go back.</span></div>`
 }
 async function openTabGrid() {

@@ -189,10 +189,10 @@ jobs:
           HERO=$(node -e "const fs=require('fs');try{const f=fs.readdirSync('docs/release').filter(n=>n.endsWith('-hero.png')).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));if(f.length)console.log('docs/release/'+f.pop())}catch{}")
           {
             if [ -n "$HERO" ]; then
-              echo "<p align=\"center\"><img src=\"https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/$HERO\" alt=\"Lumen $TAG\" width=\"100%\"></p>"
+              echo "<p align=\"center\"><img src=\"https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/$HERO\" alt=\"Wisp\" width=\"100%\"></p>"
               echo
             fi
-            echo "<h1 align=\"center\">Lumen $TAG</h1>"
+            echo "<h1 align=\"center\">Wisp</h1>"
             echo
             echo "<p align=\"center\"><a href=\"$DL/Lumen-mac-arm64.dmg\"><b>Download for Mac (Apple Silicon)</b></a> &nbsp;&middot;&nbsp; <a href=\"$DL/Lumen-mac-x64.dmg\"><b>Mac (Intel)</b></a> &nbsp;&middot;&nbsp; <a href=\"$DL/Lumen-win-x64.exe\"><b>Windows</b></a></p>"
             echo
@@ -204,17 +204,17 @@ jobs:
             echo
             echo "| | |"
             echo "|---|---|"
-            if [ "$SIGN_MODE" = "devid" ]; then OPEN="and open it. Lumen is signed by its developer and notarized by Apple, so macOS opens it without warnings."; else OPEN="right-click and Open the first time."; fi
-            echo "| **Mac** | Download [Lumen-mac-arm64.dmg]($DL/Lumen-mac-arm64.dmg) (Apple Silicon) or [Lumen-mac-x64.dmg]($DL/Lumen-mac-x64.dmg) (Intel), drag Lumen to Applications, $OPEN |"
+            if [ "$SIGN_MODE" = "devid" ]; then OPEN="and open it. Wisp is signed by its developer and notarized by Apple, so macOS opens it without warnings."; else OPEN="right-click and Open the first time."; fi
+            echo "| **Mac** | Download [Lumen-mac-arm64.dmg]($DL/Lumen-mac-arm64.dmg) (Apple Silicon) or [Lumen-mac-x64.dmg]($DL/Lumen-mac-x64.dmg) (Intel), drag Wisp to Applications, $OPEN |"
             echo "| **Windows** | Run [Lumen-win-x64.exe]($DL/Lumen-win-x64.exe) (SmartScreen: More info, Run anyway). |"
-            echo "| **Already installed?** | Lumen updates itself. |"
+            echo "| **Already installed?** | Wisp updates itself. |"
           } > notes.md
           cat notes.md
       - name: Publish the zips as soon as they passed (the in-app updater downloads these)
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: Lumen ${{ env.TAG }}
+          name: Wisp ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
           files: |
             dist/Lumen-mac-arm64.zip
@@ -242,7 +242,7 @@ jobs:
             # the install window: Lumen's background art (Retina-ready), big icons, Lumen on the left and Applications on the right.
             # Styling is best effort: if anything in it fails, the plain DMG below is built exactly as before.
             styled_dmg() {
-              local VOL="Lumen $ARCH" RW="dist/rw-$ARCH.dmg" DEV MNTP
+              local VOL="Wisp $ARCH" RW="dist/rw-$ARCH.dmg" DEV MNTP
               mkdir -p "$STAGE/.background"
               tiffutil -cathidpicheck build/dmg/background.png build/dmg/background@2x.png -out "$STAGE/.background/background.tiff" || return 1
               rm -f "$RW"; bash "$LIMIT" 300 hdiutil create -volname "$VOL" -srcfolder "$STAGE" -ov -format UDRW -fs HFS+ "$RW" || return 1
@@ -283,8 +283,8 @@ jobs:
             if styled_dmg; then ok=1; echo "styled $ARCH DMG"; else echo "styling the $ARCH DMG failed: building the plain one"; rm -rf "$STAGE/.background"; fi
             # hdiutil sometimes fails with "Resource busy" on GitHub's Macs: retry
             if [ "$ok" != 1 ]; then for t in 1 2 3 4 5; do
-              if bash "$LIMIT" 300 hdiutil create -volname "Lumen $ARCH" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=6 "dist/Lumen-mac-$ARCH.dmg"; then ok=1; break; fi
-              echo "hdiutil attempt $t failed, retrying"; sleep $((t * 5)); for v in "/Volumes/Lumen $ARCH" "/Volumes/Lumen $ARCH "[0-9]*; do if [ -d "$v" ]; then hdiutil detach -force "$v" 2>/dev/null || true; fi; done
+              if bash "$LIMIT" 300 hdiutil create -volname "Wisp $ARCH" -srcfolder "$STAGE" -ov -format UDZO -imagekey zlib-level=6 "dist/Lumen-mac-$ARCH.dmg"; then ok=1; break; fi
+              echo "hdiutil attempt $t failed, retrying"; sleep $((t * 5)); for v in "/Volumes/Wisp $ARCH" "/Volumes/Wisp $ARCH "[0-9]*; do if [ -d "$v" ]; then hdiutil detach -force "$v" 2>/dev/null || true; fi; done
               if [ "$RUNNER_ENVIRONMENT" != "self-hosted" ]; then hdiutil info | grep -i "/dev/disk" | awk '{print $1}' | xargs -I{} hdiutil detach -force {} 2>/dev/null || true; fi
             done; fi
             [ "$ok" = 1 ] || { echo "could not create the $ARCH DMG"; exit 1; }
@@ -318,7 +318,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: Lumen ${{ env.TAG }}
+          name: Wisp ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
           files: |
             dist/Lumen-mac-arm64.dmg

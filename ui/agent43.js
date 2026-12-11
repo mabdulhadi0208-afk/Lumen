@@ -73,7 +73,7 @@ paintCtx = function () {
 function agentEl(m) {
   const el = document.createElement('div')
   el.className = 'ai-msg agent'
-  el.innerHTML = `<div class="ag-head"><span class="ag-orb" aria-hidden="true">${AI_IC.spark}</span><b>Claude in Lumen</b><em class="ag-state">Working</em></div><ol class="ag-flow"></ol>`
+  el.innerHTML = `<div class="ag-head"><span class="ag-orb" aria-hidden="true">${AI_IC.spark}</span><b>Claude in Wisp</b><em class="ag-state">Working</em></div><ol class="ag-flow"></ol>`
   m.el = el; m.flow = el.querySelector('.ag-flow'); m.stateEl = el.querySelector('.ag-state')
   return el
 }
@@ -191,7 +191,7 @@ function agChips(list) { return list.slice(0, 4).map(([k, i, t], n) => `<button 
 function agWelcome() {
   const el = document.createElement('div'); el.className = 'a4-welcome ag-welcome'
   const web = !!aiSt.web
-  el.innerHTML = `<div class="a4-w-eye">Claude in Lumen</div><div class="a4-w-t">What should I do?</div>
+  el.innerHTML = `<div class="a4-w-eye">Claude in Wisp</div><div class="a4-w-t">What should I do?</div>
     <div class="a4-sugs">${agChips(web ? AG_BASE_WEB : AG_BASE_NEW)}</div>
     <div class="a4-tips"><span>Asks before anything that cannot be undone</span><span>Never types your passwords</span><span class="ag-tipkey">${AG_KEY.split(' ').map(k => `<kbd>${esc(k)}</kbd>`).join('')} back to Ask</span></div>`
   if (web) api.do('agentHints').then(h => {

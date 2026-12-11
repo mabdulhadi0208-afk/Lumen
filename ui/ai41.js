@@ -165,8 +165,8 @@ panel.innerHTML = `
     <span class="a4-glyph" aria-hidden="true">${AI_IC.spark}</span><i class="a4-pool" aria-hidden="true"></i><i class="a4-grain" aria-hidden="true"></i>
     <div class="a4-top">
       <span class="a4-orb" aria-hidden="true">${AI_IC.spark}</span>
-      <div class="grow"><div class="a4-eye">Lumen AI<b id="ai-tier">Fast</b></div><div class="a4-title" id="ai-title">Ask anything</div></div>
-      <button class="a4-ib" id="ai-clear" title="New chat">${ICONS.plus}</button><button class="a4-ib" id="ai-close" title="Close Lumen AI">${ICONS.close}</button>
+      <div class="grow"><div class="a4-eye">Wisp AI<b id="ai-tier">Fast</b></div><div class="a4-title" id="ai-title">Ask anything</div></div>
+      <button class="a4-ib" id="ai-clear" title="New chat">${ICONS.plus}</button><button class="a4-ib" id="ai-close" title="Close Wisp AI">${ICONS.close}</button>
     </div>
     <div class="a4-ctx" id="ai-ctx"><span class="a4-fav" id="ai-fav"></span><span class="a4-ctx-t" id="ai-page"></span><button type="button" class="a4-ctx-x" id="ai-ctx-x" title="Leave this page out" aria-label="Leave this page out">${ICONS.close}</button></div>
   </div>
@@ -181,8 +181,8 @@ panel.innerHTML = `
     <div class="a4-setup">
       <span class="a4-orb big" aria-hidden="true">${AI_IC.spark}</span>
       <h4>Bring your own Claude key</h4>
-      <p>Lumen AI runs on Claude with your own API key. Your key stays on this device, and nothing is sent until you ask.</p>
-      <ol class="a4-steps"><li><b>1</b><span>Open the Anthropic Console and sign in</span></li><li><b>2</b><span>Create a key under API Keys</span></li><li><b>3</b><span>Paste it in Settings, Lumen AI</span></li></ol>
+      <p>Wisp AI runs on Claude with your own API key. Your key stays on this device, and nothing is sent until you ask.</p>
+      <ol class="a4-steps"><li><b>1</b><span>Open the Anthropic Console and sign in</span></li><li><b>2</b><span>Create a key under API Keys</span></li><li><b>3</b><span>Paste it in Settings, Wisp AI</span></li></ol>
       <div class="a4-row"><button class="btn primary" id="ai-addkey">${ICONS.key}<span>Add API key</span></button><button class="btn" id="ai-console">Open Console</button></div>
     </div>
   </div>
@@ -577,10 +577,10 @@ const AI_ACT = /^(close|group|open|reopen|mute|unmute|pin|unpin|switch to|go to|
 function aiCmdRows(qq, out) {
   const q = qq.trim(); if (q.length < 4) return
   const words = q.split(/\s+/).length
-  if (AI_ACT.test(q) && words >= 2) { out.unshift({ sec: '', icon: `<span class="a4-ri">${AI_IC.spark}</span>`, title: q, sub: '  Do it with Lumen AI', key: 'AI', ai: true, go: () => cmdPlan(q) }); return }
+  if (AI_ACT.test(q) && words >= 2) { out.unshift({ sec: '', icon: `<span class="a4-ri">${AI_IC.spark}</span>`, title: q, sub: '  Do it with Wisp AI', key: 'AI', ai: true, go: () => cmdPlan(q) }); return }
   const qy = /\?\s*$/.test(q) || (AI_Q.test(q) && words >= 3) || words >= 7
   if (!qy) return
-  const row = { sec: '', icon: `<span class="a4-ri">${AI_IC.spark}</span>`, title: q, sub: '  Ask Lumen AI', key: 'Ask', ai: true, go: () => cmdAsk(q) }
+  const row = { sec: '', icon: `<span class="a4-ri">${AI_IC.spark}</span>`, title: q, sub: '  Ask Wisp AI', key: 'Ask', ai: true, go: () => cmdAsk(q) }
   if (/\?\s*$/.test(q)) out.unshift(row); else out.splice(Math.min(1, out.length), 0, row)
 }
 let cmdAI = null   // { kind, m?, token? }
@@ -605,7 +605,7 @@ async function cmdAsk(q) {
   if (!st.ready) { closeCmd(true); openAI(); return }
   cmdAIEnd()
   const box = cmdAIBox(); $('#cmdbar').classList.add('aimode')
-  box.innerHTML = cmdHead('Lumen AI') + '<div class="ai-msg bot a4k-ans"><div class="a4-md"></div><div class="a4-src"></div><div class="a4-bar"></div></div><div class="a4k-bar"><button class="a4-act primary" data-k="panel">' + AI_IC.enter + '<span>Continue in panel</span></button><button class="a4-act" data-k="copy">' + AI_IC.copy + '<span>Copy</span></button><button class="a4-act" data-k="stop">' + AI_IC.stop + '<span>Stop</span></button></div>'
+  box.innerHTML = cmdHead('Wisp AI') + '<div class="ai-msg bot a4k-ans"><div class="a4-md"></div><div class="a4-src"></div><div class="a4-bar"></div></div><div class="a4k-bar"><button class="a4-act primary" data-k="panel">' + AI_IC.enter + '<span>Continue in panel</span></button><button class="a4-act" data-k="copy">' + AI_IC.copy + '<span>Copy</span></button><button class="a4-act" data-k="stop">' + AI_IC.stop + '<span>Stop</span></button></div>'
   box.querySelector('.a4k-q').textContent = q
   const el = box.querySelector('.a4k-ans')
   const id = 'r' + (++aiSeq)
@@ -638,7 +638,7 @@ async function cmdPlan(q) {
   if (!st.ready) { closeCmd(true); openAI(); return }
   cmdAIEnd()
   const box = cmdAIBox(); $('#cmdbar').classList.add('aimode')
-  box.innerHTML = cmdHead('Lumen AI action') + '<div class="a4k-plan"><div class="ai-dots"><i></i><i></i><i></i></div><span class="a4k-wait">Working out what to do</span></div>'
+  box.innerHTML = cmdHead('Wisp AI action') + '<div class="a4k-plan"><div class="ai-dots"><i></i><i></i><i></i></div><span class="a4k-wait">Working out what to do</span></div>'
   box.querySelector('.a4k-q').textContent = q
   const my = cmdAI = { kind: 'plan', q }
   results = []; sel = 0
@@ -646,7 +646,7 @@ async function cmdPlan(q) {
   if (cmdAI !== my) return
   const plan = box.querySelector('.a4k-plan'); plan.textContent = ''
   if (!p || p.error) {
-    const fake = { el: document.createElement('div'), err: { kind: (p && p.kind) || 'other', message: (p && p.error) || 'Lumen AI could not do that.' } }
+    const fake = { el: document.createElement('div'), err: { kind: (p && p.kind) || 'other', message: (p && p.error) || 'Wisp AI could not do that.' } }
     fake.md = fake.el; fake.el.innerHTML = ''
     const [icon, title] = ERR_INFO[fake.err.kind] || ERR_INFO.other
     plan.innerHTML = `<div class="a4-err k-${esc(fake.err.kind)}"><span class="a4-err-ic">${aiIcon(icon)}</span><div class="grow"><b>${esc(title)}</b><p></p></div></div>`

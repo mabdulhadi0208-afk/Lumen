@@ -9,13 +9,13 @@
   const WHATS_NEW = {
     version: '4.7.5',
     // the sheet's headline and the line under it: both from this release
-    title: 'A new Lumen.',
+    title: 'A new Wisp.',
     tagline: 'A New Tab that feels like a window onto somewhere calm.',
     items: [
       { icon: 'sparkle', text: 'The New Tab is rebuilt around a calm lake photo, with smoked glass for the search, the clock and every widget' },
-      { icon: 'bolt', text: 'A big, clean greeting, the Lumen mark and one sans type family across the whole page' },
+      { icon: 'bolt', text: 'A big, clean greeting, the Wisp mark and one sans type family across the whole page' },
       { icon: 'layers', text: 'Lake is the new background. Prefer the old look? Customize, Wallpaper, Match theme brings it back, and your own photo gets the smoked glass too' },
-      { icon: 'check', text: 'Lumen is simply Lumen now: no more version numbers on the Update button, in What\'s new or in Settings' },
+      { icon: 'check', text: 'Wisp is simply Wisp now: no more version numbers on the Update button, in What\'s new or in Settings' },
     ],
   }
   // does this version have a What's new list you have not seen? The list is written for one version: '4.4' covers

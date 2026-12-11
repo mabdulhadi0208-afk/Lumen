@@ -213,7 +213,7 @@ function bubbleUI(C) {
     '.deck{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 60%,#0b0c16),color-mix(in srgb,oklch(.6 .27 0) 40%,#0b0c16));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 30px color-mix(in srgb,var(--accent) 35%,transparent)}.d1{opacity:.9}.d2{opacity:.6}' +
         '.o{background:color-mix(in srgb,var(--accent) 8%,var(--chip))}' +
     (C.still ? '*,*::before,*::after{animation:none!important;transition:none!important}.sw{display:none}' : '') + '</style>' +
-    '<div class="nv' + (dark ? ' dark' : '') + '"><div class="mw"><span class="deck d2"></span><span class="deck d1"></span><div class="b" role="dialog" aria-label="Lumen Translate">' +
+    '<div class="nv' + (dark ? ' dark' : '') + '"><div class="mw"><span class="deck d2"></span><span class="deck d1"></span><div class="b" role="dialog" aria-label="Wisp Translate">' +
     '<div class="hb"><span class="orb o1"></span><span class="orb o2"></span><span class="pool"></span><span class="sw"></span>' +
     '<svg class="art" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width=".6" stroke-linecap="round" stroke-linejoin="round">' + glyph + '</svg>' +
     '<div class="h"><span class="k">' + ic.tr + '</span><span class="ti"><div class="t1">Translate</div><div class="route"><span class="chip c1">Auto detected</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg><span class="chip to c2"></span></div></span><button class="x" title="Close" aria-label="Close">' + ic.x + '</button></div></div>' +
@@ -254,7 +254,7 @@ function bubbleUI(C) {
     set(R) {
       if (!host.isConnected) return
       t.classList.remove('load')
-      if (R.error) { t.classList.add('err'); t.textContent = 'Lumen could not reach the translator. Check your connection and try again.'; return }
+      if (R.error) { t.classList.add('err'); t.textContent = 'Wisp could not reach the translator. Check your connection and try again.'; return }
       res = R.res || ''; t.dir = C.dir; t.textContent = ''
       // the translation arrives word by word on the jelly spring (the first 60 words; the rest is plain text)
       const parts = res.split(/(\s+)/), shown = parts.slice(0, 120)

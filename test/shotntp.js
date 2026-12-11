@@ -11,6 +11,7 @@ app.whenReady().then(async () => {
   for (const [u, t] of [['https://www.swpc.noaa.gov/products/aurora-30-minute-forecast', 'Northern lights forecast'], ['https://fonts.google.com/specimen/Instrument+Serif', 'Instrument Serif - Google Fonts'], ['https://en.wikipedia.org/wiki/Aurora', 'Aurora - Wikipedia'], ['https://github.com/', 'GitHub'], ['https://news.ycombinator.com/', 'Hacker News'], ['https://www.youtube.com/', 'YouTube'], ['https://www.bbc.com/news', 'BBC News'], ['https://www.figma.com/', 'Figma']]) L.D.addHistory(u, t)
   console.log('DEBUG hist', L.D.listHistory('', 50).length, JSON.stringify(L.D.topSites(8)).slice(0, 200))
   if (wp) L.D.settings.set({ ntpWallpaper: wp })
+  if (process.env.SHOT_ICON) L.D.settings.set({ appIcon: process.env.SHOT_ICON })
   w.win.setContentSize(+W, +Hh); await wait(400)
   const t = w.createTab('lumen://newtab', { active: true }); await wait(2500); t.view.webContents.reload(); await wait(4500)
   if (process.env.SHOT_DEBUG) console.log('DEBUG', await t.view.webContents.executeJavaScript(process.env.SHOT_DEBUG))

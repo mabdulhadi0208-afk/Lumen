@@ -28,7 +28,9 @@ const isMac = process.platform === 'darwin'
 const ROOT = path.join(__dirname, '..')
 const ICON = path.join(ROOT, 'build', 'icon.png')
 
-app.setName('Lumen')
+app.setName('Lumen')   // internal name: keeps userData at Application Support/Lumen (tabs, history, passwords). People see Wisp.
+const BRAND = 'Wisp'
+try { app.setAboutPanelOptions({ applicationName: BRAND, copyright: 'Copyright 2026 Nauman Munir' }) } catch {}
 app.commandLine.appendSwitch('enable-smooth-scrolling')
 protocol.registerSchemesAsPrivileged([
   { scheme: 'lumen', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } },
@@ -475,7 +477,7 @@ async function setupExtensions() {
       async beforeInstall(d) {
         const r = await novaDialog(lastFocused(), {
           type: 'question', buttons: ['Add extension', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'extension', title: 'Extension',
-          message: `Add "${d.localizedName}" to Lumen?`,
+          message: `Add "${d.localizedName}" to Wisp?`,
           detail: 'It will be able to read and change data on the sites it asks for.',
           icon: d.icon || 'puzzle',
         })
@@ -596,8 +598,8 @@ function macBlockedCard(w, dev) {
   log('permissions: macOS blocks ' + dev)
   return novaDialog(w, {
     type: 'warning', kind: 'macblocked', icon: dev === 'screen' ? 'screen' : dev === 'camera' ? 'camera' : 'mic', buttons: ['Open System Settings', 'Not now'], defaultId: 0, cancelId: 1,
-    message: `macOS is blocking Lumen's ${MAC_WHAT[dev]}`,
-    detail: `The site is allowed, but macOS has turned ${MAC_WHAT[dev]} off for Lumen. Turn Lumen on in System Settings, Privacy and Security, ${dev === 'screen' ? 'Screen and System Audio Recording' : dev === 'camera' ? 'Camera' : 'Microphone'}, then reload the page.`,
+    message: `macOS is blocking Wisp's ${MAC_WHAT[dev]}`,
+    detail: `The site is allowed, but macOS has turned ${MAC_WHAT[dev]} off for Wisp. Turn Wisp on in System Settings, Privacy and Security, ${dev === 'screen' ? 'Screen and System Audio Recording' : dev === 'camera' ? 'Camera' : 'Microphone'}, then reload the page.`,
   }).then(r => { if (r.response === 0) { try { macMedia.open(url) } catch {} return true } return false }, () => false)
 }
 // after the site is allowed: make sure macOS lets Lumen use the devices too
@@ -1090,13 +1092,13 @@ class BrowserWin {
     const b = bounds || { width: 1360, height: 860 }
     this.win = new BaseWindow({
       ...b, minWidth: 520, minHeight: 380, show: false,
-      title: incognito ? 'Lumen Private' : 'Lumen',
+      title: incognito ? 'Wisp Private' : 'Wisp',
       titleBarStyle: isMac ? 'hiddenInset' : 'hidden',
       trafficLightPosition: { x: 16, y: 18 },
       // solid window: macOS vibrancy behind WebContentsViews breaks video layers (YouTube showed a blank player)
       // 4.6.13: no arrival screen after an update any more (the owner removed the intro): always the normal background
       backgroundColor: winBg(incognito),
-      transparent: false, icon: ICON,
+      transparent: false, icon: isMac ? ICON : appIconFile(D.settings.get('appIcon'), nativeTheme.shouldUseDarkColors),
     })
     this.tabs = new Map()
     this.groups = new Map()
@@ -1862,7 +1864,7 @@ class BrowserWin {
       if (web) items.push({ label: 'Highlight', submenu: Object.keys(HL.COLORS).map(c => ({ label: c[0].toUpperCase() + c.slice(1), click: () => addHighlight(this, t, c) })) })
       if (/^https?:/.test(wc.getURL()) && p.selectionText.trim().length < 300) items.push({ label: 'Copy link to highlight', click: () => { const u = cleanURL(wc.getURL()).split('#')[0]; const txt = p.selectionText.trim().replace(/\s+/g, ' '); const words = txt.split(' '); const frag = words.length > 8 ? encodeURIComponent(words.slice(0, 4).join(' ')).replace(/-/g, '%2D') + ',' + encodeURIComponent(words.slice(-4).join(' ')).replace(/-/g, '%2D') : encodeURIComponent(txt).replace(/-/g, '%2D'); clipboard.writeText(u + '#:~:text=' + frag); this.send('toast', 'Link to highlight copied') } })
       { const st = p.selectionText.slice(0, 6000), ai = mode => () => this.send('command', { ai: mode, text: st, tabId: t.id }), words = st.trim().split(/\s+/).length
-        items.push({ label: 'Lumen AI', submenu: [{ label: 'Explain', click: ai('explain') }, ...(words <= 4 ? [{ label: 'Define', click: ai('define') }] : []), ...(words >= 25 ? [{ label: 'Summarize', click: ai('summarize') }] : []), { label: 'Rewrite More Clearly', click: ai('rewrite') }, { label: `Translate to ${Translate.langName(Translate.target(D.settings))}`, click: ai('translate') }, { type: 'separator' }, { label: 'Ask About This...', click: ai('ask') }] }) }
+        items.push({ label: 'Wisp AI', submenu: [{ label: 'Explain', click: ai('explain') }, ...(words <= 4 ? [{ label: 'Define', click: ai('define') }] : []), ...(words >= 25 ? [{ label: 'Summarize', click: ai('summarize') }] : []), { label: 'Rewrite More Clearly', click: ai('rewrite') }, { label: `Translate to ${Translate.langName(Translate.target(D.settings))}`, click: ai('translate') }, { type: 'separator' }, { label: 'Ask About This...', click: ai('ask') }] }) }
       items.push({ label: `Translate to ${Translate.langName(Translate.target(D.settings))}`, click: () => Translate.bubble(wc, p.selectionText.slice(0, 4000), Translate.target(D.settings), { accent: D.settings.get('accent'), dark: nativeTheme.shouldUseDarkColors, motion: D.settings.get('motion') }).catch(e => this.send('toast', 'Translation failed')) })
       items.push({ label: `Search ${(SEARCH[D.settings.get('searchEngine')] || SEARCH.google).name} for "${q.length > 30 ? q.slice(0, 30) + '...' : q}"`, click: () => this.createTab(toURL(q), { openerId: t.id }) })
       sep()
@@ -1871,7 +1873,7 @@ class BrowserWin {
       items.push({ label: 'Undo', role: 'undo', enabled: p.editFlags.canUndo }, { label: 'Redo', role: 'redo', enabled: p.editFlags.canRedo }, { type: 'separator' })
       items.push({ label: 'Cut', role: 'cut', enabled: p.editFlags.canCut }, { label: 'Copy', role: 'copy', enabled: p.editFlags.canCopy }, { label: 'Paste', role: 'paste', enabled: p.editFlags.canPaste }, { label: 'Paste and Match Style', role: 'pasteAndMatchStyle' }, { label: 'Select All', role: 'selectAll' })
       if (p.formControlType === 'input-password' || /pass/i.test(p.inputFieldType || '')) items.push({ type: 'separator' }, { label: 'Suggest Strong Password', click: () => wc.send('lumen:fill-generated', genPassword()) })
-      else if (p.selectionText && p.selectionText.trim()) { const st = p.selectionText.slice(0, 8000), ai = mode => () => this.send('command', { ai: mode, text: st, tabId: t.id, write: true }); items.push({ type: 'separator' }, { label: 'Lumen AI Writing', submenu: [{ label: 'Improve Writing', click: ai('improve') }, { label: 'Make Shorter', click: ai('shorten') }, { label: 'Fix Spelling and Grammar', click: ai('grammar') }] }) }
+      else if (p.selectionText && p.selectionText.trim()) { const st = p.selectionText.slice(0, 8000), ai = mode => () => this.send('command', { ai: mode, text: st, tabId: t.id, write: true }); items.push({ type: 'separator' }, { label: 'Wisp AI Writing', submenu: [{ label: 'Improve Writing', click: ai('improve') }, { label: 'Make Shorter', click: ai('shorten') }, { label: 'Fix Spelling and Grammar', click: ai('grammar') }] }) }
       sep()
     }
     if (!p.linkURL && !p.isEditable && !p.selectionText && p.mediaType === 'none') {
@@ -1882,7 +1884,7 @@ class BrowserWin {
       if (D.settings.get('adblock') && siteKey(wc.getURL())) { const off = adAllowed(wc.getURL()); items.push({ label: off ? 'Turn Ad Blocker Back On for This Site' : 'Turn Off Ad Blocker for This Site', click: () => toggleSiteAdblock(this, off) }) }
       items.push({ label: 'Copy Link as Markdown', click: () => { clipboard.writeText(`[${wc.getTitle().replace(/[\[\]]/g, '')}](${cleanURL(wc.getURL())})`); this.send('toast', 'Markdown link copied') } })
       items.push({ label: 'Send to Phone with QR Code', click: () => this.send('command', 'qr') })
-      items.push({ label: 'Summarize with Lumen AI', click: () => this.send('command', { ai: 'summarize' }) })
+      items.push({ label: 'Summarize with Wisp AI', click: () => this.send('command', { ai: 'summarize' }) })
       items.push({ label: 'Translate Page', click: () => translateTab(this, t) })
       items.push({ label: 'Reader Mode', click: () => readerMode(wc) })
       items.push({ label: 'Take Screenshot', click: () => screenshot(wc) })
@@ -2064,10 +2066,10 @@ function separateAppsCheck() {
     // never over a sheet or menu of the chrome, and only once a window is up; give up quietly after a few minutes
     if (!w || w.overlay || !w.win.isVisible()) { if (++tries < 120) setTimeout(wait, 1500); return }
     D.settings.set({ separateAppsShown: true }); D.settings.flush()   // stored first: a crash here never brings it back
-    novaDialog(w, { type: 'info', kind: 'apps', icon: 'apps', title: 'Lumen 4.0',
+    novaDialog(w, { type: 'info', kind: 'apps', icon: 'apps', title: 'Koi is its own app',
       buttons: ['Get Koi', 'Not now'], defaultId: 0, cancelId: 1,
       message: 'Koi is now its own app',
-      detail: 'Lumen is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download Koi as a separate app to keep using it. You can get it later in Settings.' })
+      detail: 'Wisp is just the browser now, so it is lighter and faster, and your Mac runs smoother when it is closed. Download Koi as a separate app to keep using it. You can get it later in Settings.' })
       .then(r => { if (r.response === 0) getSeparateApp('koi') }, () => {})
   }
   setTimeout(wait, 3500)
@@ -2242,7 +2244,7 @@ async function checkParcels(force = false) {
           const msg = st.status === 'delivered' ? `${p.name || 'Your parcel'} was delivered` : `${p.name || 'Your parcel'}: ${st.text}`
           for (const w of windows) w.send('parcel-news', { msg, id: p.id, delivered: st.status === 'delivered' })
           try {
-            const n = parcelNote({ title: 'Lumen Parcels', body: msg, silent: false })
+            const n = parcelNote({ title: 'Wisp Parcels', body: msg, silent: false })
             if (n) {
               n.on('click', () => showParcels(p.id))   // the notification takes you straight to the parcel
               parcelNotes.add(n); n.on('close', () => parcelNotes.delete(n)); n.show()
@@ -2323,17 +2325,27 @@ const AIHost = require('./ai-host')
 const Agent = require('./agent')   // 4.3: Claude in Lumen
 AIHost.init({ winForWc, log })
 
-// ---------------------------------------------------------------- app icon
-const APP_ICONS = ['default', 'midnight', 'sunset', 'mint', 'ocean', 'gold', 'rose', 'mono']
-function applyAppIcon() {
-  const id = APP_ICONS.includes(D.settings.get('appIcon')) ? D.settings.get('appIcon') : 'default'
+// ---------------------------------------------------------------- app icon (Wisp: 12 colours, light and dark)
+// The Finder, Launchpad and Spotlight icon is the bundle's (violet): changing it would break the code signature.
+// The picker changes the Dock icon (macOS) or every window's icon (Windows, Linux) while Wisp runs, and follows dark mode.
+const APP_ICONS = ['violet', 'sunset', 'teal', 'emerald', 'rose', 'gold', 'ocean', 'candy', 'berry', 'lime', 'glacier', 'graphite']
+const OLD_APP_ICONS = { default: 'violet', midnight: 'ocean', mint: 'emerald', ocean: 'ocean', gold: 'gold', rose: 'rose', sunset: 'sunset', mono: 'graphite' }
+const appIconId = v => APP_ICONS.includes(v) ? v : (OLD_APP_ICONS[v] || 'violet')
+let appIconShown = ''   // '<id>-<mode>' last handed to the Dock / windows
+function appIconFile(id, dark) { return path.join(ROOT, 'assets', 'wisp-icons', 'dock', `${appIconId(id)}-${dark ? 'dark' : 'light'}.png`) }
+function applyAppIcon(force) {
+  const id = appIconId(D.settings.get('appIcon')), dark = nativeTheme.shouldUseDarkColors, key = `${id}-${dark ? 'dark' : 'light'}`
+  if (!force && key === appIconShown) return
   try {
-    const img = nativeImage.createFromPath(path.join(ROOT, 'build', 'icons', id + '.png'))
+    const img = nativeImage.createFromPath(appIconFile(id, dark))
     if (img.isEmpty()) return
+    appIconShown = key
     if (isMac && app.dock) app.dock.setIcon(img)
     else for (const w of windows) { try { w.win.setIcon(img) } catch {} }
   } catch (e) { log('icon failed', e.message) }
 }
+// one time: the old Lumen icon choices become the nearest Wisp colour
+function migrateAppIcon() { const v = D.settings.get('appIcon'); if (!APP_ICONS.includes(v)) D.settings.set({ appIcon: appIconId(v) }) }
 
 // ---------------------------------------------------------------- page tools
 let READER_SRC = null   // read once, not from disk on every Reader Mode
@@ -2772,10 +2784,9 @@ const samePage = u => { try { const c = cleanLink(String(u || '')).url, x = new 
 // 4.6.8: the Update button's menu (right-click, or its chevron): restart now, the card with what is new, or later
 function updateMenu(w, at) {
   const st = Updater.getState(); if (st.status !== 'ready') return
-  const v = String(st.latest || '').replace(/^v/, '')
   Nova.popupMenu(w, [
     { label: 'Restart now', click: () => Updater.install(true) },
-    { label: `What's new in ${v}`, click: () => Updater.whatsNew() },
+    { label: "What's new in Wisp", click: () => Updater.whatsNew() },
     { type: 'separator' },
     { label: 'Later', click: () => Updater.dismiss() },
   ], { kind: 'update', ...(at && Number.isFinite(at.x) && Number.isFinite(at.y) ? { at: { x: Math.round(at.x), y: Math.round(at.y) } } : {}) })
@@ -2865,6 +2876,7 @@ function publicSettings() { const s = D.settings.get(); return Object.fromEntrie
 function setSetting(k, v) {
   if (!PUBLIC_SETTINGS.includes(k)) return
   if (k === 'tabLayout' && !['side', 'top'].includes(v)) return
+  if (k === 'appIcon' && !APP_ICONS.includes(v)) return
   if (k === 'bgSoundSites') { v = BgSound.cleanList(v); if (!v) return }
   if (k === 'bgSoundPause') v = !!v
   if (k === 'adblockAllow') { if (!Array.isArray(v)) return; v = v.filter(x => typeof x === 'string' && /^[a-z0-9.-]+$/i.test(x)).slice(0, 500) }
@@ -2903,8 +2915,8 @@ function exportSettingsTo(file) {
 }
 function importSettingsFrom(file) {
   let j = null
-  try { const st = fs.statSync(file); if (st.size > 2e6) throw new Error('big'); j = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return { ok: false, error: 'That file could not be read as a Lumen settings file.' } }
-  if (!j || j.kind !== SETTINGS_KIND || !j.settings || typeof j.settings !== 'object' || Array.isArray(j.settings)) return { ok: false, error: 'That file is not a Lumen settings file.' }
+  try { const st = fs.statSync(file); if (st.size > 2e6) throw new Error('big'); j = JSON.parse(fs.readFileSync(file, 'utf8')) } catch { return { ok: false, error: 'That file could not be read as a Wisp settings file.' } }
+  if (!j || j.kind !== SETTINGS_KIND || !j.settings || typeof j.settings !== 'object' || Array.isArray(j.settings)) return { ok: false, error: 'That file is not a Wisp settings file.' }
   const cur = D.settings.get(), before = {}
   let n = 0
   for (const [k, v] of Object.entries(j.settings)) {
@@ -2961,7 +2973,7 @@ ipcMain.on('yt:stuck', async e => {
     ytFix.set(wc.id, { at: Date.now() })
     log('youtube: a video is stuck, getting fresh ad-block lists')
     await refreshAdblock(adblockAge() > 30 * 60e3).catch(() => {})
-    if (!wc.isDestroyed()) { wc.reload(); w.send('toast', 'The video was stuck, so Lumen got fresh ad-block lists and reloaded it') }
+    if (!wc.isDestroyed()) { wc.reload(); w.send('toast', 'The video was stuck, so Wisp got fresh ad-block lists and reloaded it') }
   } else if (!prev.offered) { prev.offered = true; w.send('yt-stuck', siteKey(wc.getURL())) }
 })
 ipcMain.on('nav:swipe', (e, dir) => {
@@ -3090,18 +3102,18 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         return Importer.importPasswordsCSV(r.filePaths[0])
       }
       case 'exportSettings': {
-        const r = await dialog.showSaveDialog(w ? w.win : undefined, { defaultPath: path.join(app.getPath('documents'), 'Lumen Settings.json'), filters: [{ name: 'Lumen settings', extensions: ['json'] }] })
+        const r = await dialog.showSaveDialog(w ? w.win : undefined, { defaultPath: path.join(app.getPath('documents'), 'Wisp Settings.json'), filters: [{ name: 'Wisp settings', extensions: ['json'] }] })
         if (r.canceled || !r.filePath) return { ok: false, canceled: true }
         return exportSettingsTo(r.filePath)
       }
       case 'importSettings': {
-        const r = await dialog.showOpenDialog(w ? w.win : undefined, { properties: ['openFile'], filters: [{ name: 'Lumen settings', extensions: ['json'] }] })
+        const r = await dialog.showOpenDialog(w ? w.win : undefined, { properties: ['openFile'], filters: [{ name: 'Wisp settings', extensions: ['json'] }] })
         if (r.canceled || !r.filePaths || !r.filePaths[0]) return { ok: false, canceled: true }
         return importSettingsFrom(r.filePaths[0])
       }
       case 'undoImportSettings': return undoImportSettings()
       case 'exportPasswords': {
-        const r = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath('documents'), 'Lumen Passwords.csv') })
+        const r = await dialog.showSaveDialog({ defaultPath: path.join(app.getPath('documents'), 'Wisp Passwords.csv') })
         if (r.canceled || !r.filePath) return { ok: false }
         return Importer.exportPasswordsCSV(r.filePath)
       }
@@ -3123,7 +3135,7 @@ ipcMain.handle('lumen', async (e, action, ...a) => {
         const on = ses.getAllExtensions().filter(x => x.manifest && !x.manifest.theme).map(x => ({ id: x.id, name: x.name, version: x.version, description: x.manifest.description || '', icon: iconFor(x), on: true, builtin: x.id === ICloudPw.ID }))
         const offList = Object.entries(D.settings.get('extOff') || {}).filter(([id]) => !on.some(x => x.id === id)).map(([id, o]) => ({ id, name: o.name || id, version: o.version || '', description: o.description || '', icon: o.icon || '', on: false }))
         // iCloud Passwords stays listed when it is off, so it can be turned back on here
-        if (ICloudPw.supported() && !on.some(x => x.id === ICloudPw.ID) && !offList.some(x => x.id === ICloudPw.ID)) offList.push({ id: ICloudPw.ID, name: 'iCloud Passwords', version: '', description: 'Use your iCloud Keychain passwords and verification codes in Lumen. From Apple, built in.', icon: '', on: false, builtin: true })
+        if (ICloudPw.supported() && !on.some(x => x.id === ICloudPw.ID) && !offList.some(x => x.id === ICloudPw.ID)) offList.push({ id: ICloudPw.ID, name: 'iCloud Passwords', version: '', description: 'Use your iCloud Keychain passwords and verification codes in Wisp. From Apple, built in.', icon: '', on: false, builtin: true })
         return [...on, ...offList]
       }
       case 'setExtensionOn': return setExtensionOn(a[0], !!a[1])
@@ -3179,14 +3191,14 @@ function focused(fn) { return () => { const w = lastFocused(); if (w) fn(w, w.ac
 const activeWc = (w, t) => t && t.view && t.view.webContents
 function buildMenu() {
   const tpl = [
-    ...(isMac ? [{ label: 'Lumen', submenu: [
-      { label: 'About Lumen', click: focused(w => w.createTab('lumen://settings/about')) },
+    ...(isMac ? [{ label: 'Wisp', submenu: [
+      { label: 'About Wisp', click: focused(w => w.createTab('lumen://settings/about')) },
       ...(IS_MAS ? [] : [{ label: 'Check for Updates...', click: () => { Updater.check(true) } }]),
       { type: 'separator' },
-      { label: 'Settings...', accelerator: 'Cmd+,', click: focused(w => openSettings(w)) },
+      { label: 'Wisp Settings...', accelerator: 'Cmd+,', click: focused(w => openSettings(w)) },
       { label: 'Set as Default Browser', click: () => { app.setAsDefaultProtocolClient('http'); app.setAsDefaultProtocolClient('https') } },
       { type: 'separator' }, { role: 'services' }, { type: 'separator' },
-      { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { label: 'Quit Lumen', accelerator: 'Cmd+Q', click: () => quitLumen() },
+      { role: 'hide', label: 'Hide Wisp' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { label: 'Quit Wisp', accelerator: 'Cmd+Q', click: () => quitLumen() },
     ] }] : []),
     { label: 'File', submenu: [
       { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: focused(w => w.createTab()) },
@@ -3233,7 +3245,7 @@ function buildMenu() {
       { label: 'Bookmarks Bar', accelerator: 'CmdOrCtrl+Shift+B', click: () => setSetting('bookmarksBar', D.settings.get('bookmarksBar') === false) },
       { label: 'Tab Overview', accelerator: 'CmdOrCtrl+Shift+O', click: focused(w => w.send('command', 'tabgrid')) },
       { label: 'Search Tabs', accelerator: 'CmdOrCtrl+Shift+L', click: focused(w => w.send('command', 'searchtabs')) },
-      { label: 'Lumen AI', accelerator: 'CmdOrCtrl+Shift+A', click: focused(w => w.send('command', 'ai')) },
+      { label: 'Wisp AI', accelerator: 'CmdOrCtrl+Shift+A', click: focused(w => w.send('command', 'ai')) },
       { label: 'Switch Ask / Do it for Me', accelerator: 'CmdOrCtrl+Alt+A', click: focused(w => w.send('command', 'aimode')) },
       { label: 'Sort Tabs into Groups', accelerator: 'CmdOrCtrl+Alt+G', click: focused(w => autoGroupWindow(w)) },
       { label: 'Reader Mode', accelerator: 'CmdOrCtrl+Shift+E', click: focused((w, t) => activeWc(w, t) && readerMode(activeWc(w, t))) },
@@ -3457,7 +3469,7 @@ function confirmQuit() {
   const n = windows.reduce((a, w) => a + w.tabs.size, 0)
   if (!D.settings.get('confirmQuit') || n < 2) return app.quit()
   const fw = windows.find(w => w.win.isFocused()) || windows[0]
-  novaDialog(fw, { type: 'question', buttons: ['Quit', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'quit', icon: 'quit', message: `Quit Lumen with ${n} tabs open?`, detail: D.settings.get('restoreSession') !== false ? 'Your tabs will be back next time you open Lumen.' : 'Your tabs will be closed.', checkboxLabel: 'Do not ask again', checkboxChecked: false })
+  novaDialog(fw, { type: 'question', buttons: ['Quit', 'Cancel'], defaultId: 0, cancelId: 1, kind: 'quit', icon: 'quit', message: `Quit Wisp with ${n} tabs open?`, detail: D.settings.get('restoreSession') !== false ? 'Your tabs will be back next time you open Wisp.' : 'Your tabs will be closed.', checkboxLabel: 'Do not ask again', checkboxChecked: false })
     .then(({ response, checkboxChecked }) => { if (response !== 0) return; if (checkboxChecked) D.settings.set({ confirmQuit: false }); app.quit() })
 }
 
@@ -3586,7 +3598,7 @@ function dockTemplate(recent = []) {
   if (recent.length) tpl.push({ type: 'separator' }, ...recent.map(r => ({ label: r.title.length > 40 ? r.title.slice(0, 39) + '...' : r.title, click: () => openExternalURL(r.url) })))
   return tpl
 }
-const JUMP = [['--lumen-new-window', 'New Window', 'Open a new Lumen window'], ['--lumen-private', 'New Private Window', 'Open a private window that keeps no history'], ['--lumen-new-tab', 'New Tab', 'Open a new tab']]
+const JUMP = [['--lumen-new-window', 'New Window', 'Open a new Wisp window'], ['--lumen-private', 'New Private Window', 'Open a private window that keeps no history'], ['--lumen-new-tab', 'New Tab', 'Open a new tab']]
 function jumpTasks(exe) { return JUMP.map(([arg, title, description]) => ({ program: exe, arguments: arg, iconPath: exe, iconIndex: 0, title, description })) }
 // the jump list and the Dock pass these; true when one was handled
 function handleArgs(argv) {
@@ -3686,7 +3698,7 @@ app.whenReady().then(async () => {
   for (const u of [...argUrls, ...pendingOpen.splice(0)]) openExternalURL(u)
   handleArgs(process.argv)
   setupDockAndJumpList()
-  applyAppIcon()
+  migrateAppIcon(); applyAppIcon(true)
   Updater.onState(s => { broadcast('update', s); broadcast('update-button', updateButton(s)) })
   Updater.start({
     autoUpdate: () => D.settings.get('autoUpdate'),
@@ -3709,8 +3721,8 @@ app.whenReady().then(async () => {
     try { const pw = D.migrateSecrets(); if (pw) log(`vault: ${pw} passwords moved`) } catch (e) { log('vault migration failed', e.message) }
   }, 1500)
   Sync.start()
-  nativeTheme.on('updated', () => { broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
+  nativeTheme.on('updated', () => { applyAppIcon(); broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 
-module.exports = { __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }
+module.exports = { __appIcon: { apply: f => applyAppIcon(f), id: () => appIconId(D.settings.get('appIcon')), shown: () => appIconShown, ICONS: APP_ICONS, file: appIconFile, migrate: () => migrateAppIcon() }, __liveui: LiveUI, __bg: { exempt: t => bgExempt(t), recheck: () => bgRecheck(), soundMenu: (w, id, at) => soundMenu(w, id, at), allowSite: (h, on) => bgAllowSite(h, on), BgSound }, __perms: Perms, __setMacMedia: o => { macMedia = { ...macMedia, ...o } }, __macBlockedReset: () => macBlockedShown.clear(), __captureOf: id => captureOf(id), __downloadAction: (id, what) => downloadAction(id, what), __flushDownloads: flushDownloads, __rawDownloads: downloads, __extensions: () => extensions, __fitExtensionPopupBounds: fitExtensionPopupBounds, __updateMenu: updateMenu, __updateButton: updateButton, __exportSettings: exportSettingsTo, __importSettings: importSettingsFrom, __undoImportSettings: undoImportSettings, __downloads: () => listDownloads(), __clips: clips, __clipWatch: clipWatch, __copyAllLinks: copyAllLinks, __pasteTarget: pasteTarget, __closedList: closedList, __reopenAt: reopenAt, __refreshClosedMenu: () => refreshClosedMenu(), __closedTabs: closedTabs, __reopenClosedWindow: reopenClosedWindow, __closeMany: closeMany, __reopenClosed: reopenClosed, __tabMenu: (w, id) => tabMenu(w, id), __copyPageLink: copyPageLink, __cleanLink: cleanLink, __setParcelNote: f => { parcelNote = f }, __showParcels: showParcels, __parcelState: () => ({ busy: parcelBusy, win: !!(parcelWin && !parcelWin.isDestroyed()) }), windows, createWindow, D, __suggest: suggest, allowSites, toggleSiteAdblock, __refreshAdblock: refreshAdblock, __adblockAge: adblockAge, __hl_add: addHighlight, __hl_recolor: recolorHighlight, __addToNTP: addToNTP, __checkParcels: checkParcels, __separateApps: { check: separateAppsCheck, had: hadBuiltInApps, LINKS: SEPARATE_APPS }, __nova: Nova, __fido: Fido, __novaDialog: novaDialog, __tabMenu: tabMenu, __readerMode: readerMode, __appMenu: appMenuPopup, __confirmQuit: confirmQuit, __printFailed: printFailed, __dockTemplate: dockTemplate, __jumpTasks: jumpTasks, __handleArgs: handleArgs, __recentSites: recentSites }

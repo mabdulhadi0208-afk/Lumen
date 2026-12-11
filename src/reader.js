@@ -124,7 +124,7 @@
     .lr-glass::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:var(--edge);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
 
 
-    /* Lumen's own chrome over the article (dock, sheets, rail, bars) is obsidian glass in every theme, like a HUD:
+    /* Wisp's own chrome over the article (dock, sheets, rail, bars) is obsidian glass in every theme, like a HUD:
        a deep tinted body, a bright specular rim, an inner refraction sheen and layered coloured shadows */
     .lr-tools,.lr-pop,.lr-rail,.lr-side,.lr-sel,.lr-resume,.lr-end{--fg:#f5f6fc;--fg2:rgba(245,246,252,.74);--mut:rgba(245,246,252,.52);--line:rgba(255,255,255,.13);--chip:rgba(255,255,255,.08);--paper:rgba(255,255,255,.16);--glint:.2;
       --glass:linear-gradient(180deg,color-mix(in srgb,var(--accent) 18%,rgba(30,32,48,.84)),color-mix(in srgb,var(--accent3) 12%,rgba(12,13,22,.9)));
@@ -522,7 +522,7 @@
   const seg = (key, items, cls) => `<div class="lr-seg${cls ? ' ' + cls : ''}" role="group">${items.map(([v, label, art]) => `<button data-${key}="${v}" aria-pressed="false">${art || ''}<span>${label}</span></button>`).join('')}</div>`
   const PV = { light: 'background:#fff;color:#17181f', sepia: 'background:#f1e6d0;color:#3a2d1f', sage: 'background:#e7ede3;color:#1d2a21', dusk: 'background:#221b2a;color:#f1e8ee', dark: 'background:#11141f;color:#ebecf4' }
   const themeBtn = (v, label) => `<button data-theme="${v}" aria-pressed="false"><span class="pv${v === 'auto' ? ' auto' : ''}" style="${PV[v] || ''}"><b></b><i></i><i></i><i></i></span><span>${label}</span></button>`
-  panel.innerHTML = `<div class="ph"><span class="tile">${I.aa}</span><span><h4>Make it yours</h4><small>Lumen remembers these for every article</small></span></div><div class="cols"><div>` +
+  panel.innerHTML = `<div class="ph"><span class="tile">${I.aa}</span><span><h4>Make it yours</h4><small>Wisp remembers these for every article</small></span></div><div class="cols"><div>` +
     '<div class="lab">Theme</div><div class="lr-themes" role="group">' + [['auto', 'Auto'], ['light', 'Paper'], ['sepia', 'Sepia'], ['sage', 'Sage'], ['dusk', 'Dusk'], ['dark', 'Night']].map(([v, l]) => themeBtn(v, l)).join('') + '</div>' +
     '<div class="lab">Focus</div><div class="lr-tog"><span>Spotlight<small>Dim all but the paragraph you are reading</small></span><button class="focus" role="switch" aria-checked="false" aria-label="Focus"></button></div>' +
     '<div class="lab">Keys</div><div class="lr-keys"><kbd>-</kbd><span>Smaller</span><kbd>=</kbd><span>Larger</span><kbd>[</kbd><span>Previous</span><kbd>]</kbd><span>Next</span><kbd>C</kbd><span>Contents</span><kbd>S</kbd><span>Read aloud</span><kbd>F</kbd><span>Focus</span><kbd>Esc</kbd><span>Close</span></div>' +
@@ -576,7 +576,7 @@
   const hero = el('header', 'lr-hero')
   hero.insertAdjacentHTML('afterbegin', genArt('h'))
   const hgrid = el('div', 'lr-hgrid'), htext = el('div', 'lr-htext'), hpic = el('div', 'lr-hpic')
-  const kick = el('div', 'lr-kick', `<span class="lr-ic">${I.book}</span><span class="kt"><span class="site"></span><small>Lumen Reader</small></span><span class="rule"></span>`)
+  const kick = el('div', 'lr-kick', `<span class="lr-ic">${I.book}</span><span class="kt"><span class="site"></span><small>Wisp Reader</small></span><span class="rule"></span>`)
   kick.querySelector('.site').textContent = host
   const h = el('h1', 't'); h.textContent = title
   htext.append(kick, h)
@@ -585,7 +585,7 @@
   const row = el('div', 'lr-byrow', `<span class="av"></span><span class="who"><b></b><small></small></span><span class="st"><b>${mins}</b><small>min read</small></span><span class="st"><b>${words.toLocaleString()}</b><small>words</small></span><span class="st sec"><b></b><small>sections</small></span>`)
   row.querySelector('.av').textContent = (by || host || title || 'L')[0].toUpperCase()
   row.querySelector('.who b').textContent = by ? 'By ' + by : host
-  row.querySelector('.who small').textContent = by ? host : 'In Lumen Reader'
+  row.querySelector('.who small').textContent = by ? host : 'In Wisp Reader'
   row.appendChild(el('button', 'lr-begin', 'Start reading' + I.down)); htext.appendChild(row)
   hero.appendChild(el('span', 'lr-chap', `Reading time<b>${mins} min</b>`))
   let coverImg = null
@@ -595,7 +595,7 @@
     hpic.appendChild(c)
   } else hpic.appendChild(monoCard())
   function monoCard() {
-    const m = el('div', 'lr-mono', `<span class="lt"></span><span class="no">Lumen Reader<b></b></span><span class="spec"><span><b>${mins}</b>min</span><span><b>${words.toLocaleString()}</b>words</span><span><b class="ns"></b>parts</span></span>`)
+    const m = el('div', 'lr-mono', `<span class="lt"></span><span class="no">Wisp Reader<b></b></span><span class="spec"><span><b>${mins}</b>min</span><span><b>${words.toLocaleString()}</b>words</span><span><b class="ns"></b>parts</span></span>`)
     m.querySelector('.lt').textContent = (title.match(/[\p{L}\p{N}]/u) || ['L'])[0].toUpperCase()
     m.querySelector('.no b').textContent = host.split('.')[0].slice(0, 14)
     return m

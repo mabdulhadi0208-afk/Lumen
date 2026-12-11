@@ -2,6 +2,11 @@
 const L = window.lumen
 const root = document.getElementById('root')
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+// Wisp: the 12 app icons (Settings, Appearance, App icon). The brand marks on the pages are the one you picked.
+const WISP_ICONS = [['violet', 'Violet'], ['sunset', 'Sunset'], ['teal', 'Teal'], ['emerald', 'Emerald'], ['rose', 'Rose'], ['gold', 'Gold'], ['ocean', 'Ocean'], ['candy', 'Candy'], ['berry', 'Berry'], ['lime', 'Lime'], ['glacier', 'Glacier'], ['graphite', 'Graphite']]
+const wispId = v => WISP_ICONS.some(([k]) => k === v) ? v : 'violet'
+const isDark = () => matchMedia('(prefers-color-scheme: dark)').matches
+const wispIcon = (v, mode) => `lumen://assets/icons/${wispId(v)}-${mode || (isDark() ? 'dark' : 'light')}.png`
 const hostOf = u => { try { return new URL(u).host.replace(/^www\./, '') } catch { return '' } }
 const hue = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h }
 const letterFav = host => `<span class="fav" style="background:hsl(${hue(host)} 55% 52%)">${esc((host[0] || '?').toUpperCase())}</span>`
@@ -113,10 +118,10 @@ Jelly.smoothScroll(window)
 
 // ======================================================================= settings shell
 let SECTIONS = [
-  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi', 'sparkle'], ['ai', 'Lumen AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
+  ['general', 'General', 'gear'], ['appearance', 'Appearance', 'moon'], ['apps', 'Get Koi', 'sparkle'], ['ai', 'Wisp AI', 'bolt'], ['privacy', 'Privacy and security', 'shield'],
   ['passwords', 'Passwords', 'key'], ['sync', 'Sync', 'reload'], ['import', 'Move from Chrome', 'arrowRight'],
   ['extensions', 'Extensions', 'puzzle'], ['history', 'History', 'clock'], ['bookmarks', 'Bookmarks', 'star'], ['readlater', 'Read later', 'book'],
-  ['parcels', 'Parcels', 'box'], ['downloads', 'Downloads', 'download'], ['about', 'About Lumen', 'info'],
+  ['parcels', 'Parcels', 'box'], ['downloads', 'Downloads', 'download'], ['about', 'About Wisp', 'info'],
 ]
 // 4.1: every section has its own vivid colour, in the sidebar chip, the hero, the cards and the stat tiles
 const SEC_HUE = { general: '#2f7bff', appearance: '#8b5cf6', apps: '#ff2d87', ai: '#ff7a1a', privacy: '#10b981', passwords: '#f5a300', sync: '#06b6d4', import: '#6366f1', extensions: '#7cc417', history: '#ec2f8b', bookmarks: '#ff5a36', readlater: '#a24bf5', parcels: '#e08a00', downloads: '#0ea5e9', about: 'var(--accent)' }
@@ -142,7 +147,7 @@ function shell(active) {
     stagger(m); hashGlow(); navGlide(keep)
     return m
   }
-  root.innerHTML = `<div class="shell"><nav class="nav"><div class="navhead"><img class="navlogo" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><h1>Lumen</h1></div><div class="navsearch">${ICONS.search}<input type="search" id="setq" placeholder="Search settings" spellcheck="false" autocomplete="off"><kbd>/</kbd></div>${SECTIONS.map(([id, label, icon]) => `${NAV_GROUPS[id] ? `<div class="navgrp">${NAV_GROUPS[id]}</div>` : ''}<a data-sec="${id}" title="${label}" href="${id === 'history' || id === 'bookmarks' || id === 'readlater' || id === 'downloads' || id === 'passwords' || id === 'extensions' || id === 'parcels' ? 'lumen://' + id : 'lumen://settings/' + id}" class="${id === active ? 'on' : ''}" style="--ic:${SEC_HUE[id] || 'var(--accent)'}">${ICONS[icon]}${label}</a>`).join('')}<div class="navfoot"><b>Lumen</b></div></nav><main class="main rise" id="main"></main></div>`
+  root.innerHTML = `<div class="shell"><nav class="nav"><div class="navhead"><img class="navlogo" src="${wispIcon(S.appIcon)}" alt=""><h1>Wisp</h1></div><div class="navsearch">${ICONS.search}<input type="search" id="setq" placeholder="Search settings" spellcheck="false" autocomplete="off"><kbd>/</kbd></div>${SECTIONS.map(([id, label, icon]) => `${NAV_GROUPS[id] ? `<div class="navgrp">${NAV_GROUPS[id]}</div>` : ''}<a data-sec="${id}" title="${label}" href="${id === 'history' || id === 'bookmarks' || id === 'readlater' || id === 'downloads' || id === 'passwords' || id === 'extensions' || id === 'parcels' ? 'lumen://' + id : 'lumen://settings/' + id}" class="${id === active ? 'on' : ''}" style="--ic:${SEC_HUE[id] || 'var(--accent)'}">${ICONS[icon]}${label}</a>`).join('')}<div class="navfoot"><b>Wisp</b></div></nav><main class="main rise" id="main"></main></div>`
   document.title = active === 'general' ? 'Settings' : (SECTIONS.find(s => s[0] === active) || [, 'Settings'])[1]
   bindSettingsSearch(active)
   stagger($('#main')); hashGlow(); navGlide(root.querySelector('.shell > .nav'), true)
@@ -167,7 +172,7 @@ function navGlide(nav, instant) {
 function hashGlow() {
   if (location.hash.length > 1) setTimeout(() => {
     const want = decodeURIComponent(location.hash.slice(1)).toLowerCase()
-    const r = [...document.querySelectorAll('#main .row')].find(x => (x.querySelector('.t') || {}).textContent?.trim().toLowerCase() === want)
+    const r = [...document.querySelectorAll('#main .row')].find(x => (x.querySelector('.t') || {}).textContent?.trim().toLowerCase() === want) || (/^[a-z][\w-]*$/.test(want) && document.querySelector('#main #' + want))
     if (r) { r.scrollIntoView({ block: 'center', behavior: 'smooth' }); r.classList.add('flash'); setTimeout(() => r.classList.remove('flash'), 2400) }
   }, 350)
 }
@@ -313,14 +318,14 @@ async function general(m) {
   const sleep = { 0: 'Never', 15: '15 min', 30: '30 min', 60: '1 hour', 240: '4 hours' }[S.sleepTabsAfterMin || 0] || 'Never'
   const arch = { 0: 'Never', 12: '12 hours', 24: '1 day', 168: '1 week' }[S.archiveTabsAfterH || 0] || 'Never'
   const on = k => S[k] !== false
-  m.innerHTML = `<h2>General</h2><p class="lead">How Lumen opens, searches, plays and tidies up after itself. Every change works right away.</p>
+  m.innerHTML = `<h2>General</h2><p class="lead">How Wisp opens, searches, plays and tidies up after itself. Every change works right away.</p>
   ${glance([[isDefault ? 'Default' : 'Not default', 'Your browser', 'globe', 0, isDefault ? 'good' : ''], [esc(eng), 'Searches with', 'search', 50], [sleep, 'Tabs sleep after', 'moon', 200], [arch, 'Unused tabs archived', 'layers', 260]])}
   <div class="card"><h3>ESSENTIALS</h3>
-    ${row('Default browser', isDefault ? 'Lumen is your default browser.' : 'Open links from other apps in Lumen.', isDefault ? '<span class="pill">Default</span>' : '<button class="btn primary" id="mkdef">Make default</button>')}
+    ${row('Default browser', isDefault ? 'Wisp is your default browser.' : 'Open links from other apps in Wisp.', isDefault ? '<span class="pill">Default</span>' : '<button class="btn primary" id="mkdef">Make default</button>')}
     ${row('Search engine', 'Used in the address bar and on the new tab page.', `<select data-sel="searchEngine" aria-label="Search engine">${Object.entries(ENGINES).map(([k, v]) => `<option value="${k}" ${k === S.searchEngine ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`)}
   </div>
   ${ftCard('EVERYDAY', [
-    ft('restoreSession', !!S.restoreSession, 'Open where you left off', 'Bring back your tabs when Lumen starts. Pinned tabs always come back.', 'reload', 0, `<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>${ARR}<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>`),
+    ft('restoreSession', !!S.restoreSession, 'Open where you left off', 'Bring back your tabs when Wisp starts. Pinned tabs always come back.', 'reload', 0, `<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>${ARR}<span class="fa-tabs"><i class="on"></i><i></i><i></i></span>`),
     ft('showSuggestions', !!S.showSuggestions, 'Search suggestions', 'Show suggestions from your search engine as you type.', 'search', 30, `<span class="fa-list"><i class="q">${ICONS.search}<span>lofi be</span><b class="caret"></b></i><i><em>lofi be</em>ats</i><i><em>lofi be</em>ats to study</i></span>`),
     ft('homeTiles', !!S.homeTiles, 'Show frequently visited on new tab', 'The sites you open most, one click away on every new tab.', 'star', 60, `${faIc('globe')}${faIc('star')}${faIc('book')}${faIc('plus')}`),
     ft('searchShortcuts', on('searchShortcuts'), 'Search shortcuts', 'Type yt, gh, w, amz, noon, maps, img, r, x, sp, tr, so, npm, news or ai, then a space and your search. Example: yt lofi beats.', 'bolt', 90, `${chip('yt', 'ac')}${chip('lofi beats')}${ARR}${faIc('play')}`),
@@ -338,13 +343,13 @@ async function general(m) {
   ${ftCard('A CALMER WEB', [
     ft('hideCookieBanners', on('hideCookieBanners'), 'Hide cookie pop-ups', 'Blocks cookie consent banners and other annoyances along with ads.', 'shield', 140, `<span class="fa-page"><span class="ban"></span></span>${ARR}<span class="fa-page"></span>`),
     ft('blockNotifications', !!S.blockNotifications, 'Block notification requests', 'Sites never ask to send you notifications.', 'info', 20, `${chip('Allow notifications?')}${faIc('close', true)}`),
-    ft('confirmQuit', on('confirmQuit'), 'Ask before quitting', `Asks before ${LKeys.text('Cmd Q')} closes a window with several tabs.`, 'winClose', 350, `${K(MOD(), 'Q')}${ARR}${chip('Quit Lumen?', 'ac')}`),
+    ft('confirmQuit', on('confirmQuit'), 'Ask before quitting', `Asks before ${LKeys.text('Cmd Q')} closes a window with several tabs.`, 'winClose', 350, `${K(MOD(), 'Q')}${ARR}${chip('Quit Wisp?', 'ac')}`),
     ft('parcelsAuto', S.parcelsAuto === true, 'Save orders to Parcels automatically', 'When you place an order, the order page is saved so you can get back to it in one click, and it stays until it is delivered.', 'box', 100, `${chip('Order placed')}${ARR}${faIc('box')}`),
     ft('askWhereToSave', !!S.askWhereToSave, 'Ask where to save each file', 'Otherwise files go straight to your Downloads folder.', 'download', 200, `${faIc('download')}${ARR}${faIc('folder')}`),
     ft('dlAutoShow', S.dlAutoShow !== false, 'Show downloads when a download starts', 'The Downloads list opens under its toolbar button, without taking the keyboard from what you are typing.', 'download', 160, `${faIc('download')}${ARR}${chip('Downloads', 'ac')}`),
   ])}
   <div class="card fcard"><h3>TRANSLATE</h3>
-    ${row('Translate pages into', 'Lumen offers to translate pages in other languages. Right-click selected text to translate just that.', `<select data-sel="translateTo" aria-label="Translate pages into">${[['', 'System language'], ['en', 'English'], ['ar', 'Arabic'], ['ur', 'Urdu'], ['hi', 'Hindi'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'], ['tr', 'Turkish'], ['zh-CN', 'Chinese'], ['ja', 'Japanese'], ['ko', 'Korean'], ['ru', 'Russian'], ['pt', 'Portuguese'], ['it', 'Italian'], ['id', 'Indonesian']].map(([v, l]) => `<option value="${v}" ${v === (S.translateTo || '') ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
+    ${row('Translate pages into', 'Wisp offers to translate pages in other languages. Right-click selected text to translate just that.', `<select data-sel="translateTo" aria-label="Translate pages into">${[['', 'System language'], ['en', 'English'], ['ar', 'Arabic'], ['ur', 'Urdu'], ['hi', 'Hindi'], ['fr', 'French'], ['es', 'Spanish'], ['de', 'German'], ['tr', 'Turkish'], ['zh-CN', 'Chinese'], ['ja', 'Japanese'], ['ko', 'Korean'], ['ru', 'Russian'], ['pt', 'Portuguese'], ['it', 'Italian'], ['id', 'Indonesian']].map(([v, l]) => `<option value="${v}" ${v === (S.translateTo || '') ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
     <div class="ftiles">
       ${ft('offerTranslate', S.offerTranslate !== false, 'Offer to translate', 'Ask when a page is in another language.', 'translate', 60, `${chip('Bonjour')}${ARR}${chip('Hello', 'ac')}`)}
       ${ft('translateFlipDir', S.translateFlipDir !== false, 'Flip the page direction', 'When Arabic turns into English (or the other way), the layout switches from right-to-left to left-to-right to match.', 'split', 100, `${chip('RTL')}${ARR}${chip('LTR', 'ac')}`)}
@@ -368,7 +373,7 @@ async function general(m) {
   const say = (html) => { const e = m.querySelector('#setmsg'); if (e) { e.innerHTML = html; e.classList.toggle('on', !!html) } }
   m.querySelector('#sexp').onclick = async () => {
     const r = await L.invoke('exportSettings'); if (!r || r.canceled) return
-    say(r.ok ? `Saved ${r.count} settings to <b>${esc(String(r.file || '').split(/[\\/]/).pop())}</b>.` : 'Lumen could not save that file.')
+    say(r.ok ? `Saved ${r.count} settings to <b>${esc(String(r.file || '').split(/[\\/]/).pop())}</b>.` : 'Wisp could not save that file.')
   }
   m.querySelector('#simp').onclick = async () => {
     const r = await L.invoke('importSettings'); if (!r || r.canceled) return
@@ -384,10 +389,10 @@ async function aiPage(m) {
   const q = s => m.querySelector(s)
   const bars = hs => hs.map(h => `<i style="height:${h}px"></i>`).join('')
   const kb = (...k) => LKeys.caps(k)
-  m.innerHTML = `<h2>Lumen AI</h2><p class="lead">Claude, built into your browser: ask about any page with answers that cite it, compare your tabs, get things done from ${LKeys.caps('Cmd K')}, and fix up anything you write.</p>
+  m.innerHTML = `<h2>Wisp AI</h2><p class="lead">Claude, built into your browser: ask about any page with answers that cite it, compare your tabs, get things done from ${LKeys.caps('Cmd K')}, and fix up anything you write.</p>
   <div class="card ai4-key ${st.ready ? 'is-on' : ''}" id="ai4key"><h3>CLAUDE API KEY</h3>
-    <div class="ai4-status"><span class="ai4-orb">${ICONS.sparkle}</span><div class="grow"><div class="t">${st.ready ? 'Connected to Claude' : 'Set up Lumen AI in three steps'}</div><div class="d">${st.ready ? 'Your key is stored encrypted on this device and only ever sent to Anthropic.' : 'Lumen AI uses your own Claude API key, so you pay Anthropic directly for what you use and nobody else sees your chats.'}</div></div>${st.ready ? '<span class="pill ai4-pill">Working</span><button class="btn sm" id="aikeyrm">Remove</button>' : ''}</div>
-    ${st.ready ? '' : `<ol class="ai4-steps"><li><b>1</b><div class="grow"><div class="t">Open the Anthropic Console</div><div class="d">Sign in or create an account.</div></div><button class="btn sm" id="aiconsole">Open Console</button></li><li><b>2</b><div class="grow"><div class="t">Create a key</div><div class="d">Go to API Keys and press Create Key. Copy it.</div></div></li><li><b>3</b><div class="grow"><div class="t">Paste it here</div><div class="d">Lumen checks it with Anthropic before saving.</div></div></li></ol>`}
+    <div class="ai4-status"><span class="ai4-orb">${ICONS.sparkle}</span><div class="grow"><div class="t">${st.ready ? 'Connected to Claude' : 'Set up Wisp AI in three steps'}</div><div class="d">${st.ready ? 'Your key is stored encrypted on this device and only ever sent to Anthropic.' : 'Wisp AI uses your own Claude API key, so you pay Anthropic directly for what you use and nobody else sees your chats.'}</div></div>${st.ready ? '<span class="pill ai4-pill">Working</span><button class="btn sm" id="aikeyrm">Remove</button>' : ''}</div>
+    ${st.ready ? '' : `<ol class="ai4-steps"><li><b>1</b><div class="grow"><div class="t">Open the Anthropic Console</div><div class="d">Sign in or create an account.</div></div><button class="btn sm" id="aiconsole">Open Console</button></li><li><b>2</b><div class="grow"><div class="t">Create a key</div><div class="d">Go to API Keys and press Create Key. Copy it.</div></div></li><li><b>3</b><div class="grow"><div class="t">Paste it here</div><div class="d">Wisp checks it with Anthropic before saving.</div></div></li></ol>`}
     <div class="row keyfield"><input id="aikey" type="password" placeholder="${st.ready ? 'Paste a new key to replace it' : 'sk-ant-...'}" autocomplete="off" spellcheck="false" aria-label="Claude API key"><button class="btn primary" id="aikeysave">${st.ready ? 'Check and replace' : 'Check and save'}</button></div>
     <div class="ai4-msg" id="aikeymsg" role="status"></div>
   </div>
@@ -395,23 +400,23 @@ async function aiPage(m) {
     ${vrow('Which Claude answers', 'Fast is quick and costs very little. Smart writes deeper answers. Best is the most capable and takes a little longer.', vchoice('aiModel', [['fast', 'Fast', 'mdl', 'Claude Haiku, quick and cheap', `<em>Fast</em>${bars([14, 22, 18, 28])}`], ['smart', 'Smart', 'mdl', 'Claude Sonnet, deeper answers', `<em>Smart</em>${bars([24, 36, 46, 56])}`], ['best', 'Best', 'mdl', 'Claude Opus, the most capable', `<em>Best</em>${bars([34, 48, 60, 72])}`]], st.tier || S.aiModel || 'fast'))}
   </div>
   <div class="card fcard"><h3>OPTIONS</h3><div class="ftiles">
-    ${ft('aiWebSearch', S.aiWebSearch !== false, 'Search the web', 'Lumen AI looks things up on the web when a question needs current facts, like news, prices, scores or game ratings, and shows where each answer came from. Searches are billed to your API key.', 'globe', 200, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}
+    ${ft('aiWebSearch', S.aiWebSearch !== false, 'Search the web', 'Wisp AI looks things up on the web when a question needs current facts, like news, prices, scores or game ratings, and shows where each answer came from. Searches are billed to your API key.', 'globe', 200, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}
     ${ft('aiSelBubble', S.aiSelBubble !== false, 'Quick actions on selected text', 'Select text on a page and a small bubble offers Explain, Define, Translate, Rewrite and Ask. Nothing is sent until you press one. Applies to pages opened after you change it.', 'sparkle', 320, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}
-    ${ft('aiTabGroups', S.aiTabGroups !== false, 'Use AI to sort tab groups', 'When on, Sort tabs into groups sends your tab titles and links to Claude for smarter groups. When off, Lumen groups tabs on your device.', 'layers', 140, `<span class="fa-tabs"><i class="on"></i><i class="on"></i></span><span class="fa-tabs"><i></i><i></i><i></i></span>`)}
+    ${ft('aiTabGroups', S.aiTabGroups !== false, 'Use AI to sort tab groups', 'When on, Sort tabs into groups sends your tab titles and links to Claude for smarter groups. When off, Wisp groups tabs on your device.', 'layers', 140, `<span class="fa-tabs"><i class="on"></i><i class="on"></i></span><span class="fa-tabs"><i></i><i></i><i></i></span>`)}
   </div></div>
   <div class="card"><h3>WAYS TO USE IT</h3><div class="ai4-tips">
-    ${[['bolt', 'Ask Lumen panel', `${kb('Shift', MOD(), 'A')} A chat for each tab. Answers cite the page: click a number to jump to the passage.`],
+    ${[['bolt', 'Ask Wisp panel', `${kb('Shift', MOD(), 'A')} A chat for each tab. Answers cite the page: click a number to jump to the passage.`],
        ['search', 'Ask from anywhere', `${kb(MOD(), 'K')} then type a question and press Enter for an answer right there.`],
        ['tabs', 'Do things with words', `${kb(MOD(), 'K')} then try "close all YouTube tabs" or "group my shopping tabs". You see the plan before anything happens.`],
        ['layers', 'All your tabs at once', 'Press All tabs in the panel to compare or summarize every tab in the window.'],
        ['sparkle', 'Selected text', 'Explain, define, translate or rewrite any passage from the bubble or the right-click menu.'],
-       ['key', 'Writing help', 'Select text in any text box, right-click, and pick Lumen AI Writing to improve, shorten or fix it.']].map(([i, t, d], n) => `<div class="ai4-tip" style="--ic:${tint(n * 45 + 300)}"><span class="ai4-tip-ic">${ICONS[i] || ''}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}
+       ['key', 'Writing help', 'Select text in any text box, right-click, and pick Wisp AI Writing to improve, shorten or fix it.']].map(([i, t, d], n) => `<div class="ai4-tip" style="--ic:${tint(n * 45 + 300)}"><span class="ai4-tip-ic">${ICONS[i] || ''}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}
   </div></div>
   <div class="card ai4-priv"><h3>PRIVACY</h3>
     <div class="ai4-plist">
-      <div><span class="ai4-ok">${ICONS.check}</span><div><b>Nothing is sent until you ask.</b> Lumen AI never reads pages in the background. Opening the panel or selecting text sends nothing.</div></div>
+      <div><span class="ai4-ok">${ICONS.check}</span><div><b>Nothing is sent until you ask.</b> Wisp AI never reads pages in the background. Opening the panel or selecting text sends nothing.</div></div>
       <div><span class="ai4-ok">${ICONS.check}</span><div><b>What is sent, and when.</b> When you ask about a page, its text, title and address go to Anthropic with your question. All tabs sends the text of the tabs in this window. Selection actions send only the selected text. Command bar actions send your tab titles and addresses and the titles of pages you visited recently.</div></div>
-      <div><span class="ai4-ok">${ICONS.check}</span><div><b>Your key stays here.</b> It is encrypted on this device, used only by Lumen itself, and never shown to websites.</div></div>
+      <div><span class="ai4-ok">${ICONS.check}</span><div><b>Your key stays here.</b> It is encrypted on this device, used only by Wisp itself, and never shown to websites.</div></div>
       <div><span class="ai4-ok">${ICONS.check}</span><div><b>Chats are not saved.</b> A chat lives with its tab and is gone when you close the tab or the window.</div></div>
     </div>
   </div>`
@@ -424,7 +429,7 @@ async function aiPage(m) {
     save.disabled = true; msg('busy', 'Checking your key with Anthropic...')
     const r = await L.invoke('aiSetKey', v) || {}
     save.disabled = false
-    if (r.ok) { msg('good', 'Your key works. Lumen AI is ready.'); setTimeout(() => aiPage(m), 900) }
+    if (r.ok) { msg('good', 'Your key works. Wisp AI is ready.'); setTimeout(() => aiPage(m), 900) }
     else if (r.kind === 'offline') { msg('bad', r.message + ' '); const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = 'Save anyway'; b.onclick = async () => { await L.invoke('aiSetKey', v, true); aiPage(m) }; q('#aikeymsg').appendChild(b) }
     else msg('bad', r.message || 'That key did not work.')
   }
@@ -449,9 +454,9 @@ function appearance(m) {
   // 4.6: calm, deep tones only (emerald is the default); your own colour is still one click away
   const colors = ['#1f6b52', '#2a5f66', '#2d4a6b', '#4d3b63', '#6b2d3a', '#7a5a26', '#5d574c']
   const own = S.accent && !colors.includes(S.accent)
-  m.innerHTML = `<h2>Appearance</h2><p class="lead">Make it yours. The picture below follows every change, and so does all of Lumen.</p>
+  m.innerHTML = `<h2>Appearance</h2><p class="lead">Make it yours. The picture below follows every change, and so does all of Wisp.</p>
   <div class="apv-stage"><div class="apv" id="apv" role="img" aria-label="A preview of your browser"><div class="apv-bar"><span class="apv-dots"><i></i><i></i><i></i></span><span class="apv-tabs"><i class="on"></i><i></i><i></i></span></div><div class="apv-url">lumen</div><div class="apv-bm"><i></i><i></i><i></i><i></i></div><div class="apv-body"><div class="apv-side"><i class="on"></i><i></i><i></i><i></i></div><div class="apv-page"><b></b><i></i><i></i><i></i><em></em></div></div></div>
-    <div class="apv-tx"><h3>Your Lumen</h3><p>Tabs, theme, color and motion, all in one look. Change anything on this page and watch it here.</p><div class="apv-facts" id="apvf"></div></div></div>
+    <div class="apv-tx"><h3>Your Wisp</h3><p>Tabs, theme, color and motion, all in one look. Change anything on this page and watch it here.</p><div class="apv-facts" id="apvf"></div></div></div>
   <div class="card fcard"><h3>LAYOUT</h3>
     ${vrow('Tabs', 'Down the side in a sidebar, or across the top like Chrome.', vchoice('tabLayout', [['top', 'Top', 'tabs-top', 'Across the top, like Chrome'], ['side', 'Sidebar', 'tabs-side', 'Down the side, room for long titles']], S.tabLayout || 'top'))}
     ${vrow('Home banner layout', 'Where the clock sits in the banner on your Home page. Only the arrangement changes; the look stays the same.', vchoice('ntpBanner', [['modern', 'Modern', 'hb', 'Words on the left, clock on the right', HB_ART], ['classic', 'Classic', 'hb hb-classic', 'Clock on the left, words on the right', HB_ART]], S.ntpBanner === 'classic' ? 'classic' : 'modern'))}
@@ -469,13 +474,13 @@ function appearance(m) {
       <span class="angchip" style="--a:${(S.themeCustom || {}).angle || 135}deg"><em></em><select id="cang" aria-label="Gradient angle">${[90, 135, 180, 225].map(a => `<option value="${a}" ${a === ((S.themeCustom || {}).angle || 135) ? 'selected' : ''}>${a} degrees</option>`).join('')}</select></span>
       <label class="gtoggle">Glass<span class="switch"><input type="checkbox" id="cglass" ${(S.themeCustom || {}).glass ? 'checked' : ''}><span></span></span></label></div>
   </div>
-  <div class="card"><h3>APP ICON</h3>
-    <div class="icons">${['default', 'midnight', 'sunset', 'mint', 'ocean', 'gold', 'rose', 'mono'].map(k => `<button class="icb ${k === (S.appIcon || 'default') ? 'on' : ''}" data-ic="${k}"><img src="lumen://assets/icon-${k}.png" alt=""><span>${k[0].toUpperCase() + k.slice(1)}</span></button>`).join('')}</div>
-    <p class="note" style="margin:4px 18px 14px">Changes Lumen's icon in the Dock while it's running.</p>
+  <div class="card wicard" id="appicon"><h3>APP ICON</h3>
+    <div class="icons wicons" role="radiogroup" aria-label="App icon">${WISP_ICONS.map(([k, n], i) => `<button class="icb wi ${k === wispId(S.appIcon) ? 'on' : ''}" data-ic="${k}" role="radio" aria-checked="${k === wispId(S.appIcon)}" style="--i:${i}"><img src="${wispIcon(k)}" data-wi="${k}" alt="" draggable="false"><span>${n}</span></button>`).join('')}</div>
+    <p class="note wi-note">Changes the icon in the Dock while Wisp is open. New Tab takes on its colours too.</p>
   </div>
   <div class="card fcard"><h3>COLORS AND MOTION</h3>
     ${vrow('Theme', 'Follow your computer, or pick one.', vchoice('theme', [['system', 'System', 'th-system', 'Matches your computer'], ['light', 'Light', 'th-light', 'Porcelain and glass'], ['dark', 'Dark', 'th-dark', 'Deep ink and star dust']], S.theme || 'system'))}
-    ${row('Accent color', 'The one colour Lumen uses, for switches, focus rings and the fill that flows into buttons.', `<div class="swatches big" data-mono-ok>${colors.map(c => `<button data-c="${c}" style="background:${c};color:${c}" class="${c === S.accent ? 'on' : ''}" aria-label="Accent ${c}"></button>`).join('')}<label class="accent-custom ${own ? 'on' : ''}" title="Your own color" style="--cc:${own ? esc(S.accent) : '#fff'}"><input type="color" id="accentc" value="${esc(own ? S.accent : '#5b8cff')}" aria-label="Your own accent color"></label></div>`)}
+    ${row('Accent color', 'The one colour Wisp uses, for switches, focus rings and the fill that flows into buttons.', `<div class="swatches big" data-mono-ok>${colors.map(c => `<button data-c="${c}" style="background:${c};color:${c}" class="${c === S.accent ? 'on' : ''}" aria-label="Accent ${c}"></button>`).join('')}<label class="accent-custom ${own ? 'on' : ''}" title="Your own color" style="--cc:${own ? esc(S.accent) : '#fff'}"><input type="color" id="accentc" value="${esc(own ? S.accent : '#5b8cff')}" aria-label="Your own accent color"></label></div>`)}
     ${vrow('Motion', 'Jelly is the default: things overshoot a little and settle with a soft wobble. Calm barely overshoots. Off removes animation. Scrolling always glides straight to a stop. Point at one to feel it.', vchoice('motion', [['jelly', 'Jelly', 'mo mo-jelly', 'Overshoots, then settles'], ['calm', 'Calm', 'mo mo-calm', 'Barely overshoots'], ['off', 'Off', 'mo mo-off', 'No animation at all']], S.motion === 'lively' ? 'jelly' : S.motion || 'jelly'))}
   </div>
   <p class="note">Tip: hide the sidebar with ${LKeys.caps('Cmd Shift S')} and move your mouse to the left edge to peek at it. Switch between sidebar and top tabs with ${LKeys.caps('Cmd Option S')}.</p>`
@@ -495,9 +500,15 @@ function appearance(m) {
   }
   for (const id of ['ca', 'cb', 'cang', 'cglass']) $('#' + id).addEventListener(id === 'cglass' || id === 'cang' ? 'change' : 'input', saveCustom)
   m.querySelectorAll('[data-ic]').forEach(b => b.onclick = () => {
-    m.querySelectorAll('[data-ic]').forEach(x => x.classList.toggle('on', x === b))
+    m.querySelectorAll('[data-ic]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)) })
+    iconPop(b.querySelector('img'))
+    if (S.appIcon === b.dataset.ic) return
     S.appIcon = b.dataset.ic; L.invoke('setSetting', 'appIcon', b.dataset.ic)
+    const hi = $('.navlogo'); if (hi) hi.src = wispIcon(b.dataset.ic)
   })
+  // the icons follow light and dark mode, like the Dock icon does
+  const mq = matchMedia('(prefers-color-scheme: dark)'), swap = () => { if (!document.body.contains(m)) return mq.removeEventListener('change', swap); m.querySelectorAll('img[data-wi]').forEach(i => { i.src = wispIcon(i.dataset.wi) }) }
+  mq.addEventListener('change', swap)
   const setAccent = c => { S.accent = c; applyLook(S); clearTimeout(setAccent.t); setAccent.t = setTimeout(() => L.invoke('setSetting', 'accent', c), 120) }
   m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
     m.querySelectorAll('[data-c]').forEach(x => x.classList.toggle('on', x === b)); $('.accent-custom').classList.remove('on')
@@ -518,7 +529,7 @@ const PERM_ICON = { 'storage-access': ['key', 60], 'top-level-storage-access': [
 const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + (m === 1 ? ' minute' : ' minutes') + ' ago' : m < 1440 ? Math.round(m / 60) + (Math.round(m / 60) === 1 ? ' hour' : ' hours') + ' ago' : Math.round(m / 1440) + (Math.round(m / 1440) === 1 ? ' day' : ' days') + ' ago' }
 async function adblockFreshness(m) {
   const when = m.querySelector('#abl-when'), b = m.querySelector('#abl-go'); if (!when || !b) return
-  const paint = i => { when.textContent = i.updatedAt ? `Updated ${ago(i.updatedAt)}. Lumen gets fresh lists every 8 hours, so sites like YouTube keep working.` : 'Lumen gets fresh lists every 8 hours, so sites like YouTube keep working.'; b.classList.toggle('busy', !!i.refreshing) }
+  const paint = i => { when.textContent = i.updatedAt ? `Updated ${ago(i.updatedAt)}. Wisp gets fresh lists every 8 hours, so sites like YouTube keep working.` : 'Wisp gets fresh lists every 8 hours, so sites like YouTube keep working.'; b.classList.toggle('busy', !!i.refreshing) }
   paint(await L.invoke('adblockInfo'))
   b.onclick = async () => {
     if (b.classList.contains('busy')) return
@@ -539,7 +550,7 @@ async function privacy(m) {
   m.innerHTML = `<h2>Privacy and security</h2><p class="lead">Ads and trackers are blocked out of the box. No account, no telemetry.</p>
   ${glance([[blocked.toLocaleString('en-US'), 'Ads and trackers blocked', 'shield', 140, 'good'], [S.httpsOnly ? 'On' : 'Off', 'Secure connections only', 'lock', 200], [String(allow.length), allow.length === 1 ? 'Site with ads allowed' : 'Sites with ads allowed', 'globe', 40], [String(nPerm), nPerm === 1 ? 'Site permission' : 'Site permissions', 'key', 300]])}
   <div class="card fcard"><h3>SHIELDS</h3>
-    <div class="shieldrow"><span class="shield-big ${S.adblock ? '' : 'off'}" id="shbig">${ICONS.shield}</span><div class="grow"><b>${blocked.toLocaleString('en-US')}</b><span>${blocked ? `ads and trackers kept off your pages, about ${saved} of loading saved` : 'ads and trackers will be counted here as Lumen blocks them'}</span></div></div>
+    <div class="shieldrow"><span class="shield-big ${S.adblock ? '' : 'off'}" id="shbig">${ICONS.shield}</span><div class="grow"><b>${blocked.toLocaleString('en-US')}</b><span>${blocked ? `ads and trackers kept off your pages, about ${saved} of loading saved` : 'ads and trackers will be counted here as Wisp blocks them'}</span></div></div>
     <div class="ftiles">
       ${ft('adblock', !!S.adblock, 'Block ads and trackers', 'Built in, works on every site, faster pages and less data. No extension needed.', 'shield', 140, `<span class="fa-page"><span class="ban"></span></span>${ARR}<span class="fa-page"></span>`)}
       ${ft('doNotTrack', !!S.doNotTrack, 'Ask sites not to track you', 'Sends Global Privacy Control and Do Not Track with every request.', 'mask', 260, `${chip('Sec-GPC: 1', 'mono')}${chip('DNT: 1', 'mono ac')}`)}
@@ -548,7 +559,7 @@ async function privacy(m) {
     ${row('Filter lists', '<span id="abl-when">Checking</span>', '<button class="btn sm abl-btn" id="abl-go"><span class="abl-spin"></span><span class="abl-t">Update now</span></button>')}
     ${row('Sites where the ad blocker is off', allow.length ? 'If a site looks broken or is missing things, turn the blocker off just there from the shield in the address bar.' : 'None yet. If a site looks broken or is missing things, click the shield in the address bar and turn the blocker off just for that site.', '')}
     ${allow.length ? `<div class="allowchips">${allow.map(h => `<span class="allowchip">${letterFav(h)}${esc(h)}<button class="btn sm" data-unallow="${esc(h)}">Block ads again</button></span>`).join('')}</div>` : ''}
-    ${row('Google sign-in', 'If Google says this browser may not be secure, switch modes and sign in again. Lumen also switches by itself once when that happens.', seg('googleSignInMode', [['chrome', 'Standard'], ['firefox', 'Compatibility']], S.googleSignInMode || 'chrome'))}
+    ${row('Google sign-in', 'If Google says this browser may not be secure, switch modes and sign in again. Wisp also switches by itself once when that happens.', seg('googleSignInMode', [['chrome', 'Standard'], ['firefox', 'Compatibility']], S.googleSignInMode || 'chrome'))}
   </div>
   <div class="card fcard"><h3>CLEAR BROWSING DATA</h3>
     <div class="clrgrid">
@@ -596,10 +607,10 @@ async function passwords(m) {
   const risky = list.filter(p => health[p.id] && (health[p.id].weak || health[p.id].reused)).length
   const pct = list.length ? Math.round((list.length - risky) / list.length * 100) : 100
   // 4.7.4: on a Mac, Apple Passwords leads (iCloud Passwords) and Lumen's own list below is the fallback
-  const vaultLine = `sealed in Lumen's key vault, whose key is kept in your ${PLATFORM === 'darwin' ? 'macOS Keychain' : 'system keychain'} so they survive every update. Syncs end-to-end encrypted if you turn on Sync.`
-  m.innerHTML = `<h2>Passwords</h2><p class="lead">${ic.supported ? 'Apple Passwords is Lumen\'s password manager. Your passwords and verification codes from iCloud Keychain fill in as you sign in.' : 'Passwords, saved and filled in for you, ' + vaultLine}</p>
+  const vaultLine = `sealed in Wisp's key vault, whose key is kept in your ${PLATFORM === 'darwin' ? 'macOS Keychain' : 'system keychain'} so they survive every update. Syncs end-to-end encrypted if you turn on Sync.`
+  m.innerHTML = `<h2>Passwords</h2><p class="lead">${ic.supported ? 'Apple Passwords is Wisp\'s password manager. Your passwords and verification codes from iCloud Keychain fill in as you sign in.' : 'Passwords, saved and filled in for you, ' + vaultLine}</p>
   <div class="card icpw" id="icpw" hidden></div>
-  ${ic.supported ? `<div class="pwsec" id="pwsec"><div class="pwsec-top"><h3 class="pwsec-h">Lumen's own passwords</h3><span class="pill" id="pwsec-pill"></span></div><p class="pwsec-d" id="pwsec-d"></p></div>` : ''}
+  ${ic.supported ? `<div class="pwsec" id="pwsec"><div class="pwsec-top"><h3 class="pwsec-h">Wisp's own passwords</h3><span class="pill" id="pwsec-pill"></span></div><p class="pwsec-d" id="pwsec-d"></p></div>` : ''}
   ${glance([[String(list.length), list.length === 1 ? 'Saved password' : 'Saved passwords', 'key', 0], [String(reusedN), 'Reused', 'reload', 40, reusedN ? 'warn' : 'good'], [String(weakN), 'Weak', 'info', 40, weakN ? 'warn' : 'good']])}
   ${list.length ? `<div class="card health"><div class="pwhealth"><span class="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ringg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:${risky ? '#ffb15c' : 'var(--accent)'}"/><stop offset="1" style="stop-color:${risky ? '#f0763b' : 'var(--accent3)'}"/></linearGradient></defs><circle class="bg" cx="50" cy="50" r="42"/><circle class="fg" cx="50" cy="50" r="42" stroke-dasharray="264" stroke-dashoffset="${(264 - 264 * pct / 100).toFixed(1)}"/></svg><b>${pct}</b></span><div class="grow"><div class="t">${risky ? 'Some passwords could be stronger' : 'Your passwords look good'}</div><div class="d">${list.length} saved  ·  ${reusedN} reused  ·  ${weakN} weak. ${pct} out of 100 are safe. Checked on this device only.</div></div>${risky ? '<button class="btn sm" id="onlyrisk">Show them</button>' : ''}</div></div>` : ''}
   <div class="toolbar"><input type="search" id="q" placeholder="Search passwords"><button class="btn primary" id="add">${ICONS.plus}Add</button><button class="btn" id="imp">Import CSV</button><button class="btn" id="exp">Export</button></div>
@@ -609,7 +620,7 @@ async function passwords(m) {
   let onlyRisk = false
   const draw = q => {
     const f = list.filter(p => (!q || p.origin.includes(q) || p.username.toLowerCase().includes(q)) && (!onlyRisk || (health[p.id] && (health[p.id].weak || health[p.id].reused))))
-    $('#list').innerHTML = f.length ? f.map(p => `<div class="row" data-id="${p.id}">${fav(p.origin)}<div class="grow"><div class="t">${esc(hostOf(p.origin))} ${health[p.id] && health[p.id].reused ? '<span class="pill warn">Reused</span>' : ''} ${health[p.id] && health[p.id].weak ? '<span class="pill warn">Weak</span>' : ''}</div><div class="d">${esc(p.username || '(no username)')}</div></div><span class="mono pw" style="color:var(--fg3)">••••••••••</span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="copy">Copy</button><button class="ib" data-a="del" title="Delete">${ICONS.close}</button></div>`).join('') : `<div class="empty">${q ? 'No matches' : ic.fills ? 'Nothing saved in Lumen. Apple Passwords keeps your logins.' : 'No saved passwords yet. Lumen will offer to save them when you sign in to sites.'}</div>`
+    $('#list').innerHTML = f.length ? f.map(p => `<div class="row" data-id="${p.id}">${fav(p.origin)}<div class="grow"><div class="t">${esc(hostOf(p.origin))} ${health[p.id] && health[p.id].reused ? '<span class="pill warn">Reused</span>' : ''} ${health[p.id] && health[p.id].weak ? '<span class="pill warn">Weak</span>' : ''}</div><div class="d">${esc(p.username || '(no username)')}</div></div><span class="mono pw" style="color:var(--fg3)">••••••••••</span><button class="btn sm" data-a="show">Show</button><button class="btn sm" data-a="copy">Copy</button><button class="ib" data-a="del" title="Delete">${ICONS.close}</button></div>`).join('') : `<div class="empty">${q ? 'No matches' : ic.fills ? 'Nothing saved in Wisp. Apple Passwords keeps your logins.' : 'No saved passwords yet. Wisp will offer to save them when you sign in to sites.'}</div>`
   }
   draw('')
   $('#q').oninput = e => draw(e.target.value.toLowerCase())
@@ -645,15 +656,15 @@ async function icloudRow(st) {
     $('#pwsec').dataset.role = st.fills ? 'standby' : 'fallback'
     $('#pwsec-pill').textContent = st.fills ? 'Standing by' : 'In use'
     sec.textContent = st.fills
-      ? 'While iCloud Passwords is on, Lumen does not fill these or offer to save new ones, so a sign-in field only ever shows Apple\'s menu. They stay sealed in Lumen\'s key vault and take over if you turn iCloud Passwords off.'
-      : `iCloud Passwords is ${st.state === 'off' ? 'off' : st.state === 'unavailable' ? 'not available on this Mac' : 'not connected'}, so Lumen fills and saves these for you, sealed in its key vault, whose key is kept in your macOS Keychain.`
+      ? 'While iCloud Passwords is on, Wisp does not fill these or offer to save new ones, so a sign-in field only ever shows Apple\'s menu. They stay sealed in Wisp\'s key vault and take over if you turn iCloud Passwords off.'
+      : `iCloud Passwords is ${st.state === 'off' ? 'off' : st.state === 'unavailable' ? 'not available on this Mac' : 'not connected'}, so Wisp fills and saves these for you, sealed in its key vault, whose key is kept in your macOS Keychain.`
   }
   el.hidden = !st.supported; if (!st.supported) return   // a Mac thing
   const dot = { connected: 'good', 'needs-code': 'wait', installing: 'wait', off: 'off', unavailable: 'off', blocked: 'bad', failed: 'bad' }[st.state] || 'off'
   el.dataset.state = st.state
-  el.innerHTML = `<div class="icpw-h"><span class="icpw-ic">${ICONS.key}</span><div class="grow"><div class="t">iCloud Passwords</div><div class="d">Passwords and verification codes from iCloud Keychain, filled in as you sign in. From Apple, built into Lumen.</div></div><label class="switch"><input type="checkbox" id="icpw-on" ${st.on ? 'checked' : ''} ${st.supported ? '' : 'disabled'} aria-label="iCloud Passwords"><span></span></label></div>
+  el.innerHTML = `<div class="icpw-h"><span class="icpw-ic">${ICONS.key}</span><div class="grow"><div class="t">iCloud Passwords</div><div class="d">Passwords and verification codes from iCloud Keychain, filled in as you sign in. From Apple, built into Wisp.</div></div><label class="switch"><input type="checkbox" id="icpw-on" ${st.on ? 'checked' : ''} ${st.supported ? '' : 'disabled'} aria-label="iCloud Passwords"><span></span></label></div>
     <div class="icpw-st"><span class="icpw-dot ${dot}"></span><b id="icpw-label">${esc(st.label)}</b><span class="icpw-detail">${esc(st.detail || '')}</span></div>
-    <p class="icpw-note" id="icpw-note">Passkeys are not used in Lumen; sites offer your password, filled by Apple Passwords.</p>`
+    <p class="icpw-note" id="icpw-note">Passkeys are not used in Wisp; sites offer your password, filled by Apple Passwords.</p>`
   $('#icpw-on').onchange = async e => { e.target.disabled = true; icloudRow(await L.invoke('setIcloudPw', e.target.checked)) }
 }
 if (L.onIcloud) L.onIcloud(s => icloudRow(s))
@@ -672,10 +683,10 @@ async function sync(m) {
     </div>` : `<div class="card">${viz(ICONS.lock)}<div class="synccap"><b>Your things, on every computer</b><span>Locked here with your passphrase before they leave this device.</span></div>${what}</div>
     <div class="card steps"><h3>TURN ON SYNC</h3>
       ${row('Sync folder', st.icloud ? 'iCloud Drive (recommended on Mac). Or pick a Dropbox, Google Drive or OneDrive folder.' : 'Pick a folder that syncs between your computers, like Dropbox, Google Drive, OneDrive or iCloud Drive.', `<span class="folderchip">${ICONS.folder}<span class="mono" id="folder">${esc(st.folder || 'None')}</span></span><button class="btn" id="pick">Choose</button>`)}
-      <div class="row"><div class="grow"><div class="t">Sync passphrase</div><div class="d">Use the same passphrase on each computer. Lumen cannot recover it for you.</div></div><input type="password" id="pp" placeholder="At least 8 characters" style="width:220px" aria-label="Sync passphrase"></div>
+      <div class="row"><div class="grow"><div class="t">Sync passphrase</div><div class="d">Use the same passphrase on each computer. Wisp cannot recover it for you.</div></div><input type="password" id="pp" placeholder="At least 8 characters" style="width:220px" aria-label="Sync passphrase"></div>
       <div class="row"><div class="grow"><div class="t">Turn it on</div><div class="d errtext" id="msg"></div></div><button class="btn primary" id="on">Turn on sync</button></div>
     </div>`}
-  <div class="glance e2e">${[['lock', 'Encrypted here', 'Locked with your passphrase first'], ['folder', 'Your own folder', 'No Lumen account, ever'], ['key', 'Only you hold the key', 'Lumen cannot read it']].map(([i, t, d], n) => `<div class="gl" style="--ic:${tint(120 + n * 60)}"><span class="gl-ic">${ICONS[i]}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}</div>`
+  <div class="glance e2e">${[['lock', 'Encrypted here', 'Locked with your passphrase first'], ['folder', 'Your own folder', 'No Wisp account, ever'], ['key', 'Only you hold the key', 'Wisp cannot read it']].map(([i, t, d], n) => `<div class="gl" style="--ic:${tint(120 + n * 60)}"><span class="gl-ic">${ICONS[i]}</span><div><b>${t}</b><span>${d}</span></div></div>`).join('')}</div>`
   let folder = st.folder
   const p = $('#pick'); if (p) p.onclick = async () => { const f = await L.invoke('sync', 'pickFolder'); if (f) { folder = f; $('#folder').textContent = f } }
   const on = $('#on'); if (on) on.onclick = async () => {
@@ -693,10 +704,10 @@ async function importPage(m) {
   const list = await L.invoke('importables')
   const col = b => BR_COLOR[String(b.id).toLowerCase()] || BR_COLOR[String(b.name).toLowerCase().split(' ')[0]] || 'var(--accent)'
   m.innerHTML = `<h2>Move from Chrome</h2><p class="lead">Bring your bookmarks and extensions over in one click. Passwords come over with a CSV export.</p>
-  <div class="card">${list.length ? `<h3>FOUND ON THIS COMPUTER</h3><div class="brgrid">${list.map(b => `<div class="brcard row" style="--bc:${col(b)}"><div class="brhead"><span class="brlogo">${esc((b.name || '?')[0])}</span><div class="grow"><div class="t">${esc(b.name)}</div><div class="d">Bookmarks and extensions</div></div></div><div class="brrow"><span>Bring extensions too</span><label class="switch"><input type="checkbox" data-ext="${b.id}" checked aria-label="Bring extensions from ${esc(b.name)} too"><span></span></label></div><button class="btn primary" data-imp="${b.id}">${ICONS.arrowRight}Import from ${esc(b.name)}</button></div>`).join('')}</div>` : row('No other browsers found', 'Lumen looks for Chrome, Brave, Edge and Arc on this computer.', '')}</div>
+  <div class="card">${list.length ? `<h3>FOUND ON THIS COMPUTER</h3><div class="brgrid">${list.map(b => `<div class="brcard row" style="--bc:${col(b)}"><div class="brhead"><span class="brlogo">${esc((b.name || '?')[0])}</span><div class="grow"><div class="t">${esc(b.name)}</div><div class="d">Bookmarks and extensions</div></div></div><div class="brrow"><span>Bring extensions too</span><label class="switch"><input type="checkbox" data-ext="${b.id}" checked aria-label="Bring extensions from ${esc(b.name)} too"><span></span></label></div><button class="btn primary" data-imp="${b.id}">${ICONS.arrowRight}Import from ${esc(b.name)}</button></div>`).join('')}</div>` : row('No other browsers found', 'Wisp looks for Chrome, Brave, Edge and Arc on this computer.', '')}</div>
   <div class="card steps"><h3>PASSWORDS</h3>
     ${row('Export them from Chrome', 'In Chrome: Settings, Passwords and autofill, Google Password Manager, Settings, Export passwords.', '')}
-    ${row('Passwords', 'Import that CSV file here. Lumen keeps them encrypted.', '<button class="btn primary" id="pw">Import passwords CSV</button>')}
+    ${row('Passwords', 'Import that CSV file here. Wisp keeps them encrypted.', '<button class="btn primary" id="pw">Import passwords CSV</button>')}
     ${row('Delete the CSV', 'It holds your passwords in plain text, so throw it away once they are in.', '')}
   </div>
   <p class="note" id="res"></p>`
@@ -711,7 +722,7 @@ async function importPage(m) {
 
 async function extensionsPage(m) {
   const list = await L.invoke('extensions')
-  m.innerHTML = `<h2>Extensions</h2><p class="lead">Lumen runs Chrome extensions. Get them from the Chrome Web Store, same as in Chrome.</p>
+  m.innerHTML = `<h2>Extensions</h2><p class="lead">Wisp runs Chrome extensions. Get them from the Chrome Web Store, same as in Chrome.</p>
   ${glance([[String(list.length), list.length === 1 ? 'Extension installed' : 'Extensions installed', 'puzzle', 0], ['Web Store', 'Where they come from', 'globe', 80], ['Same as Chrome', 'They install and update', 'check', 160, 'good']])}
   <div class="toolbar"><a class="btn primary" href="https://chromewebstore.google.com/" id="store">${ICONS.puzzle}Open Chrome Web Store</a><button class="btn" id="unpacked">${ICONS.folder}Load unpacked</button></div>
   ${list.length ? `<div class="extgrid">${list.map(x => `<div class="card extcard"><div class="eh">${x.icon ? `<img class="extico" src="${x.icon}" alt="">` : `<span class="extico">${ICONS.puzzle}</span>`}<div class="grow" style="min-width:0"><div class="t">${esc(x.name)}</div><span class="extver">${esc(x.version)}</span></div></div><div class="d">${esc(x.description).slice(0, 200)}</div><div class="ef"><label class="extsw"><span class="switch"><input type="checkbox" data-exton="${x.id}" ${x.on ? 'checked' : ''} aria-label="${esc(x.name)} on"><span></span></span><b>${x.on ? 'On' : 'Off'}</b></label>${x.builtin ? '<span class="pill">Built in</span>' : ''}<button class="btn sm danger" data-rm="${x.id}">Remove</button></div></div>`).join('')}</div>` : '<div class="card"><div class="empty">No extensions yet. Add one from the Chrome Web Store.</div></div>'}
@@ -829,7 +840,7 @@ function parcelsRow(list) {
       <span class="pc-ico">${ICONS.box}</span><span class="pc-b"><b>${esc(p.name || p.carrierName || 'Parcel')}</b><i>${esc(ARRIVE(p) || p.statusText || (PSTAT[p.status] || PSTAT.placed)[0])}${p.carrierName ? '  ·  ' + esc(p.carrierName) : p.shop ? '  ·  ' + esc(p.shop) : ''}</i>
       <span class="pc-steps">${[0, 1, 2, 3].map(i => `<s class="${i <= (PSTEP[p.status] || 0) ? 'on' : ''}"></s>`).join('')}</span></span></a>`).join('')}
     <a class="pcard add" href="#" data-pcadd><span class="pc-ico">${ICONS.plus}</span><span class="pc-b"><b>Track a parcel</b><i>${auto ? 'Orders you place show up here' : 'Paste a tracking number'}</i></span></a>
-    ${!auto && S.parcelsAuto !== false && !list.length ? `<a class="pcard auto" href="#" data-pcauto><span class="pc-ico">${ICONS.bolt}</span><span class="pc-b"><b>Save my orders</b><i>Lumen remembers orders you place</i></span></a>` : ''}
+    ${!auto && S.parcelsAuto !== false && !list.length ? `<a class="pcard auto" href="#" data-pcauto><span class="pc-ico">${ICONS.bolt}</span><span class="pc-b"><b>Save my orders</b><i>Wisp remembers orders you place</i></span></a>` : ''}
   </div></div>`
 }
 const ARRIVE = p => { if (p.status === 'delivered') return ''; if (p.expected) { const d = new Date(p.expected + 'T00:00'); const days = Math.round((d - new Date(new Date().toDateString())) / 864e5); return days === 0 ? 'Arrives today' : days === 1 ? 'Arrives tomorrow' : days > 1 && days < 7 ? 'Arrives ' + d.toLocaleDateString([], { weekday: 'long' }) : days < 0 ? 'Was due ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Arrives ' + d.toLocaleDateString([], { month: 'short', day: 'numeric' }) } return p.eta ? 'Arrives ' + p.eta : '' }
@@ -840,7 +851,7 @@ async function addParcelDialog(done, edit) {
   const regions = [...new Set(carriers.map(c => c.region))]
   const opts = q => regions.map(r => { const cs = carriers.filter(c => c.region === r && (!q || c.name.toLowerCase().includes(q))); return cs.length ? `<optgroup label="${esc(r)}">${cs.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</optgroup>` : '' }).join('')
   const d = document.createElement('div'); d.className = 'dialog-wrap'
-  d.innerHTML = `<form class="dialog pdialog"><div class="pd-ico">${ICONS.box}</div><h3>${edit ? 'Edit parcel' : 'Track a parcel'}</h3><p class="sub">${edit ? 'Change the name, carrier or when you expect it.' : 'It stays here until it is delivered. Lumen checks on it for you.'}</p>
+  d.innerHTML = `<form class="dialog pdialog"><div class="pd-ico">${ICONS.box}</div><h3>${edit ? 'Edit parcel' : 'Track a parcel'}</h3><p class="sub">${edit ? 'Change the name, carrier or when you expect it.' : 'It stays here until it is delivered. Wisp checks on it for you.'}</p>
     ${clip ? `<button type="button" class="pd-clip" id="pclip">${ICONS.link || ''}<span>Use <b>${esc(clip.number)}</b> from ${clip.link ? 'the link you copied' : 'your clipboard'}</span></button>` : ''}
     <label><span>Tracking number${edit && !edit.number ? ' <span class="opt">optional for saved orders</span>' : ''}</span><input id="pn" ${edit && !edit.number ? '' : 'required'} placeholder="1Z999AA10123456784" spellcheck="false" autocomplete="off" value="${esc(edit ? edit.number || '' : '')}"></label>
     <div class="pd-row"><label>Name<input id="pname" placeholder="New headphones" autocomplete="off" value="${esc(edit ? edit.name || '' : '')}"></label>
@@ -893,7 +904,7 @@ async function parcelsPage(m) {
       <button class="btn sm primary" data-act="open">${p.url ? 'Open order' : 'Track'}</button>
       <div class="pmore"><button class="ib" data-act="edit" title="Edit">${ICONS.tune || ICONS.gear}</button>${p.number ? `<button class="ib" data-act="copy" title="Copy tracking number">${ICONS.link || ''}</button>` : ''}${p.url && p.track ? `<button class="ib" data-act="track" title="Carrier page">${ICONS.globe}</button>` : ''}<button class="ib" data-act="${p.status === 'delivered' ? 'undeliver' : 'deliver'}" title="${p.status === 'delivered' ? 'Not delivered yet' : 'Mark delivered'}">${p.status === 'delivered' ? ICONS.reload : ICONS.check || ICONS.starFill}</button><button class="ib" data-act="del" title="Remove">${ICONS.close}</button></div></div>` }
     $('#plist').innerHTML = list.length ? (act.length ? `<div class="daylabel">On the way  <b>${act.length}</b></div><div class="card list">${act.map(row).join('')}</div>` : (q ? '' : `<div class="empty">Nothing on the way right now.</div>`)) + (done.length ? `<div class="daylabel">Delivered</div><div class="card list">${done.map(row).join('')}</div>` : '') + (q && !f.length ? '<div class="empty">No parcels match that.</div>' : '')
-      : `<div class="empty big"><div class="pc-hero">${ICONS.box}</div>Nothing on the way. ${S.parcelsAuto === true ? 'Orders you place will show up here.' : 'Add a tracking number, or turn on saving orders automatically.'}<div class="ptips"><b>Tips</b><span>Right-click a tracking number on any page and pick Track Parcel.</span><span>Paste a tracking number in the address bar or command bar.</span><span>Lumen knows ${'more than 400'} carriers and finds most of them by the number alone.</span></div></div>`
+      : `<div class="empty big"><div class="pc-hero">${ICONS.box}</div>Nothing on the way. ${S.parcelsAuto === true ? 'Orders you place will show up here.' : 'Add a tracking number, or turn on saving orders automatically.'}<div class="ptips"><b>Tips</b><span>Right-click a tracking number on any page and pick Track Parcel.</span><span>Paste a tracking number in the address bar or command bar.</span><span>Wisp knows ${'more than 400'} carriers and finds most of them by the number alone.</span></div></div>`
   }
   m.innerHTML = `<h2>Parcels</h2><p class="lead">Everything on its way to you. Parcels stay here until they are delivered.</p>
     <div class="toolbar"><button class="btn primary" id="padd">${ICONS.plus} Track a parcel</button><input type="search" id="pq" placeholder="Search parcels"><button class="btn" id="pref">Check all now</button>
@@ -935,7 +946,7 @@ const GET_APPS = [
 ]
 function appsPage(m) {
   if (MAS()) return general(m)   // Mac App Store: no links to apps from outside the store
-  m.innerHTML = `<h2>Get Koi</h2><p class="lead">Koi is its own app, so Lumen stays a lean, fast browser and your Mac runs smoother when it is closed. Download it to keep using it.</p>
+  m.innerHTML = `<h2>Get Koi</h2><p class="lead">Koi is its own app, so Wisp stays a lean, fast browser and your Mac runs smoother when it is closed. Download it to keep using it.</p>
   <div class="card getapps">${GET_APPS.map(a => `<div class="appcard getapp" data-app="${a.id}">
     <div class="apphead"><span class="appicon">${appLogo(a.id)}</span><div class="grow"><div class="appname">${esc(a.name)} <span class="appstate">Separate app</span></div><div class="apptag">${esc(a.tag)}</div></div>
     <a class="btn primary" data-get="${a.id}" href="${a.url}" target="_blank" rel="noopener">Get ${esc(a.name)}</a></div>
@@ -1129,7 +1140,7 @@ function dlRow(d, i) {
     + `<button class="ib" data-a="copylink" title="Copy download link" aria-label="Copy download link">${ICONS.link}</button><button class="ib" data-a="remove" title="Remove from list" aria-label="Remove from list">${ICONS.close}</button></span></div>`
 }
 async function downloadsPage(m) {
-  m.innerHTML = `<h2>Downloads</h2><p class="lead">Your recent downloads, kept when Lumen restarts or updates.</p><div id="dlglance"></div><div class="toolbar dltools"><input type="search" id="dlq" class="lg" placeholder="Search downloads by name or site" aria-label="Search downloads"><button class="btn" id="clr">${ICONS.trash || ''}Clear list</button></div><div id="dlkinds"></div><div id="out"></div>`
+  m.innerHTML = `<h2>Downloads</h2><p class="lead">Your recent downloads, kept when Wisp restarts or updates.</p><div id="dlglance"></div><div class="toolbar dltools"><input type="search" id="dlq" class="lg" placeholder="Search downloads by name or site" aria-label="Search downloads"><button class="btn" id="clr">${ICONS.trash || ''}Clear list</button></div><div id="dlkinds"></div><div id="out"></div>`
   let lastG = '', lastK = '', shape = '', timer = 0, kind = 'all', q = '', list = [], seen = null
   const shown = () => list.filter(d => (kind === 'all' || dlKindOf(d) === kind) && (!q || (d.name + ' ' + hostOf(d.url)).toLowerCase().includes(q)))
   const paint = () => {
@@ -1189,26 +1200,26 @@ async function downloadsPage(m) {
 
 async function about(m) {
   const st = await L.invoke('update', 'state')
-  const desc = s => !s ? '' : s.status === 'checking' ? 'Checking for updates...' : s.status === 'downloading' ? `Downloading update... ${Math.round(s.progress || 0)}%` : s.status === 'ready' ? 'A new Lumen is ready. Restart to finish updating.' : s.status === 'available' ? (s.reason || 'A new Lumen is available.') : s.status === 'uptodate' ? 'Lumen is up to date.' : s.status === 'unpacking' ? 'Unpacking the update...' : s.status === 'installing' ? 'Restarting...' : s.status === 'error' ? 'Could not check for updates. ' + esc(s.error || '') : ''
-  const title = s => !s ? 'Updates' : s.status === 'ready' ? 'Ready to restart' : s.status === 'downloading' || s.status === 'unpacking' ? 'Getting the update' : s.status === 'checking' ? 'Checking' : s.status === 'uptodate' ? 'You have the latest Lumen' : s.status === 'available' ? 'An update is available' : s.status === 'error' ? 'Updates' : 'Updates'
-  m.innerHTML = `<div class="abouthero rise enter" style="--ic:var(--accent)">${heroBack(ICONS.info || '', 'about')}<img class="ahicon" src="lumen://assets/icon-${esc(S.appIcon || 'default')}.png" alt=""><div><h2>Lumen</h2><p class="lead">A fast, private browser with Chrome's engine and a calmer feel.</p>
-    <div class="ahbtns"><button class="btn" id="whatsnew">${ICONS.sparkle}What's new</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Lumen website">${ICONS.globe}getlumen.info</a></div></div></div>
-  ${MAS() ? `<div class="card"><h3>UPDATES</h3>${row('App Store updates', 'This copy of Lumen came from the Mac App Store, which keeps it up to date.', '')}</div>` : `<div class="card"><h3>UPDATES</h3>
+  const desc = s => !s ? '' : s.status === 'checking' ? 'Checking for updates...' : s.status === 'downloading' ? `Downloading update... ${Math.round(s.progress || 0)}%` : s.status === 'ready' ? 'A new Wisp is ready. Restart to finish updating.' : s.status === 'available' ? (s.reason || 'A new Wisp is available.') : s.status === 'uptodate' ? 'Wisp is up to date.' : s.status === 'unpacking' ? 'Unpacking the update...' : s.status === 'installing' ? 'Restarting...' : s.status === 'error' ? 'Could not check for updates. ' + esc(s.error || '') : ''
+  const title = s => !s ? 'Updates' : s.status === 'ready' ? 'Ready to restart' : s.status === 'downloading' || s.status === 'unpacking' ? 'Getting the update' : s.status === 'checking' ? 'Checking' : s.status === 'uptodate' ? 'You have the latest Wisp' : s.status === 'available' ? 'An update is available' : s.status === 'error' ? 'Updates' : 'Updates'
+  m.innerHTML = `<div class="abouthero rise enter" style="--ic:var(--accent)">${heroBack(ICONS.info || '', 'about')}<img class="ahicon" src="${wispIcon(S.appIcon)}" alt=""><div><h2>Wisp</h2><p class="lead">A fast, private browser with Chrome's engine and a calmer feel.</p>
+    <div class="ahbtns"><button class="btn" id="whatsnew">${ICONS.sparkle}What's new</button><a class="btn" href="lumen://settings/general">${ICONS.gear}Settings</a><a class="btn" id="site" href="https://getlumen.info" title="Open the Wisp website">${ICONS.globe}getlumen.info</a></div></div></div>
+  ${MAS() ? `<div class="card"><h3>UPDATES</h3>${row('App Store updates', 'This copy of Wisp came from the Mac App Store, which keeps it up to date.', '')}</div>` : `<div class="card"><h3>UPDATES</h3>
     <div class="row updrow"><span class="updorb" id="udorb"></span><div class="grow"><div class="t" id="udt"></div><div class="d"><span id="ud">${desc(st)}</span></div><div class="bar hidden" id="udbar"><i></i></div></div><div class="updbtns"><button class="btn" id="chk">Check for updates</button><button class="btn primary ${st && st.status === 'ready' ? '' : 'hidden'}" id="rst">${ICONS.reload}Restart</button></div></div>
     ${row('Automatic updates', 'Download updates in the background and install them when you quit.', sw('autoUpdate', S.autoUpdate))}
-    ${row(`What's new in Lumen`, 'The changes in this version, in a short list. Lumen never plays it by itself.', '<button class="btn" id="wnrow">Show</button>')}
-    ${row('Interface refreshes', '<span id="lvd">Small changes to Lumen\'s look and pages arrive within minutes, checked and verified. Windows and pages you have open switch over the moment you are not using them.</span><span class="lvt" id="lvt"></span>', '<span class="pill" id="lvp">Built in</span>')}
+    ${row(`What's new in Wisp`, 'The changes in this version, in a short list. Wisp never plays it by itself.', '<button class="btn" id="wnrow">Show</button>')}
+    ${row('Interface refreshes', '<span id="lvd">Small changes to Wisp\'s look and pages arrive within minutes, checked and verified. Windows and pages you have open switch over the moment you are not using them.</span><span class="lvt" id="lvt"></span>', '<span class="pill" id="lvp">Built in</span>')}
   </div>`}
   <div class="card"><h3>INSIDE LUMEN</h3>
     ${row('Engine', 'Chromium, the same engine as Google Chrome, so every site works the same.', '<span class="pill">Chromium</span>')}
-    <div class="builtins">${[['shield', 'Ad and tracker blocking'], ['key', 'Password manager'], ['lock', 'Encrypted sync'], ['split', 'Split view'], ['book', 'Reader mode'], ['pip', 'Picture in picture'], ['moon', 'Tab sleeping'], ['puzzle', 'Chrome extensions'], ['sparkle', 'Lumen AI'], ['box', 'Parcels'], ['translate', 'Translate']].map(([i, t], n) => `<span style="--ic:${tint(n * 30)}">${ICONS[i] || ''}${t}</span>`).join('')}</div>
+    <div class="builtins">${[['shield', 'Ad and tracker blocking'], ['key', 'Password manager'], ['lock', 'Encrypted sync'], ['split', 'Split view'], ['book', 'Reader mode'], ['pip', 'Picture in picture'], ['moon', 'Tab sleeping'], ['puzzle', 'Chrome extensions'], ['sparkle', 'Wisp AI'], ['box', 'Parcels'], ['translate', 'Translate']].map(([i, t], n) => `<span style="--ic:${tint(n * 30)}">${ICONS[i] || ''}${t}</span>`).join('')}</div>
   </div>`
   watchDots(m.querySelector('.abouthero'))
   bindSettings(m)
   let poll = 0
   const paint = s => {
     const busy = s && /checking|downloading|unpacking|installing/.test(s.status)
-    $('#ud').innerHTML = desc(s) || 'Lumen checks for updates by itself. You can also check now.'; $('#udt').textContent = title(s)
+    $('#ud').innerHTML = desc(s) || 'Wisp checks for updates by itself. You can also check now.'; $('#udt').textContent = title(s)
     const orb = $('#udorb'); orb.className = 'updorb' + (s && s.status === 'uptodate' ? ' ok' : '') + (busy ? ' busy' : '')
     orb.innerHTML = s && s.status === 'uptodate' ? ICONS.check : s && s.status === 'ready' ? ICONS.reload : ICONS.download
     const bar = $('#udbar'); bar.classList.toggle('hidden', !(s && (s.status === 'downloading' || s.status === 'unpacking'))); bar.firstChild.style.width = Math.round(s && s.status === 'unpacking' ? 100 : (s && s.progress) || 0) + '%'
@@ -1227,7 +1238,7 @@ async function about(m) {
     $('#lvp').textContent = i.live ? 'Refreshed' + (when ? ' ' + when : '') : i.on ? 'Built in' : 'Off'
     $('#lvp').classList.toggle('on', !!i.live)
     $('#lvt').textContent = i.on && i.lastCheck ? `Looked ${ago(i.lastCheck)}, and looks again every ${Math.round((i.every || 600000) / 60000)} minutes.` : ''
-    if (!i.on) $('#lvd').textContent = i.live ? 'Automatic updates are off, so Lumen keeps this refresh and does not look for newer ones.' : 'Turn on automatic updates to get small changes to Lumen\'s look and pages between versions.'
+    if (!i.on) $('#lvd').textContent = i.live ? 'Automatic updates are off, so Wisp keeps this refresh and does not look for newer ones.' : 'Turn on automatic updates to get small changes to Wisp\'s look and pages between versions.'
   }
   L.invoke('liveUI').then(paintLive).catch(() => {})
   $('#chk').onclick = async () => { paint({ status: 'checking' }); L.invoke('liveUICheck').then(paintLive).catch(() => {}); paint(await L.invoke('update', 'check')) }
@@ -1277,9 +1288,9 @@ function errorPage() {
   document.title = host || 'Error'
   root.innerHTML = `<div class="err k-${kind}"><div class="errglow"></div><div class="err5">${errHero(ERR_ART[kind], { offline: 'No internet', dns: 'Address not found', cert: 'Certificate problem', slow: 'Timed out', refused: 'Connection refused', other: 'Could not load' }[kind], esc(String(Math.abs(parseInt(code)) || '')), esc(title), esc(text))}<div class="errbody">
     <code>${esc(host || url)}${desc ? '  ·  ' + esc(desc) : ''}</code>
-    ${kind === 'offline' ? '<div class="errwait"><i></i>Lumen will reload the page as soon as you are back online</div>' : ''}
+    ${kind === 'offline' ? '<div class="errwait"><i></i>Wisp will reload the page as soon as you are back online</div>' : ''}
     <div class="erracts">${back ? `<button class="btn ${kind === 'cert' ? 'primary' : ''}" id="eback">${ICONS.back}${kind === 'cert' ? 'Back to safety' : 'Go back'}</button>` : ''}${kind === 'dns' && host ? `<button class="btn" id="esearch">${ICONS.search}Search for ${esc(host.replace(/^www\./, ''))}</button>` : ''}<button class="btn ${kind === 'cert' && back ? '' : 'primary'}" id="retry">${ICONS.reload}Try again</button></div>
-    ${kind === 'cert' ? `<details class="errdetails"><summary>What happened</summary><div>Lumen stopped before loading ${esc(host || 'this site')} because its security certificate could not be checked. The site may be set up wrong, or someone may be pretending to be it. Lumen will not load it for you.${desc ? `<code>${esc(desc)}</code>` : ''}</div></details>` : ''}
+    ${kind === 'cert' ? `<details class="errdetails"><summary>What happened</summary><div>Wisp stopped before loading ${esc(host || 'this site')} because its security certificate could not be checked. The site may be set up wrong, or someone may be pretending to be it. Wisp will not load it for you.${desc ? `<code>${esc(desc)}</code>` : ''}</div></details>` : ''}
     ${errTries(kind)}
   </div></div></div>`
   $('#retry').onclick = () => L.invoke('retry', url)
@@ -1311,6 +1322,12 @@ function crashedPage() {
 let CUR_SECTION = ''
 const HERO_ICON = { Search: 'search', Highlights: 'sparkle', 'Archived tabs': 'layers' }
 let heroSeen = ''
+// the app icon you pick lands with a Jelly spring: a quick squash, then a lively settle (transform only)
+function iconPop(el) {
+  if (!el || !window.Jelly || Jelly.getMode() === 'off') return
+  const sp = new Jelly.Spring(.82, 'jelly', v => { el.style.transform = v >= .999 && v <= 1.001 ? '' : `scale(${v.toFixed(4)})` })
+  sp.to(1)
+}
 function springPop(el, from) {
   // the hero icon lands with a real Jelly spring: scale and a small turn settle together
   if (!window.Jelly || Jelly.getMode() === 'off') return
@@ -1398,7 +1415,7 @@ function segIndicator(g) {
   if (window.ResizeObserver) new ResizeObserver(() => place(false)).observe(g)
 }
 // card titles are written in capitals; 4.1 shows them as big sentence-case titles, names kept as names
-const KEEP_CASE = { LUMEN: 'Lumen', CLAUDE: 'Claude', API: 'API', AI: 'AI', CHROME: 'Chrome', SURGE: 'Surge', KOI: 'Koi' }
+const KEEP_CASE = { LUMEN: 'Lumen', WISP: 'Wisp', CLAUDE: 'Claude', API: 'API', AI: 'AI', CHROME: 'Chrome', SURGE: 'Surge', KOI: 'Koi' }
 function titleCase(h) {
   const t = h.textContent.trim()
   if (!t || t !== t.toUpperCase() || !/[A-Z]{2}/.test(t)) return

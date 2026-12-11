@@ -106,24 +106,12 @@ window.ensureLiquidGlass = () => {
   // only new glass is looked at; sizes are the ResizeObserver's job
   const scan = () => { for (const el of document.querySelectorAll(LIQUID_SEL)) { if (!seen.has(el)) { seen.add(el); ro.observe(el) } } }
   // the light: a specular spot and the bright rim follow the pointer across every glass control
-  let pm = null
-  addEventListener('pointermove', e => { if (!pm) requestAnimationFrame(() => { const ev = pm; pm = null; light(ev) }); pm = e }, { passive: true })
-  const light = e => {
-    const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (!el || !made.get(el)) return
-    const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
-    el.style.setProperty('--lx', (x * 100).toFixed(1) + '%'); el.style.setProperty('--ly', (y * 100).toFixed(1) + '%')
-    const a = Math.atan2(y - .5, x - .5); el.style.setProperty('--hx', (-Math.cos(a) * 1.6).toFixed(2) + 'px'); el.style.setProperty('--hy', (-Math.sin(a) * 1.6).toFixed(2) + 'px')
-  }
+  // (no pointer-following light and no press swell: every frame of those re-ran the lens on the CPU)
   // while a page scrolls its cards keep their glass but pause the lens (it runs on every frame otherwise), and it
   // comes back the moment the page settles
   let st = 0
   addEventListener('scroll', () => { const h = document.documentElement; if (!h.classList.contains('lg-scrolling')) h.classList.add('lg-scrolling'); clearTimeout(st); st = setTimeout(() => h.classList.remove('lg-scrolling'), 140) }, { passive: true, capture: true })
   addEventListener('pointerleave', e => { const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (el) ['--lx', '--ly', '--hx', '--hy'].forEach(k => el.style.removeProperty(k)) }, { passive: true, capture: true })
-  // the touch: a pressed control swells and brightens, then springs back when let go
-  addEventListener('pointerdown', e => { const el = e.target && e.target.closest && e.target.closest(LIQUID_SEL); if (!el || !made.get(el)) return
-    const r = el.getBoundingClientRect(); if (r.width * r.height > 120000) return
-    el.classList.add('lg-press'); const up = () => { el.classList.remove('lg-press'); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true) }
-    addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true) }, { passive: true })
   scan(); let t = 0
   new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 250) }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] })
 }

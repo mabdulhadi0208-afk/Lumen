@@ -1753,15 +1753,20 @@ api.on('update', u => { updateState = u })
 api.on('update-button', setUpdateButton)
 // Liquid Glass, for real: the strip of the page under the toolbar, painted mirrored behind the glass
 api.on('glass-bg', d => {
+  const b = document.body
   let g = document.getElementById('glass-under')
-  if (!d) { if (g) g.remove(); document.body.classList.remove('glassfed', 'gl-bright', 'gl-dim'); return }
+  if (!d) { if (g) g.remove(); b.classList.remove('glassfed', 'gl-bright', 'gl-dim', 'lg-moving'); return }
+  // the page settled: the glass bends again (while it moves the lens rests, so scrolling stays smooth)
+  if (d.settled) { b.classList.remove('lg-moving'); return }
   const sb = document.getElementById('sidebar'); if (!sb) return
   if (!g) { g = document.createElement('div'); g.id = 'glass-under'; g.setAttribute('aria-hidden', 'true'); sb.prepend(g) }
-  g.style.backgroundImage = `url("${d.url}")`
-  g.style.setProperty('--gx', d.x + 'px'); g.style.setProperty('--gw', d.w + 'px'); g.style.setProperty('--gh', d.h + 'px')
-  document.body.classList.add('glassfed')
+  const n = d.cols.length
+  g.style.backgroundImage = `linear-gradient(90deg, ${d.cols.map((c, i) => `${c} ${(i / Math.max(1, n - 1) * 100).toFixed(1)}%`).join(', ')})`
+  g.style.setProperty('--gx', d.x + 'px'); g.style.setProperty('--gw', d.w + 'px')
+  if (b.classList.contains('glassfed')) b.classList.add('lg-moving')
+  b.classList.add('glassfed')
   // the words on the glass adapt to what is under it, with a little hysteresis so they do not flicker
-  const b = document.body, bright = b.classList.contains('gl-bright') ? d.lum > .5 : d.lum > .6
+  const bright = b.classList.contains('gl-bright') ? d.lum > .5 : d.lum > .6
   b.classList.toggle('gl-bright', bright); b.classList.toggle('gl-dim', !bright)
 })
 api.on('fullscreen', f => { fullscreenWindow = f; document.body.classList.toggle('winfs', !!f); queueLayout() })

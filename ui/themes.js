@@ -1,7 +1,7 @@
 // Browser themes. dark = the chrome uses light text. glass = translucent frosted surfaces (drawn solid since 4.5).
 // 4.6: every theme is one calm, deep or soft tone (no more multi-colour washes); Lumen paints it flat.
 window.LUMEN_THEMES = {
-  default: { name: 'Default', bg: '', dark: null },
+  default: { name: 'Wisp', bg: '', dark: null },
   glass: { name: 'Paper', dark: false, glass: true, bg: 'linear-gradient(135deg, #f4f0e8, #ebe5da)' },
   glassdark: { name: 'Ink', dark: true, glass: true, bg: 'linear-gradient(135deg, #12141f, #16150f)' },
   midnight: { name: 'Midnight', dark: true, bg: 'linear-gradient(160deg, #141823, #1a1e2a)' },

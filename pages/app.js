@@ -452,7 +452,7 @@ function paintPreview() {
   a.classList.toggle('dark', chromeDark); a.classList.toggle('side', S.tabLayout === 'side'); a.classList.toggle('compact', !!S.compact)
   a.classList.toggle('no-bm', S.bookmarksBar === false || S.tabLayout === 'side')
   a.style.background = bg
-  const f = $('#apvf'); if (f) f.innerHTML = [S.tabLayout === 'side' ? 'Tabs in the sidebar' : 'Tabs on top', S.compact ? 'Compact' : 'Roomy', (S.browserTheme === 'custom' ? 'Your colors' : (th ? th.name : 'Default')) + ' theme', { jelly: 'Jelly', lively: 'Jelly', calm: 'Calm', off: 'No' }[S.motion || 'jelly'] + ' motion', { system: 'Follows your computer', light: 'Light', dark: 'Dark' }[S.theme || 'system']].map(x => `<span><i></i>${esc(x)}</span>`).join('')
+  const f = $('#apvf'); if (f) f.innerHTML = [S.tabLayout === 'side' ? 'Tabs in the sidebar' : 'Tabs on top', S.compact ? 'Compact' : 'Roomy', (S.browserTheme === 'custom' ? 'Your colors' : (th ? th.name : 'Wisp')) + ' theme', { jelly: 'Jelly', lively: 'Jelly', calm: 'Calm', off: 'No' }[S.motion || 'jelly'] + ' motion', { system: 'Follows your computer', light: 'Light', dark: 'Dark' }[S.theme || 'system']].map(x => `<span><i></i>${esc(x)}</span>`).join('')
 }
 function appearance(m) {
   // Wisp: the twelve icon colours; your own colour is still one click away
@@ -471,7 +471,7 @@ function appearance(m) {
     </div>
   </div>
   <div class="card"><h3>BROWSER THEME</h3>
-    <div class="themes">${Object.entries(LUMEN_THEMES).map(([k, v]) => `<button class="thb ${k === (S.browserTheme || 'default') ? 'on' : ''}" data-th="${k}"><i style="background:${v.bg || 'linear-gradient(135deg, #e9ecf2, #d9dde6)'}"><b class="${v.dark ? 'dk' : ''}"></b></i><span>${v.name}</span></button>`).join('')}
+    <div class="themes">${Object.entries(LUMEN_THEMES).map(([k, v]) => `<button class="thb ${k === (S.browserTheme || 'default') ? 'on' : ''}" data-th="${k}"><i style="background:${v.bg || 'linear-gradient(135deg, color-mix(in srgb, var(--accent) 45%, #0d0a16), var(--accent))'}"><b class="${v.dark ? 'dk' : ''}"></b></i><span>${v.name}</span></button>`).join('')}
       <button class="thb ${S.browserTheme === 'custom' ? 'on' : ''}" data-th="custom"><i id="cprev" style="background:linear-gradient(${(S.themeCustom || {}).angle || 135}deg, ${(S.themeCustom || {}).a || '#5b8cff'}, ${(S.themeCustom || {}).b || '#8a63f2'})"><b></b></i><span>Custom</span></button></div>
     <div class="row" id="customrow" style="${S.browserTheme === 'custom' ? '' : 'display:none'}"><div class="grow"><div class="t">Your colors</div><div class="d">Pick two colors for the gradient.</div></div>
       ${[['ca', (S.themeCustom || {}).a || '#5b8cff', 'First color'], ['cb', (S.themeCustom || {}).b || '#8a63f2', 'Second color']].map(([id, v, t]) => `<label class="cswatch" title="${t}" style="--c:${esc(v)}"><input type="color" id="${id}" value="${esc(v)}" aria-label="${t}"><i></i><span>${esc(v)}</span></label>`).join('')}

@@ -1141,6 +1141,10 @@
     } catch {}
     // Wisp, round two: the plain look moves to your icon's colours too, once (the owner: "THIS IS STILL LUMEN").
     try {
+      if (!H.private && !localStorage.getItem('wispChrome')) {
+        localStorage.setItem('wispChrome', '1')
+        if (S.browserTheme && S.browserTheme !== 'default' && S.browserTheme !== 'custom') { S.browserTheme = 'default'; L.invoke('setSetting', 'browserTheme', 'default') }
+      }
       if (!H.private && !localStorage.getItem('wispNtp2')) {
         localStorage.setItem('wispNtp2', '1')
         if (!S.ntpWallpaper || ['plain', 'theme', 'lake'].includes(S.ntpWallpaper)) { S.ntpWallpaper = 'wisp'; L.invoke('setSetting', 'ntpWallpaper', 'wisp') }

@@ -39,11 +39,11 @@ struct TipJarView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Support Lumen")
+            Text("Support Wisp")
                 .font(Maison.serif(44, relativeTo: .largeTitle))
                 .foregroundStyle(Maison.text)
                 .accessibilityAddTraits(.isHeader)
-            Text("Lumen is free and collects nothing. If it makes your day better, you can leave a tip. It unlocks nothing, it just keeps Lumen going.")
+            Text("Wisp is free and collects nothing. If it makes your day better, you can leave a tip. It unlocks nothing, it just keeps Wisp going.")
                 .font(Maison.ui(17, relativeTo: .body))
                 .foregroundStyle(Maison.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -65,7 +65,7 @@ struct TipJarView: View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(jar.products) { row($0) }
                 if let n = note { noteView(n) }
-                Text("Each tip is a one-time purchase through the App Store. Lumen stays the same for everyone.")
+                Text("Each tip is a one-time purchase through the App Store. Wisp stays the same for everyone.")
                     .font(Maison.ui(13, relativeTo: .footnote))
                     .foregroundStyle(Maison.muted)
                     .padding(.top, 6)
@@ -141,7 +141,7 @@ struct TipJarView: View {
     private var unavailable: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Tips are not available right now.").font(Maison.ui(17, .semibold)).foregroundStyle(Maison.text)
-            Text("The App Store could not be reached. Lumen works just the same either way.")
+            Text("The App Store could not be reached. Wisp works just the same either way.")
                 .font(Maison.ui(14)).foregroundStyle(Maison.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
@@ -172,7 +172,7 @@ struct TipJarView: View {
                 .font(Maison.serif(48, relativeTo: .largeTitle))
                 .foregroundStyle(Maison.text)
                 .accessibilityAddTraits(.isHeader)
-            Text("Your tip keeps Lumen going: calm, private and free for everyone.")
+            Text("Your tip keeps Wisp going: calm, private and free for everyone.")
                 .font(Maison.ui(17))
                 .foregroundStyle(Maison.muted)
                 .fixedSize(horizontal: false, vertical: true)

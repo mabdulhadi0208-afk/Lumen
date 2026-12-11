@@ -284,7 +284,7 @@ struct TabScreen: View {
             if !topBar { bottomChrome }
         }
         .background {
-            if onStart { StartBackdrop(layout: settings.startLayout, wallpaper: settings.wallpaper) }
+            if onStart { StartBackdrop(layout: settings.startLayout, wallpaper: settings.wallpaper, icon: settings.appIcon, appearance: settings.appearance) }
             else { barBG.ignoresSafeArea() }
         }
         .environment(\.colorScheme, onStart ? .dark : scheme)
@@ -533,7 +533,7 @@ struct TabScreen: View {
                 Button { tab.showFind() } label: { Label("Find in Page", systemImage: "text.magnifyingglass") }
                     .disabled(tab.isNewTab)
                 if settings.aiEnabled {
-                    Button { chrome.present(.ai) } label: { Label("Ask Lumen AI", systemImage: "sparkle") }
+                    Button { chrome.present(.ai) } label: { Label("Ask Wisp AI", systemImage: "sparkle") }
                         .disabled(tab.isNewTab)
                 }
             }

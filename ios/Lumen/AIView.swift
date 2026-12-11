@@ -44,7 +44,7 @@ struct AIView: View {
                 composer
             }
             .background(Maison.background.ignoresSafeArea())
-            .navigationTitle("Lumen AI")
+            .navigationTitle("Wisp AI")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -71,7 +71,7 @@ struct AIView: View {
     private var keyNeeded: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Add your API key").font(Maison.ui(16, .semibold)).foregroundStyle(Maison.text)
-            Text("Lumen AI uses your own Anthropic API key, kept in this device's Keychain. Add it in Settings, Lumen AI.")
+            Text("Wisp AI uses your own Anthropic API key, kept in this device's Keychain. Add it in Settings, Wisp AI.")
                 .font(Maison.ui(14)).foregroundStyle(Maison.muted)
             Button { chrome.present(.settings) } label: {
                 Text("Open Settings").font(Maison.ui(15, .semibold)).foregroundStyle(Maison.background)
@@ -130,7 +130,7 @@ struct AIView: View {
 
     private var composer: some View {
         HStack(spacing: 10) {
-            TextField("", text: $question, prompt: Text(general ? "Ask Lumen AI" : "Ask about this page").foregroundStyle(Maison.muted), axis: .vertical)
+            TextField("", text: $question, prompt: Text(general ? "Ask Wisp AI" : "Ask about this page").foregroundStyle(Maison.muted), axis: .vertical)
                 .font(Maison.ui(16))
                 .lineLimit(1...4)
                 .focused($focused)

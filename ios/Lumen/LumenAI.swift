@@ -49,7 +49,7 @@ enum LumenAI {
         case noKey, badKey, http(Int, String), refused
         var errorDescription: String? {
             switch self {
-            case .noKey: return "Add your Anthropic API key in Settings to use Lumen AI."
+            case .noKey: return "Add your Anthropic API key in Settings to use Wisp AI."
             case .badKey: return "Anthropic did not accept the API key. Check it in Settings."
             case .http(let code, let msg): return msg.isEmpty ? "Anthropic answered with error \(code)." : msg
             case .refused: return "Claude declined to answer this one."

@@ -73,7 +73,7 @@ struct NewTabView: View {
                 HStack(spacing: 8) {
                     Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
                     Circle().fill(Maison.accent).frame(width: 4, height: 4)
-                    Text("Lumen")
+                    Text("Wisp")
                 }
                 .font(Maison.ui(13, .medium, relativeTo: .footnote))
                 .foregroundStyle(Maison.paper.opacity(0.6))
@@ -93,7 +93,7 @@ struct NewTabView: View {
             Text("Private browsing")
                 .font(Maison.serif(44, relativeTo: .largeTitle))
                 .foregroundStyle(Maison.paper)
-            Text("Lumen does not remember the pages you visit, your searches or what sites store while you browse privately. Close your private tabs and it is all gone.")
+            Text("Wisp does not remember the pages you visit, your searches or what sites store while you browse privately. Close your private tabs and it is all gone.")
                 .font(Maison.ui(15))
                 .foregroundStyle(Maison.paper.opacity(0.7))
                 .fixedSize(horizontal: false, vertical: true)

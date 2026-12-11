@@ -41,20 +41,22 @@ enum StartLayout: String, CaseIterable, Identifiable {
 }
 
 enum Wallpaper: String, CaseIterable, Identifiable {
-    case lake, city, plain
+    /// `colour` (the default) paints the start page in the chosen Wisp icon's colours (WispGradient).
+    case colour, lake, city, plain
     var id: String { rawValue }
     var name: String {
         switch self {
+        case .colour: return "Icon Colours"
         case .lake: return "Lake at Dusk"
         case .city: return "City at Night"
         case .plain: return "Plain"
         }
     }
-    var image: String? { self == .plain ? nil : "Wallpaper-" + rawValue }
+    var image: String? { self == .plain || self == .colour ? nil : "Wallpaper-" + rawValue }
 }
 
-/// Making Lumen the default browser needs Apple's browser entitlement. Until the build carries it (Info.plist key
-/// LumenDefaultBrowserReady set to YES alongside the entitlement), Lumen shows no default browser prompt anywhere.
+/// Making Wisp the default browser needs Apple's browser entitlement. Until the build carries it (Info.plist key
+/// LumenDefaultBrowserReady set to YES alongside the entitlement), Wisp shows no default browser prompt anywhere.
 enum DefaultBrowser {
     static var ready: Bool { Bundle.main.object(forInfoDictionaryKey: "LumenDefaultBrowserReady") as? Bool ?? false }
 
@@ -105,13 +107,24 @@ extension View {
 struct StartBackdrop: View {
     let layout: StartLayout
     let wallpaper: Wallpaper
+    var icon: WispIcon = .standard
+    var appearance: Appearance = .system
 
     private var usesPhoto: Bool { [.smoked, .centre, .sheet, .clock].contains(layout) }
 
     var body: some View {
         ZStack {
             Color(red: 0.04, green: 0.04, blue: 0.047)
-            if usesPhoto {
+            if usesPhoto && wallpaper == .colour {
+                WispGradient(palette: icon.palette, dark: WispPalette.prefersDark(appearance), style: .vivid)
+                LinearGradient(stops: [.init(color: .black.opacity(0.18), location: 0),
+                                       .init(color: .clear, location: 0.3),
+                                       .init(color: .black.opacity(0.12), location: 0.6),
+                                       .init(color: .black.opacity(0.5), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+            } else if !usesPhoto && wallpaper == .colour {
+                WispGradient(palette: icon.palette, style: .deep)
+            } else if usesPhoto {
                 if let name = wallpaper.image {
                     GeometryReader { g in
                         Image(name).resizable().scaledToFill()
@@ -192,6 +205,19 @@ struct StartPageView: View {
 
     var showDefaultPrompt: Bool { DefaultBrowser.ready && !settings.defaultPromptDone }
 
+    /// The chosen icon's colours: the start page's tints and, with the Icon Colours wallpaper, its background.
+    var palette: WispPalette { settings.appIcon.palette }
+
+    /// The photo slot (the Cards hero, a resume card without a screenshot): the wallpaper, or the icon's gradient.
+    @ViewBuilder
+    private var heroFill: some View {
+        if settings.wallpaper == .colour {
+            WispGradient(palette: palette, dark: WispPalette.prefersDark(settings.appearance), style: .vivid)
+        } else if let w = settings.wallpaper.image ?? Wallpaper.lake.image {
+            Image(w).resizable().scaledToFill()
+        }
+    }
+
     // MARK: Body
 
     var body: some View {
@@ -224,9 +250,9 @@ struct StartPageView: View {
 
     private var brandRow: some View {
         HStack(spacing: 8) {
-            Image("LumenMark").resizable().frame(width: 30, height: 30)
+            Image(settings.appIcon.preview).resizable().frame(width: 30, height: 30)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            Text("Lumen").font(.system(size: 22, weight: .bold)).kerning(-0.4)
+            Text("Wisp").font(.system(size: 22, weight: .bold)).kerning(-0.4)
             Spacer()
             startMenu
         }
@@ -266,11 +292,11 @@ struct StartPageView: View {
         }
     }
 
-    /// The search bar: type to search or go; the sparkle opens Lumen AI.
+    /// The search bar: type to search or go; the sparkle opens Wisp AI.
     private func askBar(height: CGFloat = 58, placeholder: String? = nil, mic: Bool = true) -> some View {
         HStack(spacing: 12) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
-            TextField("", text: $query, prompt: Text(placeholder ?? (settings.aiEnabled ? "Search or ask Lumen AI" : "Search or enter website"))
+            TextField("", text: $query, prompt: Text(placeholder ?? (settings.aiEnabled ? "Search or ask Wisp AI" : "Search or enter website"))
                 .foregroundStyle(.white.opacity(0.7)))
                 .font(.system(size: 16.5, weight: .medium))
                 .foregroundStyle(.white)
@@ -301,7 +327,7 @@ struct StartPageView: View {
                         .background(Color.white, in: Circle())
                 }
                 .buttonStyle(SquishStyle())
-                .accessibilityLabel("Ask Lumen AI")
+                .accessibilityLabel("Ask Wisp AI")
             }
         }
         .padding(.leading, 20)
@@ -353,11 +379,11 @@ struct StartPageView: View {
                 ZStack {
                     Circle().stroke(Color.white.opacity(0.16), lineWidth: 5)
                     Circle().trim(from: 0, to: settings.contentBlocking ? 1 : 0)
-                        .stroke(Color(red: 0.45, green: 0.88, blue: 0.65), style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .stroke(palette.glow, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                     Image(systemName: settings.contentBlocking ? "checkmark.shield.fill" : "shield.slash")
                         .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.45, green: 0.88, blue: 0.65))
+                        .foregroundStyle(palette.glow)
                 }
                 .frame(width: 44, height: 44)
             }
@@ -386,8 +412,8 @@ struct StartPageView: View {
                         Group {
                             if let img = r.image {
                                 Image(uiImage: img).resizable().scaledToFill()
-                            } else if let w = (settings.wallpaper.image ?? Wallpaper.lake.image) {
-                                Image(w).resizable().scaledToFill()
+                            } else {
+                                heroFill
                             }
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -422,10 +448,10 @@ struct StartPageView: View {
     private var defaultRow: some View {
         if showDefaultPrompt {
             HStack(spacing: 12) {
-                Image("LumenMark").resizable().frame(width: 36, height: 36)
+                Image(settings.appIcon.preview).resizable().frame(width: 36, height: 36)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Make Lumen your default").font(.system(size: 14.5, weight: .semibold))
+                    Text("Make Wisp your default").font(.system(size: 14.5, weight: .semibold))
                     Text("Open links from any app here").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.65))
                 }
                 Spacer(minLength: 4)
@@ -502,11 +528,7 @@ struct StartPageView: View {
     private var cardsLayout: some View {
         VStack(alignment: .leading, spacing: 22) {
             ZStack(alignment: .bottomLeading) {
-                Group {
-                    if let w = settings.wallpaper.image ?? Wallpaper.lake.image {
-                        Image(w).resizable().scaledToFill()
-                    }
-                }
+                heroFill
                 .frame(height: 430)
                 .frame(maxWidth: .infinity)
                 .clipped()
@@ -564,7 +586,7 @@ struct StartPageView: View {
         VStack(alignment: .leading, spacing: 14) {
             brandRow
             greeting(size: 44).padding(.top, 2)
-            askBar(placeholder: settings.aiEnabled ? "Ask Lumen AI anything" : "Search or enter website", mic: true)
+            askBar(placeholder: settings.aiEnabled ? "Ask Wisp AI anything" : "Search or enter website", mic: true)
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("Favourites").font(.system(size: 15, weight: .semibold))
@@ -657,7 +679,7 @@ struct StartPageView: View {
                     Image(systemName: "sparkles").font(.system(size: 18, weight: .semibold)).foregroundStyle(Maison.ink)
                         .frame(width: 42, height: 42).background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Ask Lumen AI").font(.system(size: 15, weight: .semibold))
+                        Text("Ask Wisp AI").font(.system(size: 15, weight: .semibold))
                         Text("Ask anything").font(.system(size: 12, weight: .medium)).foregroundStyle(.white.opacity(0.55))
                     }
                     Spacer()
@@ -677,9 +699,9 @@ struct StartPageView: View {
         VStack(spacing: 22) {
             ZStack {
                 HStack(spacing: 8) {
-                    Image("LumenMark").resizable().frame(width: 30, height: 30)
+                    Image(settings.appIcon.preview).resizable().frame(width: 30, height: 30)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    Text("Lumen").font(.system(size: 22, weight: .bold))
+                    Text("Wisp").font(.system(size: 22, weight: .bold))
                         }
                 HStack { Spacer(); startMenu }
             }
@@ -710,7 +732,7 @@ struct StartPageView: View {
     private func chip(_ text: String, dot: Bool = false, run: (() -> Void)? = nil) -> some View {
         Button { run?() } label: {
             HStack(spacing: 6) {
-                if dot { Circle().fill(Color(red: 0.45, green: 0.88, blue: 0.65)).frame(width: 7, height: 7) }
+                if dot { Circle().fill(palette.glow).frame(width: 7, height: 7) }
                 Text(text).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.88))
             }
             .padding(.horizontal, 12).padding(.vertical, 7)
@@ -724,7 +746,7 @@ struct StartPageView: View {
     private var editorialLayout: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 10) {
-                Text("Lumen").font(.system(size: 34, weight: .bold)).kerning(-1.2)
+                Text("Wisp").font(.system(size: 34, weight: .bold)).kerning(-1.2)
                     Spacer()
                 startMenu
             }
@@ -765,7 +787,7 @@ struct StartPageView: View {
                 rule
             }
             HStack(spacing: 8) {
-                Circle().fill(settings.contentBlocking ? Color(red: 0.45, green: 0.88, blue: 0.65) : .gray).frame(width: 8, height: 8)
+                Circle().fill(settings.contentBlocking ? palette.glow : .gray).frame(width: 8, height: 8)
                 Text(settings.contentBlocking ? "Ads and trackers are blocked on every site" : "Ad and tracker blocking is off")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.65))
             }
@@ -785,7 +807,7 @@ struct StartPageView: View {
             Spacer(minLength: 150)
             greeting(size: 44).padding(.horizontal, 24)
             HStack(spacing: 7) {
-                Circle().fill(Color(red: 0.45, green: 0.88, blue: 0.65)).frame(width: 8, height: 8)
+                Circle().fill(palette.glow).frame(width: 8, height: 8)
                 Text(settings.contentBlocking ? "Ads and trackers blocked on every site" : "Ad and tracker blocking is off")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.white.opacity(0.85))
             }
@@ -991,6 +1013,7 @@ struct StartPagePicker: View {
                                 VStack(spacing: 6) {
                                     Group {
                                         if let name = w.image { Image(name).resizable().scaledToFill() }
+                                        else if w == .colour { WispGradient(palette: settings.appIcon.palette, dark: WispPalette.prefersDark(settings.appearance)) }
                                         else { LinearGradient(colors: [Color(white: 0.16), Color(white: 0.04)], startPoint: .top, endPoint: .bottom) }
                                     }
                                     .frame(height: 120).frame(maxWidth: .infinity).clipped()
@@ -1004,7 +1027,7 @@ struct StartPagePicker: View {
                             .accessibilityAddTraits(settings.wallpaper == w ? .isSelected : [])
                         }
                     }
-                    Text("The wallpaper shows on the photo layouts: Cards, Smoked Glass, Centre, Sheet and Clock.")
+                    Text("The wallpaper shows on the photo layouts: Cards, Smoked Glass, Centre, Sheet and Clock. Icon Colours follows the app icon you choose in Settings, App Icon.")
                         .font(Maison.ui(12, relativeTo: .caption)).foregroundStyle(Maison.muted)
                 }
             }

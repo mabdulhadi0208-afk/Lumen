@@ -1,4 +1,9 @@
-# Lumen for iPhone and iPad
+# Wisp for iPhone and iPad
+
+Since 1.3 the iOS app is called Wisp (Home Screen name "Wisp", App Store name "Wisp Browser"). Only the names people
+see changed: the bundle ID, the App Store record, the `Lumen` target, scheme and module, file names, the tip product
+IDs, UserDefaults keys, the Keychain item and the Application Support/Lumen folder all stay as they were, so nobody
+loses data and the store record carries on. The sections for 1.0 to 1.2 below say Lumen, as the app was called then.
 
 A native SwiftUI app with WKWebView. Apple requires every iOS browser to use WebKit, so this is separate from the
 Electron desktop app. Same Maison look: paper and ink, one emerald accent, Instrument Serif and Geist.
@@ -108,6 +113,32 @@ App Store Connect for 1.2:
 - App Privacy stays Data Not Collected: tips are handled by Apple, and the flag never leaves the person's devices
   and iCloud.
 
+## 1.3: Wisp
+
+- The app is Wisp: `CFBundleDisplayName` is Wisp, and every string in the interface says Wisp (Wisp AI, Support
+  Wisp, Make Wisp your default, Files, On My iPhone, Wisp). The Files folder name follows the display name.
+- A new icon, the Wisp W, in twelve colours: Sunset, Teal, Violet (the primary icon, `AppIcon`), Emerald, Rose,
+  Gold, Ocean, Candy, Berry, Lime, Glacier and Graphite (`AppIcon-<Name>`). Each set is a single 1024 px iOS icon
+  with a light image, an iOS 18 dark appearance and a tinted appearance (opaque RGB, no alpha). `project.yml` sets
+  `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS` and lists `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`, so
+  Xcode writes `CFBundleAlternateIcons` into the built Info.plist.
+- Settings, Appearance, App Icon (`AppIconPicker.swift`): a grid of the twelve icons (180 px `IconPreview-<colour>`
+  image sets, light and dark, because app icon sets cannot be loaded as images), the chosen one ringed. It calls
+  `UIApplication.setAlternateIconName` (nil for Violet) and keeps the choice in UserDefaults `appIcon` (default
+  `violet`); if iOS refuses, the choice goes back and a note says so. Opening the screen re-syncs the choice with the
+  icon iOS shows.
+- The start page matches the icon: the new default wallpaper, Icon Colours (`Wallpaper.colour`), paints the photo
+  slot (the Cards hero, Smoked Glass, Centre, Sheet, Clock, and a resume card with no screenshot) with
+  `WispGradient`, a multi-stop gradient with soft blobs and light from the top, in the icon's light or dark palette
+  (the chosen appearance, or the system's when it is Automatic; the page itself always draws white text on dark).
+  The other layouts get a deep wash of the same colours. Dots, rings and the brand mark follow the icon too. Someone
+  who picked Lake at Dusk, City at Night or Plain themselves keeps it. The palette lives in `WispPalette.swift`.
+- `LumenMark` (the asset name is kept) is now the Violet Wisp icon.
+
+App Store Connect for 1.3: rename the iOS app to "Wisp Browser" (App Information, Name. The record "Lumen: Browser"
+also holds the Mac app: check whether the name is shared across both platforms before changing it), and update the subtitle, description, keywords, promotional text and screenshots so
+they say Wisp. The tip products' display text can say Wisp; their product IDs stay `com.getlumen.info.lumen.tip.*`.
+
 ## Owner checklist
 
 1. App Store Connect, Apps, New App: platform iOS, name Lumen, bundle ID `com.getlumen.info.lumen`, SKU `lumen-ios`.
@@ -126,7 +157,7 @@ App Store Connect for 1.2:
 5. TestFlight: wait for processing, answer the export compliance question if asked (the app declares it uses only
    standard HTTPS), add yourself as a tester and try it on an iPhone and an iPad.
 6. Screenshots for the App Store page: 6.9 inch iPhone (1320 x 2868) and 13 inch iPad (2064 x 2752).
-7. App Review notes for a browser, for example: "Lumen is a web browser built on WKWebView. No account is needed.
+7. App Review notes for a browser, for example: "Wisp is a web browser built on WKWebView. No account is needed.
    It collects no data; tabs and settings stay on the device. Camera, microphone and location are only requested
    when a website asks for them."
 8. App Privacy in App Store Connect: Data Not Collected.

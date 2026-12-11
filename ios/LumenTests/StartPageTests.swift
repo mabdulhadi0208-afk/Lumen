@@ -17,6 +17,25 @@ final class StartPageTests: XCTestCase {
         XCTAssertNotNil(UIImage(named: "LumenMark"))
     }
 
+    func testWispIconsPreviewsAndPalettes() {
+        XCTAssertEqual(WispIcon.allCases.count, 12)
+        XCTAssertEqual(WispIcon.standard, .violet)
+        XCTAssertNil(WispIcon.violet.alternateIconName)
+        XCTAssertEqual(WispIcon.sunset.alternateIconName, "AppIcon-Sunset")
+        XCTAssertEqual(Set(WispIcon.allCases.compactMap(\.alternateIconName)).count, 11)
+        for icon in WispIcon.allCases {
+            XCTAssertEqual(WispIcon(rawValue: icon.rawValue), icon)
+            XCTAssertEqual(WispIcon.matching(alternateIconName: icon.alternateIconName), icon)
+            XCTAssertNotNil(UIImage(named: icon.preview), "missing preview for \(icon.rawValue)")
+            let p = icon.palette
+            XCTAssertEqual(p.light.count, 3)
+            XCTAssertEqual(p.dark.count, 3)
+            XCTAssertEqual(p.lightTile.count, 2)
+            XCTAssertEqual(p.darkTile.count, 2)
+        }
+        XCTAssertNil(Wallpaper.colour.image)
+    }
+
     func testDefaultBrowserPromptStaysHiddenUntilEntitled() {
         // The build ships without Apple's browser entitlement, so no default browser prompt may show.
         XCTAssertFalse(DefaultBrowser.ready)

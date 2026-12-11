@@ -38,7 +38,7 @@ struct CommandBarView: View {
                 },
             ], at: 0)
             if settings.aiEnabled {
-                list.insert(Action(title: "Ask Lumen AI About This Page", icon: "sparkle", keys: "") { chrome.present(.ai) }, at: 2)
+                list.insert(Action(title: "Ask Wisp AI About This Page", icon: "sparkle", keys: "") { chrome.present(.ai) }, at: 2)
             }
             if !tab.isPrivate, let u = tab.url {
                 let on = library.isBookmarked(u)
@@ -53,7 +53,7 @@ struct CommandBarView: View {
                 browser.close(tab)
             })
         }
-        list.append(Action(title: "Support Lumen", icon: "heart", keys: "") { chrome.present(.tips) })
+        list.append(Action(title: "Support Wisp", icon: "heart", keys: "") { chrome.present(.tips) })
         list.append(Action(title: "Settings", icon: "gearshape", keys: "Cmd ,") { chrome.present(.settings) })
         return list
     }

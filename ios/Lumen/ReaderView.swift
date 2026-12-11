@@ -53,7 +53,7 @@ struct ReaderView: View {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     if settings.aiEnabled, article != nil {
                         Button { chrome.present(.ai) } label: { Image(systemName: "sparkle") }
-                            .accessibilityLabel("Ask Lumen AI")
+                            .accessibilityLabel("Ask Wisp AI")
                     }
                     Button("Done") { dismiss() }.font(Maison.ui(16, .semibold))
                 }

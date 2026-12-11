@@ -103,13 +103,13 @@ app.whenReady().then(async () => {
 
   if (PHASE === 'nomas') {
     ok(!require('../src/mas'), 'this run is the DMG build')
-    ok(JSON.stringify(await w.ui.webContents.executeJavaScript(`COMMANDS.filter(c => /support|tip/i.test(c.t + ' ' + (c.k || []).join(' '))).map(c => c.t)`)) === '[]', 'Cmd K has no Support Lumen command and nothing about tips')
+    ok(JSON.stringify(await w.ui.webContents.executeJavaScript(`COMMANDS.filter(c => /support|tip/i.test(c.t + ' ' + (c.k || []).join(' '))).map(c => c.t)`)) === '[]', 'Cmd K has no Support Wisp command and nothing about tips')
     await ex(`openCmd('newtab', 'tip'); 1`); await wait(900)
     ok(!(await ex(`[...document.querySelectorAll('#cmd-results .res')].some(r => /support lumen|tip jar/i.test(r.textContent))`)), 'typing tip in the command bar finds no tip jar')
     await ex(`closeCmd(true); 1`); await wait(400)
     for (const s of ['about', 'general', 'ai']) {
       const t = w.createTab('lumen://settings/' + s, { active: true }); await wait(3000)
-      const txt = await t.view.webContents.executeJavaScript(`!!document.querySelector('#support, .tipjar') + '|' + /Support Lumen|tip jar|leave a tip/i.test(document.body.innerText)`)
+      const txt = await t.view.webContents.executeJavaScript(`!!document.querySelector('#support, .tipjar') + '|' + /Support Wisp|tip jar|leave a tip/i.test(document.body.innerText)`)
       ok(txt === 'false|false', `Settings ${s}: no Support Lumen card and no word about tips`)
       if (s === 'about') {
         const r = await t.view.webContents.executeJavaScript(`Promise.all([lumen.invoke('tips'), lumen.invoke('tipBuy', 'small')])`)

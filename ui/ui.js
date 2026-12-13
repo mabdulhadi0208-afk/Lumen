@@ -2512,11 +2512,27 @@ window.__liveBusy = () => {
 const fmtMem = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace(/\.0$/, '') + ' GB' : Math.round(b / 1e6) + ' MB'
 const isDark = () => matchMedia('(prefers-color-scheme: dark)').matches
 // a space's colour paints the window's accent while it is in front ('' = your own accent)
+// a very dark accent (Graphite and the like) made every selected button and switch a black blob in dark mode:
+// in dark mode the accent is lifted to a readable lightness, same hue
+function liftAccent(hex, dark) {
+  if (!dark || !/^#[0-9a-f]{6}$/i.test(hex || '')) return hex
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2
+  if (l >= 0.5) return hex
+  const d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+  let h = 0
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h = (h * 60 + 360) % 360
+  const L = 0.52, S = Math.min(1, s < 0.12 ? s + 0.06 : Math.max(s, 0.55)), c = (1 - Math.abs(2 * L - 1)) * S, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = L - c / 2
+  const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  return '#' + [R, G, B].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')
+}
 function paintAccent() {
-  const a = (S && S.spaceAccent) || settings.accent || '#7c3aed', st = document.documentElement.style
+  const a = liftAccent((S && S.spaceAccent) || settings.accent || '#7c3aed', isDark()), st = document.documentElement.style
   if (st.getPropertyValue('--accent').trim() !== a) st.setProperty('--accent', a)
   document.body.classList.toggle('spacetint', !!(S && S.spaceAccent))
 }
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { try { paintAccent() } catch {} })
 
 // ---- the space switcher: one icon per space (the space's colour), the one in front with its name; hidden until
 // there is more than one space, so nothing changes until you add one

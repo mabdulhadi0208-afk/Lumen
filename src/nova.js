@@ -16,12 +16,27 @@ const NOVA_GLASS = false
 
 const ROOT = path.join(__dirname, '..')
 const PRELOAD = path.join(__dirname, 'preload-nova.js')
+// a very dark accent (Graphite and the like) made every selected button and switch a black blob in dark mode:
+// in dark mode the accent is lifted to a readable lightness, same hue
+function liftAccent(hex, dark) {
+  if (!dark || !/^#[0-9a-f]{6}$/i.test(hex || '')) return hex
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2
+  if (l >= 0.5) return hex
+  const d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+  let h = 0
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h = (h * 60 + 360) % 360
+  const L = 0.52, S = Math.min(1, s < 0.12 ? s + 0.06 : Math.max(s, 0.55)), c = (1 - Math.abs(2 * L - 1)) * S, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = L - c / 2
+  const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  return '#' + [R, G, B].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')
+}
 let CFG = { accent: () => '#5b8cff', motion: () => 'jelly', dark: () => false, sounds: () => false, log: () => {} }
 const NATIVE = () => process.env.LUMEN_NATIVE_MENUS === '1'
 
 function configure(o) { CFG = { ...CFG, ...o } }
 function theme(host) {
-  return { accent: CFG.accent() || '#5b8cff', motion: CFG.motion() || 'jelly', dark: !!CFG.dark(), sounds: !!CFG.sounds(), incognito: !!(host && host.incognito), platform: process.platform }
+  return { accent: liftAccent(CFG.accent() || '#5b8cff', !!CFG.dark()), motion: CFG.motion() || 'jelly', dark: !!CFG.dark(), sounds: !!CFG.sounds(), incognito: !!(host && host.incognito), platform: process.platform }
 }
 
 // ------------------------------------------------------------------ overlay views

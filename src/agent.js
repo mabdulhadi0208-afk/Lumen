@@ -51,14 +51,37 @@ const READ_JS = `(() => {
       lines.push('[' + i + '] ' + kind + ' "' + n + '"' + extra + where)
       if (lines.length >= 220) return
     }
+    // things a person can click that are not real controls: answer cards, tiles, list rows (cursor: pointer, onclick)
+    let n = 0
+    for (const el of root.querySelectorAll('div, span, li, label, td, img, svg, p, section, article')) {
+      if (++n > 4000 || lines.length >= 220) break
+      if (seen.has(el)) continue
+      const pointer = el.onclick || el.hasAttribute('onclick') || el.hasAttribute('ng-click') || el.hasAttribute('data-action') || getComputedStyle(el).cursor === 'pointer'
+      if (!pointer) continue
+      const up = el.parentElement
+      if (up && seen.has(up) && !el.onclick) continue
+      if (up && !up.matches(SEL) && getComputedStyle(up).cursor === 'pointer' && !el.onclick) continue   // the outermost clickable only
+      const r = vis(el); if (!r || r.bottom < -H || r.top > H * 3) continue
+      const nm = name(el); if (!nm) continue
+      seen.add(el)
+      const i = refs.push(el)
+      const where = r.bottom < 0 ? ' [above, scroll up]' : r.top > H ? ' [below, scroll down]' : ''
+      lines.push('[' + i + '] clickable "' + nm + '"' + where)
+    }
     for (const el of root.querySelectorAll('*')) if (el.shadowRoot && lines.length < 220) walk(el.shadowRoot)
+    for (const f of root.querySelectorAll('iframe, frame')) { let d = null; try { d = f.contentDocument } catch {} if (d && d.body && lines.length < 220) walk(d) }
   }
   walk(document)
-  const text = (document.body ? document.body.innerText : '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim()
+  let ftext = ''
+  for (const f of document.querySelectorAll('iframe, frame')) { try { const d = f.contentDocument; if (d && d.body) ftext += '\n' + d.body.innerText } catch {} }
+  const text = ((document.body ? document.body.innerText : '') + ftext).replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim()
   return { url: location.href, title: document.title, scroll: Math.round(scrollY) + ' of ' + Math.max(0, document.scrollingElement.scrollHeight - H), controls: lines.join('\\n'), text: text.slice(0, 5000) }
 })()`
 
-const refRect = n => `(() => { const el = (window.__lumenAgentRefs || [])[${n} - 1]; if (!el || !el.isConnected) return null; el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, tag: el.tagName, file: el.tagName === 'INPUT' && el.type === 'file', pw: el.type === 'password' } })()`
+const POS_FN = `const __pos = el => { const r = el.getBoundingClientRect(); let x = r.left, y = r.top, w = el.ownerDocument.defaultView; while (w && w !== window) { const fe = w.frameElement; if (!fe) break; const fr = fe.getBoundingClientRect(); x += fr.left + fe.clientLeft; y += fr.top + fe.clientTop; w = fe.ownerDocument.defaultView } return { x, y, w: r.width, h: r.height } };`
+// a cheap fingerprint of the page (text, checked states, focus) to tell whether a click did anything
+const SIG_JS = `(() => { const docs = [document]; for (const f of document.querySelectorAll('iframe, frame')) { try { if (f.contentDocument) docs.push(f.contentDocument) } catch {} } let s = location.href; for (const d of docs) { s += '|' + (d.body ? d.body.innerText.length + ':' + d.body.innerHTML.length : 0); for (const e of d.querySelectorAll('[aria-checked=true],[aria-selected=true],[aria-pressed=true],input:checked,.selected,.active,.checked')) s += ',' + (e.id || e.className || e.tagName); s += '|' + (d.activeElement ? d.activeElement.tagName + (d.activeElement.id || '') : '') } return s })()`
+const refRect = n => `(() => { ${POS_FN} const el = (window.__lumenAgentRefs || [])[${n} - 1]; if (!el || !el.isConnected) return null; el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); const r = __pos(el); return { x: r.x + r.w / 2, y: r.y + r.h / 2, w: r.w, h: r.h, tag: el.tagName, file: el.tagName === 'INPUT' && el.type === 'file', pw: el.type === 'password' } })()`
 
 // ---------------------------------------------------------------- the tools Claude can use
 const TOOLS = [
@@ -69,6 +92,7 @@ const TOOLS = [
   { name: 'scroll', description: 'Scroll the page up or down by about a screen.', input_schema: { type: 'object', properties: { direction: { type: 'string', enum: ['up', 'down'] } }, required: ['direction'] } },
   { name: 'go_to', description: 'Open a web address in this tab.', input_schema: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } },
   { name: 'go_back', description: 'Go back to the previous page in this tab.', input_schema: { type: 'object', properties: {}, required: [] } },
+  { name: 'click_at', description: 'Click a point you can see in the last screenshot, by its x and y in that picture (pixels from the top left). Use it when a control is not in the read_page list or clicking it by number did nothing (answer cards, canvases, custom widgets, frames from other sites).', input_schema: { type: 'object', properties: { x: { type: 'number' }, y: { type: 'number' } }, required: ['x', 'y'] } },
   { name: 'screenshot', description: 'See the page as a picture, for things the control list does not show well (images, layout, video players, canvases).', input_schema: { type: 'object', properties: {}, required: [] } },
   { name: 'upload_file', description: 'Put a file from the user\'s computer into a "file upload" control (by its number). Only for a file the user named in their request. The user is asked first.', input_schema: { type: 'object', properties: { ref: { type: 'integer' }, path: { type: 'string', description: 'The file path the user gave, such as ~/Downloads/video.mp4' } }, required: ['ref', 'path'] } },
   { name: 'ask_user', description: 'Ask the user to do something you must not do (sign in, type a password or payment details, solve a CAPTCHA) or to answer a question. Waits for their reply.', input_schema: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'] } },
@@ -82,6 +106,7 @@ Rules you always follow:
 - Before anything that cannot be undone or that other people will see (publishing, posting, sending, buying, paying, deleting, accepting terms, changing account or security settings), call confirm with a one sentence description, and only continue if it is allowed.
 - Never type passwords, one time codes, payment or bank details, and never try to solve CAPTCHAs. Use ask_user so the user does it, then continue.
 - Only upload files the user named in their request.
+- If what you need is not in the read_page list (answer cards, custom widgets, canvases, content from another site in a frame), take a screenshot and use click_at on the spot you see. After a click, check it worked before moving on.
 - If you are stuck after a few tries, say what blocked you and stop rather than guessing.
 - Between steps, write at most one short sentence about what you are doing. When the task is done, give a short summary of what you did. Never use emoji.`
 
@@ -147,20 +172,20 @@ const FX_JS = still => `(() => {
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = '<style>' +
     ':host{all:initial}*{box-sizing:border-box}' +
-    '.edge{position:fixed;inset:0;border-radius:0;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 0 2px rgba(31,107,82,.7),inset 0 0 0 5px rgba(31,107,82,.12)}' +
+    '.edge{position:fixed;inset:0;border-radius:0;opacity:0;transition:opacity .5s;box-shadow:inset 0 0 0 2px rgba(124,58,237,.7),inset 0 0 0 5px rgba(124,58,237,.12)}' +
     '.on .edge{opacity:1}' +
         '.cur{position:fixed;left:0;top:0;width:0;height:0;opacity:0;transition:opacity .3s;will-change:transform}' +
     '.cur.show{opacity:1}' +
     '.cur svg{position:absolute;left:-3px;top:-2px;width:26px;height:26px;overflow:visible}' +
     '.tag{position:absolute;left:20px;top:20px;padding:6px 11px 6px 9px;border-radius:999px;font:500 12px/1 -apple-system,system-ui,sans-serif;color:#f4efe5;white-space:nowrap;letter-spacing:.01em;' +
-    'background:#15130f;box-shadow:inset 0 0 0 1px rgba(244,239,229,.18),0 10px 24px -12px rgba(21,19,15,.5);display:flex;align-items:center;gap:7px}' +
-    '.tag i{width:6px;height:6px;border-radius:50%;background:#5fae8f;box-shadow:none}' +
+    'background:#5b2bc4;box-shadow:inset 0 0 0 1px rgba(244,239,229,.18),0 10px 24px -12px rgba(21,19,15,.5);display:flex;align-items:center;gap:7px}' +
+    '.tag i{width:6px;height:6px;border-radius:50%;background:#c4b5fd;box-shadow:none}' +
     '.on:not(.still) .tag i{animation:dot 1s ease-in-out 6 alternate}@keyframes dot{to{opacity:.35}}' +
-    '.ring{position:fixed;border-radius:12px;pointer-events:none;box-shadow:0 0 0 2px rgba(31,107,82,.9),0 0 0 6px rgba(31,107,82,.16);transition:opacity .35s}' +
-    '.rip{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(31,107,82,.9);box-shadow:0 0 0 4px rgba(31,107,82,.14)}' +
+    '.ring{position:fixed;border-radius:12px;pointer-events:none;box-shadow:0 0 0 2px rgba(124,58,237,.9),0 0 0 6px rgba(124,58,237,.16);transition:opacity .35s}' +
+    '.rip{position:fixed;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(124,58,237,.9);box-shadow:0 0 0 4px rgba(124,58,237,.14)}' +
     '</style><div class="w"><div class="edge"></div><div class="cur"><svg viewBox="0 0 24 24"><defs><filter id="g" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
-    '<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#15130f"/><stop offset="1" stop-color="#15130f"/></linearGradient></defs>' +
-    '<path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="#15130f" opacity=".22" filter="url(#g)"/><path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="url(#c)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
+    '<linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b2bc4"/><stop offset="1" stop-color="#5b2bc4"/></linearGradient></defs>' +
+    '<path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="#5b2bc4" opacity=".22" filter="url(#g)"/><path d="M4 2.5l15 7.7-6.6 1.7-3.3 6.4z" fill="url(#c)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>' +
     '<span class="tag"><i></i><b></b></span></div></div>'
   ;(document.body || document.documentElement).appendChild(host)
   const w = root.querySelector('.w'), cur = root.querySelector('.cur'), tag = root.querySelector('.tag b')
@@ -209,7 +234,7 @@ async function fx(r, wc, call) {
   if (!wc || wc.isDestroyed()) return
   try { await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: FX_JS(r.still) + `;(window.__lumenAgentFX && window.__lumenAgentFX.${call})` }]) } catch {}
 }
-const elRect = ref => `(() => { const el = (window.__lumenAgentRefs || [])[${ref | 0} - 1]; if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } })()`
+const elRect = ref => `(() => { ${POS_FN} const el = (window.__lumenAgentRefs || [])[${ref | 0} - 1]; if (!el) return null; return __pos(el) })()`
 
 async function runTool(r, name, input) {
   const t = r.w.tabs.get(r.tabId)
@@ -226,12 +251,21 @@ async function runTool(r, name, input) {
       const b = await iso(refRect(input.ref | 0))
       if (!b) throw new Error(`Control ${input.ref} is gone. Read the page again.`)
       await wait(120)
-      const b2 = await iso(`(() => { const el = (window.__lumenAgentRefs || [])[${input.ref | 0} - 1]; if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`) || b
+      const b2 = await iso(`(() => { ${POS_FN} const el = (window.__lumenAgentRefs || [])[${input.ref | 0} - 1]; if (!el) return null; const r = __pos(el); return { x: r.x + r.w / 2, y: r.y + r.h / 2 } })()`) || b
       await fx(r, wc, `point(${b2.x}, ${b2.y}, 'Clicking', ${JSON.stringify(await iso(elRect(input.ref)).catch(() => null))})`)
       if (!r.still) await wait(380)   // let the cursor arrive before the click lands
       await fx(r, wc, `tap(${b2.x}, ${b2.y})`)
+      const before = await iso(SIG_JS).catch(() => '')
       await clickAt(wc, b2.x, b2.y)
       await settle(wc)
+      const after = await iso(SIG_JS).catch(() => '')
+      if (before && before === after) {
+        // nothing changed: the page may listen to pointer events on the element itself (or something covered it)
+        await iso(`(() => { const el = (window.__lumenAgentRefs || [])[${input.ref | 0} - 1]; if (!el) return false; const o = { bubbles: true, cancelable: true, composed: true, view: el.ownerDocument.defaultView, button: 0 }; const P = el.ownerDocument.defaultView.PointerEvent || PointerEvent; el.dispatchEvent(new P('pointerdown', { ...o, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mousedown', o)); el.dispatchEvent(new P('pointerup', { ...o, pointerType: 'mouse', isPrimary: true })); el.dispatchEvent(new MouseEvent('mouseup', o)); el.click(); return true })()`).catch(() => {})
+        await settle(wc)
+        const again = await iso(SIG_JS).catch(() => '')
+        return again === after ? 'Clicked, but the page did not visibly change. Take a screenshot to check, and if needed use click_at on the spot you see.' : 'Clicked.'
+      }
       return 'Clicked.'
     }
     case 'type': {
@@ -263,9 +297,24 @@ async function runTool(r, name, input) {
       return 'Opened ' + wc.getURL()
     }
     case 'go_back': if (wc.navigationHistory ? wc.navigationHistory.canGoBack() : wc.canGoBack()) { wc.navigationHistory ? wc.navigationHistory.goBack() : wc.goBack(); await settle(wc, 1200); return 'Went back.' } return 'There is no page to go back to.'
+    case 'click_at': {
+      const sc = r.shotScale || 1
+      const x = Math.max(0, Number(input.x) * sc), y = Math.max(0, Number(input.y) * sc)
+      await fx(r, wc, `point(${x}, ${y}, 'Clicking', null)`)
+      if (!r.still) await wait(380)
+      await fx(r, wc, `tap(${x}, ${y})`)
+      const before = await iso(SIG_JS).catch(() => '')
+      await clickAt(wc, x, y)
+      await settle(wc)
+      const after = await iso(SIG_JS).catch(() => '')
+      return before && before === after ? 'Clicked at that spot, but the page did not visibly change. Take a screenshot to check.' : 'Clicked at that spot.'
+    }
     case 'screenshot': {
       const img = await wc.capturePage()
-      const small = img.getSize().width > 1280 ? img.resize({ width: 1280, quality: 'good' }) : img
+      const vw = await iso('innerWidth').catch(() => 0) || img.getSize().width
+      const target = Math.min(1280, vw)
+      const small = img.getSize().width !== target ? img.resize({ width: target, quality: 'good' }) : img
+      r.shotScale = vw / small.getSize().width
       return [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: small.toJPEG(70).toString('base64') } }]
     }
     case 'upload_file': {
@@ -298,7 +347,7 @@ function ask(r, q) {
 function reply(id, qid, a) { const r = runs.get(id); const f = r && r.waits.get(qid); if (f) { r.waits.delete(qid); f(a || {}) } }
 
 const LABEL = {
-  read_page: () => 'Reading the page', click: () => 'Clicking', type: i => 'Typing "' + String(i.text || '').slice(0, 40) + '"', press_key: i => 'Pressing ' + i.key,
+  read_page: () => 'Reading the page', click: () => 'Clicking', click_at: () => 'Clicking on the page', type: i => 'Typing "' + String(i.text || '').slice(0, 40) + '"', press_key: i => 'Pressing ' + i.key,
   scroll: i => 'Scrolling ' + i.direction, go_to: i => 'Opening ' + String(i.url || '').replace(/^https?:\/\//, '').slice(0, 50), go_back: () => 'Going back', screenshot: () => 'Looking at the page',
   upload_file: i => 'Uploading ' + path.basename(String(i.path || '')), ask_user: () => 'Waiting for you', confirm: () => 'Asking before going ahead',
 }

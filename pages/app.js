@@ -97,8 +97,23 @@ let S = {}, ENGINES = {}, VERSION = '', PLATFORM = ''
 const page = location.host
 let sub = location.pathname.replace(/^\/+|\/+$/g, '')
 
+// a very dark accent (Graphite and the like) made every selected button and switch a black blob in dark mode:
+// in dark mode the accent is lifted to a readable lightness, same hue
+function liftAccent(hex, dark) {
+  if (!dark || !/^#[0-9a-f]{6}$/i.test(hex || '')) return hex
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2
+  if (l >= 0.5) return hex
+  const d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+  let h = 0
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h = (h * 60 + 360) % 360
+  const L = 0.52, S = Math.min(1, s < 0.12 ? s + 0.06 : Math.max(s, 0.55)), c = (1 - Math.abs(2 * L - 1)) * S, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = L - c / 2
+  const [R, G, B] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  return '#' + [R, G, B].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('')
+}
 function applyLook(s) {
-  document.documentElement.style.setProperty('--accent', s.accent || WISP_ACCENT[s.appIcon] || WISP_ACCENT.violet)
+  document.documentElement.style.setProperty('--accent', liftAccent(s.accent || WISP_ACCENT[s.appIcon] || WISP_ACCENT.violet, matchMedia('(prefers-color-scheme: dark)').matches && !document.documentElement.classList.contains('light')))
   document.body.dataset.motion = s.motion
   document.documentElement.classList.toggle('liquid', s.browserTheme === 'liquid')
   if (s.browserTheme === 'liquid' && window.ensureLiquidGlass) ensureLiquidGlass()

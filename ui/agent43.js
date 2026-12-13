@@ -106,7 +106,7 @@ api.on('agent', ev => {
   const m = agents.get(ev.id); if (!m) return
   if (ev.thinking) { agThinking(m, true); return }
   agThinking(m, false)
-  if (ev.say) { const li = document.createElement('li'); li.className = 'ag-say'; li.textContent = ev.say; agAdd(m, li); return }
+  if (ev.say) { const li = document.createElement('li'); li.className = 'ag-say'; try { if (typeof mdRender === 'function') mdRender(li, ev.say, {}, false); else li.textContent = ev.say } catch { li.textContent = ev.say } agAdd(m, li); return }
   if (ev.step) {
     let li = m.steps.get(ev.step.n)
     if (!li) {

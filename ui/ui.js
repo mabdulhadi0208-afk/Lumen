@@ -799,7 +799,7 @@ function looksLikeURL(q) {
   return /^(https?|file|lumen|about):/i.test(q) || /^localhost(:\d+)?/.test(q) || (!/\s/.test(q) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(q))
 }
 
-async function openCmd(mode, prefill) {
+async function openCmd(mode = 'newtab', prefill) {
   if (overlayOpen === 'pop') closePopover(true)
   cmdMode = mode
   if (prefill === undefined && mode === 'location') { const u = S.url || ''; prefill = u.startsWith('lumen://newtab') ? '' : u }
@@ -1223,7 +1223,7 @@ function openPopover(html, anchor, { above = false, wide = false, mini = false, 
   dlQuiet = quiet
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
-  pop.classList.toggle('wide', wide); pop.classList.remove('sheet', 'clipz'); pop.classList.toggle('mini', mini)
+  pop.classList.toggle('wide', wide); pop.classList.remove('sheet', 'clipz', 'wn'); pop.classList.toggle('mini', mini)
   // a hidden anchor (Downloads before the first download) measures as nothing: open from the More button instead
   let r = anchor.getBoundingClientRect()
   if (!r.width && !r.height) { const m = $('#btn-menu'); if (m) r = m.getBoundingClientRect() }
@@ -1241,7 +1241,7 @@ function openPopover(html, anchor, { above = false, wide = false, mini = false, 
   pop.style.top = (above ? Math.max(8, r.top - h - 8) : r.bottom + 8) + 'px'
   pop.style.transformOrigin = above ? '20px 100%' : '20px 0'
   if (quiet) { overlayOpen = 'pop'; overlay.classList.add('show'); api.do('overlay', true, true) } else showOverlay('pop')
-  scrimS.to(quiet ? 0.12 : 0.35)
+  scrimS.to(0)   // a popover is not modal: the page beside it stays as it is (no wash or dim; a click outside still closes it)
   popG.set({ s: 0.88, o: 0, y: above ? 12 : -12 }).to({ s: 1, o: 1, y: 0 })
   glassUnder(pop)
   novaStagger(pop.querySelectorAll(':scope > h3, :scope > .sub, :scope > .chero, :scope > .mm-head, :scope > .mm-update, :scope > .mm-tiles > .mm-tile, :scope > .mm-zoom, :scope > .mm-card, :scope > .item'), { step: 40, max: 12, y: above ? -6 : 6 })
@@ -1364,17 +1364,17 @@ function openShortcuts() {
   ]
   // every key is its own keycap; gestures (clicks, swipes) get one soft chip
   const keys = k => /click|finger/i.test(k) ? `<kbd class="gesture">${esc(k)}</kbd>` : /^Shift\s+[<>]/.test(k) ? `<span class="keys">${k.split(/\s+/).filter(Boolean).map(x => `<kbd>${esc(x)}</kbd>`).join('')}</span>` : LKeys.caps(k)
-  const gi = { Tabs: 'tabs', Navigate: 'arrowRight', Page: 'file', Lumen: 'sparkle' }
+  const gi = { Tabs: 'tabs', Navigate: 'arrowRight', Page: 'file', Wisp: 'sparkle' }
   const html = `<div class="sc-head chero">${heroBits('keyboard')}<span class="sc-orb">${ICONS.keyboard}</span><div class="grow"><b>Keyboard shortcuts</b><div class="sc-sub">Everything Wisp does, one keystroke away. Press ${K.cmd} / any time.</div></div><button class="ib sm" data-sc="close" title="Close">${ICONS.close}</button></div><label class="sc-find">${ICONS.search}<input id="scq" type="text" placeholder="Search shortcuts, like tab, find or split" autocomplete="off" spellcheck="false" aria-label="Search shortcuts"><kbd>Esc</kbd></label><div class="sc-grid">${groups.map(([g, rows]) => `<div class="sc-sec"><div class="mm-label sc-label"><span class="sc-gi">${ICONS[gi[g]]}</span>${g}</div>${rows.map(([l, k]) => `<div class="sc-row" data-find="${esc((g + ' ' + l + ' ' + k).toLowerCase())}"><span>${esc(l)}</span>${keys(k)}</div>`).join('')}</div>`).join('')}</div><div class="sc-none">No shortcut matches<small>Try a word like tab, find, split or reader</small></div>`
   if (overlayOpen === 'cmd') closeCmd(true)
   pop.innerHTML = html
-  pop.classList.add('wide', 'sheet'); pop.classList.remove('mini', 'sc-empty')
+  pop.classList.add('wide', 'sheet'); pop.classList.remove('mini', 'sc-empty', 'clipz', 'wn')
   pop.style.maxHeight = ''; pop.style.overflowY = ''   // a menu opened before may have left a height limit
   overlay.classList.add('show'); pop.classList.add('show')
   pop.style.left = Math.max(8, (innerWidth - pop.offsetWidth) / 2) + 'px'
   pop.style.top = Math.max(20, (innerHeight - pop.offsetHeight) / 2.4) + 'px'
   pop.style.transformOrigin = '50% 30%'
-  showOverlay('pop'); scrimS.to(0.4)
+  showOverlay('pop'); scrimS.to(0)
   popG.set({ s: 0.9, o: 0, y: 10 }).to({ s: 1, o: 1, y: 0 })
   novaStagger(pop.querySelectorAll('.sc-sec'), { step: 50, y: 8 })
   if (window.LumenGlide) LumenGlide.track(pop.querySelector('.sc-grid'), '.sc-row', { cls: 'sc' })   // 4.6.2: the selection glides
@@ -1908,7 +1908,7 @@ function openWhatsNew() {
   pop.style.left = Math.max(8, (innerWidth - pop.offsetWidth) / 2) + 'px'
   pop.style.top = Math.max(20, (innerHeight - pop.offsetHeight) / 2.4) + 'px'
   pop.style.transformOrigin = '50% 30%'
-  showOverlay('pop'); scrimS.to(0.35)
+  showOverlay('pop'); scrimS.to(0)
   popG.set({ s: 0.94, o: 0, y: 8 }).to({ s: 1, o: 1, y: 0 })
   novaStagger(pop.querySelectorAll('.wn-row'), { step: 45, y: 6 })
   glassUnder(pop)

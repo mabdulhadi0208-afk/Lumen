@@ -109,6 +109,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
   background: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .35)); box-shadow: inset 0 -1px 0 var(--line), inset 0 0 0 1px var(--line), 0 1px 2px rgba(14, 18, 40, .06); }
 .dark .row kbd { background: linear-gradient(180deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .04)); }
 .row .chev { margin-left: 12px; color: var(--fg3); display: grid; transition: transform .3s cubic-bezier(.3, 1.5, .5, 1), color .14s; }
+.row .chev svg { width: 13px; height: 13px; }   /* the submenu chevron had no size and drew at 0 x 0 */
 .row.on { color: var(--fg); }
 .row.on .ic { color: var(--accent); transform: scale(1.08); }
 .dark .row.on .ic { color: color-mix(in srgb, var(--accent) 50%, #fff); }
@@ -419,12 +420,13 @@ const RULES = [
   [/^undo$/i, 'undo'], [/^redo$/i, 'redo'], [/^select all/i, 'selectAll'], [/new private window|private window/i, 'mask'], [/new window|move to new window/i, 'window'],
   [/split view/i, 'split'], [/peek/i, 'eye'], [/open link in new tab|new tab|duplicate/i, 'tab'], [/lens/i, 'lens'], [/image in new tab/i, 'image'],
   [/save .*as|save image/i, 'download'], [/copy image address|copy link|copy all tab links|link to highlight/i, 'link'], [/markdown/i, 'markdown'], [/qr code|phone/i, 'qr'],
-  [/^search /i, 'search'], [/lumen ai/i, 'sparkle'], [/translate/i, 'translate'], [/reader/i, 'book'], [/screenshot/i, 'camera'], [/print/i, 'printer'],
-  [/page source/i, 'code'], [/^inspect/i, 'inspect'], [/ad blocker/i, 'shield'], [/highlight color|^color$/i, 'palette'], [/^highlight$/i, 'marker'], [/remove highlight|close group/i, 'trash'],
+  [/^search /i, 'search'], [/lumen ai|wisp ai/i, 'sparkle'], [/translate/i, 'translate'], [/reader/i, 'book'], [/screenshot/i, 'camera'], [/print/i, 'printer'],
+  [/page source/i, 'code'], [/^inspect/i, 'inspect'], [/ad blocker/i, 'shield'], [/highlight color|^colou?r$/i, 'palette'], [/^highlight$/i, 'marker'], [/remove highlight|close group/i, 'trash'],
   [/strong password|passwords/i, 'key'], [/dictionary/i, 'dict'], [/^pin$|^unpin$/i, 'pin'], [/^mute|mute other/i, 'muted'], [/^unmute/i, 'speaker'], [/sleep/i, 'sleep'],
   [/bookmark/i, 'star'], [/^close tabs|^close other|^close tab/i, 'close'], [/new group|move to group|in group/i, 'folder'], [/remove from group|^ungroup/i, 'ungroup'],
   [/history/i, 'clock'], [/downloads/i, 'download'], [/extensions/i, 'puzzle'], [/settings/i, 'gear'], [/find in page/i, 'find'], [/picture in picture/i, 'pip'],
-  [/track parcel/i, 'box'], [/new tab page/i, 'layers'], [/^expand$|^collapse$/i, 'collapse'], [/^rename$/i, 'rename'],
+  [/track parcel/i, 'box'], [/new tab page/i, 'layers'], [/^expand$|^collapse$/i, 'collapse'], [/^rename/i, 'rename'],
+  [/^move to space|^new space/i, 'layers'], [/^delete space/i, 'trash'], [/^move left$/i, 'back'], [/^move right$/i, 'forward'],
 ]
 const SWATCH = { yellow: '#f5c53b', green: '#34c77b', blue: '#4c8dff', pink: '#ff5fa8', purple: '#9b6bff', orange: '#ff9a3c', teal: '#2ec4c4', gray: '#8a90a2', red: '#ff5a5f' }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])

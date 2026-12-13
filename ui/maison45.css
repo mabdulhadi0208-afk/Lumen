@@ -280,6 +280,7 @@ body.toplayout #plusdock > .newtab { border-radius: 999px !important; }
 /* ------------------------------------------------------------- toast and tooltips */
 #toast { border-radius: 999px !important; color: var(--m-fg) !important; font: 400 13px var(--font) !important; }
 #toast .t-orb { background: var(--m-solid) !important; color: var(--m-on-solid) !important; box-shadow: none !important; }
+.find-ic { background: var(--m-solid) !important; color: var(--m-on-solid) !important; }   /* the find bar's orb: in dark its white glass sat on a paper tile and the icon vanished */
 #toast .t-orb::before, #toast .t-orb::after { display: none !important; }
 #toast .t-time { background: var(--m-fg) !important; opacity: .35; }
 #tip { background: var(--m-solid) !important; color: var(--m-on-solid) !important; box-shadow: none !important; backdrop-filter: none !important; font: 400 11.5px var(--font) !important; }

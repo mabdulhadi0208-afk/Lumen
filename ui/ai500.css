@@ -1,0 +1,571 @@
+/* =====================================================================
+   Wisp AI (ai500): the AI sheet. Loaded last, over ai41.css, agent43.css and the Maison layers, so its rules carry
+   the ids and !important where an older layer set the same thing.
+   A floating sheet with a rounded 22px edge, a 1px accent rim and a soft shadow, over a low mesh of your colour (the
+   accent and two neighbours of its hue, so it stays one colour family). A hero with your app icon, conversation as
+   flowing type (no boxes for answers), your questions as accent pills, sources as a row of cards, a floating glass
+   composer with the context chips, the model and a send button that turns into stop.
+   Motion: Jelly springs from ai41.js on transform and opacity; the only loops (the icon's glow, the Thinking sweep,
+   the dots) run while Claude is answering and stop the moment it is done. No emoji, no pure black.
+   ===================================================================== */
+html body #aipanel {
+  --a5-a1: oklch(from var(--accent) calc(l + .06) c calc(h - 22));
+  --a5-a3: oklch(from var(--accent) calc(l + .1) calc(c * .9) calc(h + 22));
+  --a5-sheet: color-mix(in srgb, var(--accent) 5%, #fdfcff);
+  --a5-ink: color-mix(in srgb, var(--accent) 16%, #17131f);
+  --a5-ink2: color-mix(in srgb, var(--accent) 22%, #4b4658);
+  --a5-ink3: color-mix(in srgb, var(--accent) 24%, #625d70);
+  --a5-line: color-mix(in srgb, var(--accent) 16%, rgba(30, 20, 60, .1));
+  --a5-card: color-mix(in srgb, var(--accent) 4%, #ffffff);
+  --a5-soft: color-mix(in srgb, var(--accent) 10%, #fbfaff);
+  --a5-deep: color-mix(in srgb, var(--accent) 62%, #1c1b23);
+  --a5-pill: linear-gradient(135deg, color-mix(in srgb, var(--accent) 80%, #1d1c24), color-mix(in srgb, var(--a5-a1) 72%, #1a1920));
+  --a5-code: color-mix(in srgb, var(--accent) 22%, #15121f);
+  --a5-glow: color-mix(in srgb, var(--accent) 55%, transparent);
+  --a5-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), 0 24px 60px -22px color-mix(in srgb, var(--accent) 45%, rgba(20, 12, 40, .5)), 0 6px 18px -10px rgba(20, 12, 40, .25);
+  right: 12px !important; border-radius: 22px !important; padding: 0 !important; color: var(--a5-ink);
+  background: var(--a5-sheet) !important; background-image: none !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  box-shadow: var(--a5-shadow) !important; isolation: isolate;
+  font-family: "Geist", var(--font);
+}
+@media (prefers-color-scheme: dark) {
+  html body:not(.chrome-light) #aipanel {
+    --a5-a1: oklch(from var(--accent) calc(l - .02) c calc(h - 22));
+    --a5-a3: oklch(from var(--accent) calc(l + .02) calc(c * .9) calc(h + 22));
+    --a5-sheet: color-mix(in srgb, var(--accent) 11%, #110f18);
+    --a5-ink: color-mix(in srgb, var(--accent) 7%, #f5f2fc);
+    --a5-ink2: color-mix(in srgb, var(--accent) 14%, #cfc9dc);
+    --a5-ink3: color-mix(in srgb, var(--accent) 18%, #aaa3ba);
+    --a5-line: color-mix(in srgb, var(--accent) 24%, rgba(255, 255, 255, .1));
+    --a5-card: color-mix(in srgb, var(--accent) 12%, #1a1724);
+    --a5-soft: color-mix(in srgb, var(--accent) 16%, #1b1826);
+    --a5-deep: color-mix(in srgb, var(--accent) 55%, #26252e);
+    --a5-pill: linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, #1d1c24), color-mix(in srgb, var(--a5-a1) 62%, #19181f));
+    --a5-code: color-mix(in srgb, var(--accent) 16%, #0f0d16);
+    --a5-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent), 0 28px 60px -20px rgba(0, 0, 0, .7), 0 0 50px -24px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+}
+html body #aipanel::before { display: none !important; }
+/* the mesh: your colour, low, with a soft light from the top */
+#aipanel .a5-mesh { position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background:
+    radial-gradient(70% 34% at 12% 0%, color-mix(in srgb, var(--a5-a1) 30%, transparent), transparent 70%),
+    radial-gradient(60% 30% at 100% 6%, color-mix(in srgb, var(--a5-a3) 26%, transparent), transparent 72%),
+    radial-gradient(80% 40% at 50% 104%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 22%); }
+@media (prefers-color-scheme: dark) {
+  body:not(.chrome-light) #aipanel .a5-mesh { background:
+    radial-gradient(70% 34% at 12% 0%, color-mix(in srgb, var(--a5-a1) 34%, transparent), transparent 70%),
+    radial-gradient(60% 30% at 100% 6%, color-mix(in srgb, var(--a5-a3) 24%, transparent), transparent 72%),
+    radial-gradient(80% 40% at 50% 104%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 70%); }
+}
+
+/* ---------------------------------------------------------------- the hero */
+html body #aipanel .a5-head { position: relative; flex: none; padding: 16px 14px 12px 16px !important; margin: 0 !important; border-radius: 0 !important;
+  background: none !important; background-image: none !important; box-shadow: none !important; color: var(--a5-ink) !important; overflow: visible; }
+#aipanel .a5-head .a4-top { display: flex; align-items: center; gap: 13px; }
+#aipanel .a5-mark { position: relative; flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; }
+#aipanel .a5-mark img { width: 100%; height: 100%; display: block; border-radius: 26%; box-shadow: 0 1px 2px rgba(20, 10, 40, .18); }
+#aipanel .a5-mark.hero { width: 52px; height: 52px; }
+#aipanel .a5-mark.hero img { border-radius: 24%; box-shadow: 0 10px 22px -10px var(--a5-glow), 0 2px 5px rgba(20, 10, 40, .18); }
+#aipanel .a5-mark.big { width: 64px; height: 64px; margin: 0 auto 16px; }
+#aipanel .a5-mark.xl { width: 60px; height: 60px; margin: 0 auto 14px; }
+#aipanel .a5-mark.xl img { border-radius: 24%; box-shadow: 0 16px 34px -14px var(--a5-glow), 0 2px 6px rgba(20, 10, 40, .16); }
+/* the glow ring breathes only while Claude answers */
+#aipanel .a5-ring { position: absolute; inset: -7px; border-radius: 32%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 50%, transparent), transparent);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); transform: scale(.9); transition: opacity .4s, transform .5s cubic-bezier(.3, 1.4, .5, 1); }
+#aipanel.busy .a5-ring { opacity: 1; transform: scale(1); animation: a5breathe 1.8s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes a5breathe { 0%, 100% { opacity: .55; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.08); } }
+#aipanel .a5-name { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#aipanel .a5-name-row { display: flex; align-items: center; gap: 8px; }
+#aipanel .a5-brand { font: 400 29px/1 "Instrument Serif", var(--display) !important; letter-spacing: -.01em; color: var(--a5-ink); white-space: nowrap; }
+html body #aipanel .a5-head .a4-eye { all: unset; display: inline-flex; }
+html body #aipanel #ai-tier { font: 600 10.5px/1 "Geist", var(--font) !important; letter-spacing: .02em !important; padding: 4px 8px !important; border-radius: 999px !important;
+  color: color-mix(in srgb, var(--accent) 70%, var(--a5-ink)) !important; background: color-mix(in srgb, var(--accent) 12%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent) !important; text-transform: none !important; }
+#aipanel .a5-sub { display: flex; align-items: center; min-width: 0; font: 500 12px/1.2 "Geist", var(--font); color: var(--a5-ink3); }
+html body #aipanel .a5-sub .a4-title { all: unset; font: 500 12px/1.2 "Geist", var(--font); color: var(--a5-ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#aipanel.reading .a5-sub .a4-title { display: none; }
+#aipanel .a5-reading { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 250px; }
+#aipanel .a5-reading[hidden] { display: none; }
+#aipanel .a5-rd-l { flex: none; color: var(--a5-ink3); }
+#aipanel .a5-rd-fav { flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; color: var(--a5-ink2); }
+#aipanel .a5-rd-fav img, #aipanel .a5-rd-fav .fav, #aipanel .a5-rd-fav svg { width: 14px; height: 14px; border-radius: 3px; }
+#aipanel .a5-rd-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--a5-ink2); font-weight: 600; }
+#aipanel .a5-acts { display: flex; gap: 2px; align-self: flex-start; margin-top: 2px; }
+html body #aipanel .a5-head .a4-ib, html body #aipanel .a5-threads .a4-ib { width: 30px !important; height: 30px !important; border-radius: 10px !important; color: var(--a5-ink2) !important;
+  background: transparent !important; background-image: none !important; box-shadow: none !important; transition: background .2s, color .2s, transform .45s cubic-bezier(.3, 1.4, .5, 1); }
+html body #aipanel .a5-head .a4-ib:hover { background: color-mix(in srgb, var(--accent) 13%, transparent) !important; color: var(--a5-ink) !important; transform: scale(1.06); }
+#aipanel .a5-head .a4-ib svg { width: 15px; height: 15px; }
+
+/* ---------------------------------------------------------------- the conversation */
+html body #aipanel .ai-log { padding: 6px 18px 18px !important; gap: 16px !important; font: 400 14.5px/1.62 "Geist", var(--font) !important; color: var(--a5-ink); scroll-padding-bottom: 20px;
+  mask-image: linear-gradient(180deg, transparent, #000 14px, #000 calc(100% - 14px), transparent); }
+html body #aipanel .ai-msg { padding: 0 !important; border-radius: 0 !important; background: none !important; background-image: none !important; box-shadow: none !important; color: inherit; }
+/* your question: an accent pill on the right */
+html body #aipanel .ai-msg.user { align-self: flex-end; max-width: 86%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; position: relative; }
+html body #aipanel .ai-msg.user .a4-u { padding: 10px 15px !important; border-radius: 20px 20px 6px 20px !important; background: var(--a5-pill) !important; color: #fff !important;
+  font: 500 14px/1.45 "Geist", var(--font) !important; box-shadow: 0 10px 22px -14px var(--a5-glow), inset 0 1px 0 rgba(255, 255, 255, .22) !important; white-space: pre-wrap; text-shadow: none !important; }
+html body #aipanel .ai-msg.user blockquote { margin: 0 !important; padding: 7px 11px !important; max-width: 100%; border: 0 !important; border-radius: 12px; font: 400 12.5px/1.45 "Geist", var(--font) !important; opacity: 1 !important;
+  color: var(--a5-ink2) !important; background: var(--a5-soft) !important; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent) !important; }
+#aipanel .a5-edit { position: absolute; left: -32px; top: 6px; width: 26px; height: 26px; border: 0; border-radius: 9px; display: grid; place-items: center; color: var(--a5-ink3); background: transparent;
+  opacity: 0; transform: scale(.85); transition: opacity .2s, transform .35s cubic-bezier(.3, 1.4, .5, 1), background .2s; pointer-events: none; }
+#aipanel .a5-edit svg { width: 13px; height: 13px; }
+#aipanel .ai-msg.user.editable:hover .a5-edit, #aipanel .ai-msg.user.editable .a5-edit:focus-visible { opacity: 1; transform: none; pointer-events: auto; }
+#aipanel .a5-edit:hover { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--a5-ink); }
+/* the answer: flowing type on the sheet */
+html body #aipanel .ai-msg.bot { align-self: stretch; max-width: 100%; }
+#aipanel .a5-meta { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font: 500 11.5px/1 "Geist", var(--font); color: var(--a5-ink3); min-width: 0; }
+#aipanel .a5-av { width: 20px; height: 20px; flex: none; }
+#aipanel .a5-av img { width: 20px; height: 20px; border-radius: 6px; display: block; box-shadow: 0 2px 6px -2px var(--a5-glow); }
+#aipanel .a5-who { font-weight: 650; color: var(--a5-ink); }
+#aipanel .a5-tier { padding: 3px 7px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 11%, transparent); color: color-mix(in srgb, var(--accent) 60%, var(--a5-ink)); font-weight: 600; font-size: 10.5px; }
+#aipanel .a5-read { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #aipanel .ai-msg.bot .a4-md { font: 400 14.5px/1.65 "Geist", var(--font) !important; color: var(--a5-ink) !important; letter-spacing: -.003em; }
+#aipanel .a4-md.a5-hide { display: none; }
+html body #aipanel .a4-md p { margin: 0 0 10px !important; }
+html body #aipanel .a4-md p:last-child { margin-bottom: 0 !important; }
+html body #aipanel .a4-md :is(h3, h4) { font: 400 22px/1.15 "Instrument Serif", var(--display) !important; letter-spacing: -.005em !important; margin: 14px 0 6px !important; color: var(--a5-ink) !important;
+  background: none !important; -webkit-text-fill-color: currentColor !important; }
+html body #aipanel .a4-md h4 { font-size: 18px !important; }
+html body #aipanel .a4-md > :first-child { margin-top: 0 !important; }
+html body #aipanel .a4-md strong { font-weight: 650; color: var(--a5-ink); }
+html body #aipanel .a4-md :is(ul, ol) { margin: 2px 0 10px !important; padding-left: 20px !important; }
+html body #aipanel .a4-md li { margin: 3px 0 !important; padding-left: 2px; }
+html body #aipanel .a4-md li::marker { color: color-mix(in srgb, var(--accent) 75%, var(--a5-ink)); }
+html body #aipanel .a4-md :not(pre) > code { font: 500 12.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace !important; padding: 1px 6px !important; border-radius: 6px !important;
+  background: color-mix(in srgb, var(--accent) 12%, transparent) !important; color: color-mix(in srgb, var(--accent) 55%, var(--a5-ink)) !important; box-shadow: none !important; }
+html body #aipanel .a4-md blockquote { margin: 6px 0 10px !important; padding: 2px 0 2px 12px !important; border: 0 !important; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent) !important; color: var(--a5-ink2) !important; font-size: 14px !important; opacity: 1 !important; background: none !important; }
+html body #aipanel .a4-md hr { border: 0; height: 1px; background: var(--a5-line); margin: 12px 0; }
+html body #aipanel .a4-md a.a4-link { color: color-mix(in srgb, var(--accent) 80%, var(--a5-ink)) !important; text-decoration: underline 1px color-mix(in srgb, var(--accent) 45%, transparent) !important; text-underline-offset: 3px; background: none !important; }
+/* citations: small superscript pills right after the words they back */
+html body #aipanel .a4-cite { display: inline-grid !important; place-items: center; vertical-align: super; min-width: 17px !important; height: 17px !important; padding: 0 5px !important; margin: 0 1px 0 3px !important;
+  border: 0 !important; border-radius: 999px !important; font: 700 10px/1 "Geist", var(--font) !important; color: color-mix(in srgb, var(--accent) 80%, var(--a5-ink)) !important;
+  background: color-mix(in srgb, var(--accent) 15%, transparent) !important; background-image: none !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  transition: background .2s, color .2s, transform .35s cubic-bezier(.3, 1.5, .5, 1); position: relative; top: -1px; }
+html body #aipanel .a4-cite:hover, html body #aipanel .a4-cite.hit { background: var(--accent) !important; color: #fff !important; transform: scale(1.12); }
+/* tables */
+html body #aipanel .a4-table { margin: 4px 0 12px !important; border-radius: 14px !important; overflow: auto; background: var(--a5-card) !important; box-shadow: inset 0 0 0 1px var(--a5-line) !important; }
+html body #aipanel .a4-table table { width: 100%; border-collapse: collapse; font: 400 13px/1.45 "Geist", var(--font) !important; }
+html body #aipanel .a4-table th { background: color-mix(in srgb, var(--accent) 12%, transparent) !important; color: var(--a5-ink) !important; font-weight: 650 !important; text-align: left; padding: 8px 11px !important; border: 0 !important; }
+html body #aipanel .a4-table td { padding: 8px 11px !important; border: 0 !important; border-top: 1px solid var(--a5-line) !important; color: var(--a5-ink2) !important; background: none !important; }
+/* code: an accent-tinted dark surface, wrapped lines, the language and a copy button */
+html body #aipanel .a4-code { margin: 4px 0 12px !important; border-radius: 16px !important; overflow: hidden; background: var(--a5-code) !important; background-image: none !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, .06)), 0 14px 30px -20px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .5)) !important; }
+html body #aipanel .a4-code-h { display: flex; align-items: center; justify-content: space-between; padding: 7px 8px 7px 14px !important; background: color-mix(in srgb, var(--accent) 14%, transparent) !important; border: 0 !important;
+  font: 600 10.5px/1 "Geist", var(--font) !important; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--accent) 28%, #d8d2ea) !important; }
+html body #aipanel .a4-code-h > span { color: inherit !important; }
+html body #aipanel .a4-copy { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px !important; border: 0; border-radius: 8px !important; font: 600 11px/1 "Geist", var(--font) !important; letter-spacing: 0; text-transform: none;
+  color: #ece8f6 !important; background: rgba(255, 255, 255, .08) !important; box-shadow: none !important; transition: background .2s; }
+html body #aipanel .a4-copy:hover { background: rgba(255, 255, 255, .16) !important; }
+html body #aipanel .a4-copy svg { width: 12px; height: 12px; }
+html body #aipanel .a4-code pre { margin: 0 !important; padding: 12px 14px 14px !important; overflow: visible !important; white-space: pre-wrap !important; word-break: break-word; background: none !important; }
+html body #aipanel .a4-code pre code { font: 400 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace !important; color: #ece8f6 !important; background: none !important; padding: 0 !important; white-space: pre-wrap !important; }
+html body #aipanel .a4-code .tk-c { color: color-mix(in srgb, var(--accent) 22%, #9d97b0); font-style: italic; }
+html body #aipanel .a4-code .tk-s { color: color-mix(in srgb, var(--accent) 35%, #f1ddff); }
+html body #aipanel .a4-code .tk-k { color: color-mix(in srgb, oklch(from var(--accent) .82 calc(c * .9) h) 100%, #fff); font-weight: 600; }
+html body #aipanel .a4-code .tk-n { color: color-mix(in srgb, oklch(from var(--a5-a3) .86 calc(c * .8) h) 100%, #fff); }
+html body #aipanel .a4-code .tk-f { color: color-mix(in srgb, oklch(from var(--a5-a1) .86 calc(c * .7) h) 100%, #fff); }
+/* the caret while it writes, and each new block rising in */
+html body #aipanel .a4-caret { display: inline-block; width: 8px; height: 15px; margin-left: 2px; vertical-align: -2px; border-radius: 3px; background: var(--accent) !important;
+  box-shadow: 0 0 10px var(--a5-glow); animation: a5caret 1s ease-in-out infinite; }
+@keyframes a5caret { 50% { opacity: .35; transform: scaleY(.8); } }
+html body #aipanel .a4-in { animation: a5rise .42s cubic-bezier(.3, 1.25, .5, 1) both !important; }
+@keyframes a5rise { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+html body #aipanel .ai-dots { padding: 6px 0 !important; }
+html body #aipanel .ai-dots i { background: var(--accent) !important; }
+/* searching the web / reading a page */
+html body #aipanel .a4-searching { display: inline-flex !important; align-items: center; gap: 7px; margin: 0 0 8px !important; padding: 5px 11px 5px 8px !important; border-radius: 999px !important; max-width: 100%;
+  font: 500 12px/1.2 "Geist", var(--font) !important; color: var(--a5-ink2) !important; background: color-mix(in srgb, var(--accent) 9%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+html body #aipanel .a4-searching .a4-st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html body #aipanel .a4-searching svg { width: 13px; height: 13px; color: var(--accent); }
+html body #aipanel .a4-searching:not(.done) .a4-sg { animation: a5spin 1.2s linear infinite; }
+@keyframes a5spin { to { transform: rotate(360deg); } }
+/* thinking */
+#aipanel .a5-think { margin: 0 0 8px; }
+#aipanel .a5-think-h { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 28px; padding: 0 10px 0 8px; border: 0; border-radius: 999px; cursor: default;
+  font: 600 12px/1 "Geist", var(--font); color: var(--a5-ink2); background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent); transition: background .2s; }
+#aipanel .a5-think-h:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+#aipanel .a5-think-h b { position: relative; overflow: hidden; font-weight: 650; white-space: nowrap; }
+#aipanel .a5-think-ic { display: inline-grid; place-items: center; width: 14px; height: 14px; color: var(--accent); }
+#aipanel .a5-think-ic svg { width: 13px; height: 13px; }
+#aipanel .a5-think-p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--a5-ink3); max-width: 220px; }
+#aipanel .a5-think-c { display: inline-grid; place-items: center; width: 14px; height: 14px; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+#aipanel .a5-think-c svg { width: 12px; height: 12px; }
+#aipanel .a5-think.open .a5-think-c { transform: rotate(180deg); }
+/* the sweep: a band of light moving across the word, transform only, only while it thinks */
+#aipanel .a5-think.live b::after { content: ""; position: absolute; inset: -2px 0; width: 60%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--a5-sheet) 85%, transparent), transparent);
+  transform: translateX(-120%); animation: a5sweep 1.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes a5sweep { to { transform: translateX(260%); } }
+#aipanel .a5-think.live .a5-think-ic { animation: a5pulse 1.4s cubic-bezier(.45, 0, .55, 1) infinite; }
+@keyframes a5pulse { 50% { transform: scale(.78) rotate(45deg); opacity: .6; } }
+#aipanel .a5-think-b { display: none; margin: 8px 0 2px; padding: 2px 0 2px 12px; font: 400 12.5px/1.55 "Geist", var(--font); color: var(--a5-ink3); white-space: pre-wrap; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 35%, transparent); }
+#aipanel .a5-think.open .a5-think-b { display: block; animation: a5rise .35s cubic-bezier(.3, 1.25, .5, 1) both; }
+/* sources: a row of cards */
+html body #aipanel .a4-src { margin: 12px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+html body #aipanel .a4-src:empty { display: none; }
+html body #aipanel .a4-src-h { display: flex !important; align-items: center; justify-content: space-between; margin: 0 0 8px !important; font: 600 11px/1 "Geist", var(--font) !important; letter-spacing: .06em !important; text-transform: uppercase; color: var(--a5-ink3) !important; background: none !important; }
+#aipanel .a5-openall { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border: 0; border-radius: 999px; font: 600 11px/1 "Geist", var(--font); letter-spacing: 0; text-transform: none;
+  color: color-mix(in srgb, var(--accent) 80%, var(--a5-ink)); background: color-mix(in srgb, var(--accent) 10%, transparent); transition: background .2s; }
+#aipanel .a5-openall:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+#aipanel .a5-openall svg { width: 12px; height: 12px; }
+#aipanel .a5-src-list { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#aipanel .a5-src-list::-webkit-scrollbar { display: none; }
+html body #aipanel .a4-srcq { position: relative; flex: none; display: grid !important; grid-template-columns: auto 1fr; grid-template-rows: auto auto; align-content: start; column-gap: 7px; row-gap: 4px;
+  width: 168px; min-height: 70px; padding: 10px 11px !important; border: 0 !important; border-radius: 14px !important; text-align: left; scroll-snap-align: start; cursor: default;
+  background: var(--a5-card) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--a5-line), 0 6px 16px -12px color-mix(in srgb, var(--accent) 50%, rgba(0, 0, 0, .3)) !important;
+  transition: transform .4s cubic-bezier(.3, 1.4, .5, 1), box-shadow .2s; color: var(--a5-ink) !important; }
+html body #aipanel .a4-srcq:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 12px 22px -14px color-mix(in srgb, var(--accent) 70%, transparent) !important; }
+html body #aipanel .a4-srcq > b { grid-row: 1; grid-column: 1; display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; font: 700 10px/1 "Geist", var(--font) !important;
+  color: #fff !important; background: var(--accent) !important; }
+html body #aipanel .a4-srcq > span:not(.a5-sfav) { grid-row: 2; grid-column: 1 / -1; font: 500 12px/1.35 "Geist", var(--font) !important; color: var(--a5-ink) !important; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+html body #aipanel .a4-srcq.web > em { grid-row: 1; grid-column: 2; padding-left: 20px; font: 600 11px/18px "Geist", var(--font) !important; font-style: normal !important; color: var(--a5-ink3) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #aipanel .a4-srcq:not(.web) > em { grid-row: 3; grid-column: 1 / -1; font: 500 11px/1.2 "Geist", var(--font) !important; font-style: normal !important; color: var(--a5-ink3) !important; }
+#aipanel .a5-sfav { position: absolute; left: 36px; top: 11px; width: 15px; height: 15px; display: inline-grid; place-items: center; }
+#aipanel .a5-sfav img, #aipanel .a5-sfav .fav, #aipanel .a5-sfav svg { width: 15px; height: 15px; border-radius: 4px; }
+/* the actions under an answer */
+html body #aipanel .a4-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 10px 0 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+html body #aipanel .a4-bar:empty { display: none; }
+html body #aipanel .a4-act { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px !important; border: 0 !important; border-radius: 9px !important; font: 600 12px/1 "Geist", var(--font) !important;
+  color: var(--a5-ink2) !important; background: transparent !important; background-image: none !important; box-shadow: none !important; transition: background .2s, color .2s, transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+html body #aipanel .a4-act:hover { background: color-mix(in srgb, var(--accent) 12%, transparent) !important; color: var(--a5-ink) !important; }
+html body #aipanel .a4-act.primary { color: #fff !important; background: var(--a5-pill) !important; box-shadow: 0 8px 18px -12px var(--a5-glow) !important; }
+html body #aipanel .a4-act.ok { color: color-mix(in srgb, var(--accent) 80%, var(--a5-ink)) !important; }
+html body #aipanel .a4-act svg { width: 14px; height: 14px; }
+html body #aipanel .a4-stopped { font: 500 12px/1 "Geist", var(--font) !important; color: var(--a5-ink3) !important; padding: 0 6px; }
+/* follow-up questions */
+#aipanel .a5-fu { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 12px; }
+#aipanel .a5-fu:empty { display: none; }
+#aipanel .a5-fq { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 8px 13px 8px 10px; border: 0; border-radius: 14px; text-align: left; cursor: default;
+  font: 500 13px/1.35 "Geist", var(--font); color: var(--a5-ink); background: var(--a5-card); box-shadow: inset 0 0 0 1px var(--a5-line);
+  animation: a5rise .45s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: var(--d, 0ms); transition: transform .4s cubic-bezier(.3, 1.4, .5, 1), box-shadow .2s, background .2s; }
+#aipanel .a5-fq svg { width: 13px; height: 13px; flex: none; color: var(--accent); transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+#aipanel .a5-fq:hover { transform: translateX(3px); background: color-mix(in srgb, var(--accent) 8%, var(--a5-card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+#aipanel .a5-fq:hover svg { transform: translateX(2px); }
+/* errors and notes */
+html body #aipanel .a4-err { border-radius: 16px !important; background: var(--a5-card) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--a5-line) !important; color: var(--a5-ink) !important; }
+html body #aipanel .ai-msg.note { padding: 10px 13px !important; border-radius: 14px !important; background: var(--a5-soft) !important; color: var(--a5-ink2) !important; font-size: 13px !important; }
+
+/* ---------------------------------------------------------------- the empty state */
+html body #aipanel .a4-welcome { margin: auto 0 0 !important; padding: 18px 2px 6px !important; display: flex; flex-direction: column; background: none !important; box-shadow: none !important; }
+#aipanel .a5-hello { text-align: center; padding: 0 6px 18px; }
+html body #aipanel .a4-w-eye { font: 600 10.5px/1 "Geist", var(--font) !important; letter-spacing: .16em !important; text-transform: uppercase; color: var(--a5-ink3) !important; }
+html body #aipanel .a4-w-t { margin: 9px 0 0 !important; font: 400 33px/1.08 "Instrument Serif", var(--display) !important; letter-spacing: -.012em !important; color: var(--a5-ink) !important; text-wrap: balance; }
+#aipanel .a5-w-page { margin: 10px auto 0; max-width: 300px; font: 500 12.5px/1.3 "Geist", var(--font); color: var(--a5-ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body #aipanel .a4-sugs { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 9px !important; margin: 0 !important; }
+html body #aipanel .a4-sug { position: relative; display: flex !important; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 104px; padding: 13px 13px 12px !important; border: 0 !important; border-radius: 18px !important; text-align: left; overflow: hidden; isolation: isolate;
+  color: var(--a5-ink) !important; background: var(--a5-card) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--a5-line), 0 10px 24px -18px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .3)) !important;
+  animation: a5card .6s cubic-bezier(.3, 1.35, .5, 1) both; animation-delay: var(--d, 0ms); transition: transform .45s cubic-bezier(.3, 1.4, .5, 1), box-shadow .25s !important; }
+@keyframes a5card { from { opacity: 0; transform: translateY(12px) scale(.96); } to { opacity: 1; transform: none; } }
+html body #aipanel .a4-sug::before, html body #aipanel .a4-sug::after { display: none !important; }
+html body #aipanel .a4-sug:hover { transform: translateY(-3px) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 18px 30px -18px color-mix(in srgb, var(--accent) 75%, transparent) !important; color: var(--a5-ink) !important; }
+html body #aipanel .a4-sug:hover * { color: inherit; }
+html body #aipanel .a4-sug > span { display: grid !important; place-items: center; width: 32px !important; height: 32px !important; margin-bottom: 6px; border-radius: 11px !important; color: #fff !important;
+  background: linear-gradient(140deg, var(--a5-a1), var(--accent) 55%, var(--a5-a3)) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 14px -6px var(--a5-glow) !important; }
+html body #aipanel .a4-sug > span svg { width: 16px; height: 16px; color: #fff !important; }
+html body #aipanel .a4-sug:hover > span { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 8px 18px -6px var(--a5-glow) !important; }
+html body #aipanel .a4-sug b { font: 650 13.5px/1.25 "Geist", var(--font) !important; color: var(--a5-ink) !important; }
+html body #aipanel .a4-sug small { font: 400 11.5px/1.3 "Geist", var(--font) !important; color: var(--a5-ink3) !important; }
+html body #aipanel .a4-tips { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 14px; margin: 16px 0 0 !important; font: 500 11px/1 "Geist", var(--font); }
+html body #aipanel .a4-tips, html body #aipanel .a4-tips * { color: var(--a5-ink3) !important; }
+html body #aipanel .a4-tips kbd { font: 600 10px/1 "Geist", var(--font); padding: 3px 5px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 8%, transparent) !important; box-shadow: inset 0 0 0 1px var(--a5-line) !important; margin-right: 2px; }
+
+/* ---------------------------------------------------------------- the composer: one floating glass card */
+#aipanel .a5-composer { position: relative; flex: none; margin: 0 12px; padding: 8px; border-radius: 24px;
+  background: color-mix(in srgb, var(--a5-card) 86%, transparent); box-shadow: inset 0 0 0 1px var(--a5-line), 0 16px 34px -22px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .35)), 0 1px 0 rgba(255, 255, 255, .6) inset;
+  transition: box-shadow .25s; }
+#aipanel .a5-composer:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 18px 36px -22px color-mix(in srgb, var(--accent) 70%, transparent); }
+#aipanel.nokey .a5-composer, #aipanel.threads .a5-composer { display: none; }
+html body #aipanel .a5-ctx { display: flex !important; align-items: center; gap: 6px; padding: 0 0 6px !important; margin: 0 !important; flex-wrap: nowrap; min-width: 0; }
+#aipanel .a5-chips { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
+#aipanel .a5-chips.over { mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
+#aipanel .a5-chips::-webkit-scrollbar { display: none; }
+html body #aipanel .a5-chip { flex: none; display: inline-flex !important; align-items: center; gap: 5px; height: 26px; max-width: 170px; padding: 0 9px 0 7px !important; margin: 0 !important; border: 0 !important; border-radius: 999px !important; cursor: default;
+  font: 600 11.5px/1 "Geist", var(--font) !important; color: var(--a5-ink2) !important; background: transparent !important; background-image: none !important;
+  box-shadow: inset 0 0 0 1px var(--a5-line) !important; transition: background .2s, color .2s, box-shadow .2s, transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+html body #aipanel .a5-chip[hidden] { display: none !important; }
+html body #aipanel .a5-chip:hover { color: var(--a5-ink) !important; background: color-mix(in srgb, var(--accent) 8%, transparent) !important; }
+html body #aipanel .a5-chip.on { color: color-mix(in srgb, var(--accent) 70%, var(--a5-ink)) !important; background: color-mix(in srgb, var(--accent) 13%, transparent) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent) !important; }
+html body #aipanel .a5-chip svg { width: 13px; height: 13px; flex: none; }
+html body #aipanel .a5-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: inherit !important; }
+html body #aipanel .a5-chip b { font: 700 10px/1 "Geist", var(--font); color: inherit; opacity: .8; }
+html body #aipanel .a5-chip b:empty { display: none; }
+html body #aipanel .a5-chip.add { color: var(--a5-ink3) !important; box-shadow: inset 0 0 0 1px var(--a5-line) !important; background: none !important; }
+html body #aipanel #ai-ctx .a4-fav { display: inline-grid; place-items: center; width: 14px; height: 14px; flex: none; }
+html body #aipanel #ai-ctx .a4-fav :is(img, .fav, svg) { width: 14px; height: 14px; border-radius: 3px; }
+html body #aipanel #ai-ctx .a4-ctx-t { max-width: 118px; }
+html body #aipanel #ai-ctx .a4-ctx-x { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: -4px; padding: 0; border: 0; border-radius: 50%; color: inherit !important; background: transparent !important; opacity: .7; }
+html body #aipanel #ai-ctx .a4-ctx-x:hover { opacity: 1; background: color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+html body #aipanel #ai-ctx .a4-ctx-x svg { width: 10px; height: 10px; }
+html body #aipanel #ai-ctx[hidden] { display: none !important; }
+/* Ask / Do it for me: a tiny toggle at the end of the chip row */
+#aipanel .a5-modeslot { flex: none; display: inline-flex; }
+html body #aipanel .a5-modeslot .ag-mode { margin: 0 !important; padding: 2px !important; gap: 0 !important; height: 26px; border-radius: 999px !important; background: color-mix(in srgb, var(--accent) 8%, transparent) !important; background-image: none !important; box-shadow: inset 0 0 0 1px var(--a5-line) !important; }
+html body #aipanel .a5-modeslot .ag-mode button { flex: none !important; height: 22px !important; padding: 0 8px !important; gap: 4px !important; font: 600 11px/1 "Geist", var(--font) !important; color: var(--a5-ink3) !important; background: none !important; }
+html body #aipanel .a5-modeslot .ag-mode button svg { width: 11px !important; height: 11px !important; }
+html body #aipanel .a5-modeslot .ag-mode button.on { color: #fff !important; }
+html body #aipanel .a5-modeslot .ag-ind { top: 2px !important; bottom: 2px !important; background: var(--a5-pill) !important; background-image: var(--a5-pill) !important; box-shadow: 0 4px 10px -6px var(--a5-glow) !important; }
+html body #aipanel .a5-modeslot .ag-hint { bottom: calc(100% + 10px) !important; left: auto !important; right: 0 !important; transform: translate(0, 4px) scale(.96) !important; }
+html body #aipanel .a5-modeslot .ag-hint.show { transform: none !important; }
+/* the box itself */
+html body #aipanel .a5-composer .ai-input { display: flex !important; align-items: flex-end; gap: 6px; margin: 0 !important; padding: 0 0 0 8px !important; border-radius: 0 !important; background: none !important; background-image: none !important; box-shadow: none !important; border: 0 !important; }
+html body #aipanel .a5-composer .ai-input::before { display: none !important; }
+html body #aipanel .a5-composer textarea { flex: 1; min-height: 38px; max-height: 160px; padding: 9px 0 8px !important; font: 400 14.5px/1.45 "Geist", var(--font) !important; color: var(--a5-ink) !important; background: none !important; }
+html body #aipanel .a5-composer textarea::placeholder { color: var(--a5-ink3) !important; opacity: 1; }
+#aipanel .a5-model { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 30px; margin-bottom: 4px; padding: 0 7px 0 10px; border: 0; border-radius: 999px; cursor: default;
+  font: 600 11.5px/1 "Geist", var(--font); color: var(--a5-ink2); background: color-mix(in srgb, var(--accent) 8%, transparent); transition: background .2s, color .2s; }
+#aipanel .a5-model:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--a5-ink); }
+#aipanel .a5-model svg { width: 12px; height: 12px; }
+html body #aipanel .ai-send { position: relative; flex: none; width: 38px !important; height: 38px !important; border: 0 !important; border-radius: 50% !important; display: grid !important; place-items: center; overflow: hidden;
+  color: #fff !important; background: linear-gradient(140deg, var(--a5-a1), color-mix(in srgb, var(--accent) 85%, #1d1c24) 60%, var(--a5-a3)) !important; background-image: linear-gradient(140deg, color-mix(in srgb, var(--a5-a1) 80%, #1d1c24), color-mix(in srgb, var(--accent) 82%, #1d1c24) 60%, color-mix(in srgb, var(--a5-a3) 80%, #1d1c24)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 8px 18px -8px var(--a5-glow) !important; transition: transform .45s cubic-bezier(.3, 1.45, .5, 1), box-shadow .2s, border-radius .35s cubic-bezier(.3, 1.3, .5, 1) !important; }
+html body #aipanel .ai-send:hover { transform: scale(1.06); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent), 0 10px 22px -8px var(--a5-glow) !important; }
+html body #aipanel .ai-send:active { transform: scale(.94); }
+html body #aipanel .ai-send::after { display: none !important; }
+html body #aipanel .ai-send > span { position: absolute; inset: 0; display: grid; place-items: center; transition: opacity .25s, transform .45s cubic-bezier(.3, 1.45, .5, 1); }
+html body #aipanel .ai-send svg { display: block !important; width: 17px; height: 17px; }
+html body #aipanel .ai-send .a5-stop { opacity: 0; transform: scale(.4) rotate(-45deg); }
+html body #aipanel.busy:not(.typing) .ai-send .a5-go { opacity: 0; transform: scale(.4) translateY(-6px); }
+html body #aipanel.busy:not(.typing) .ai-send .a5-stop { opacity: 1; transform: none; }
+html body #aipanel.busy:not(.typing) .ai-send { border-radius: 13px !important; }
+html body #aipanel .ai-send .a5-stop svg { width: 14px; height: 14px; }
+/* the quote and the edit note above the chips */
+html body #aipanel .a5-composer .a4-quote { margin: 0 0 7px !important; border-radius: 14px !important; background: var(--a5-soft) !important; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent) !important; color: var(--a5-ink2) !important; }
+html body #aipanel .a5-composer .a4-quote[hidden] { display: none !important; }
+#aipanel .a5-editing { display: flex; align-items: center; gap: 7px; margin: 0 0 7px; padding: 6px 8px 6px 11px; border-radius: 12px; font: 500 12px/1 "Geist", var(--font); color: var(--a5-ink2); background: var(--a5-soft); }
+#aipanel .a5-editing[hidden] { display: none; }
+#aipanel .a5-editing svg { width: 13px; height: 13px; color: var(--accent); }
+#aipanel .a5-editing b { flex: 1; font-weight: 600; }
+#aipanel .a5-editing button { border: 0; background: none; font: 600 12px/1 "Geist", var(--font); color: color-mix(in srgb, var(--accent) 75%, var(--a5-ink)); padding: 4px 6px; border-radius: 7px; }
+#aipanel .a5-editing button:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+/* the model menu */
+#aipanel .a5-menu { position: absolute; right: 10px; bottom: calc(100% + 8px); z-index: 6; width: 236px; padding: 5px; border-radius: 16px; transform-origin: 85% 100%;
+  background: var(--a5-card); box-shadow: inset 0 0 0 1px var(--a5-line), 0 24px 44px -18px color-mix(in srgb, var(--accent) 50%, rgba(0, 0, 0, .45)); }
+#aipanel .a5-menu[hidden] { display: none; }
+#aipanel .a5-mi { position: relative; display: grid; grid-template-columns: 1fr auto; width: 100%; padding: 8px 10px; border: 0; border-radius: 11px; text-align: left; background: none; cursor: default; color: var(--a5-ink); transition: background .15s; }
+#aipanel .a5-mi:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#aipanel .a5-mi b { font: 650 13px/1.2 "Geist", var(--font); }
+#aipanel .a5-mi small { grid-column: 1; font: 400 11.5px/1.3 "Geist", var(--font); color: var(--a5-ink3); }
+#aipanel .a5-mi-ck { grid-column: 2; grid-row: 1 / 3; align-self: center; width: 16px; height: 16px; color: var(--accent); opacity: 0; }
+#aipanel .a5-mi.on .a5-mi-ck { opacity: 1; }
+#aipanel .a5-mi-ck svg { width: 16px; height: 16px; }
+html body #aipanel .a4-foot { flex: none; padding: 7px 0 10px !important; text-align: center; font: 500 10.5px/1 "Geist", var(--font) !important; color: var(--a5-ink3) !important; background: none !important; }
+
+/* ---------------------------------------------------------------- saved chats */
+#aipanel .a5-threads { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 2px 12px 12px; }
+#aipanel .a5-threads[hidden] { display: none; }
+#aipanel.threads .ai-log { display: none !important; }
+#aipanel .a5-th-head { display: flex; align-items: center; gap: 6px; padding: 4px 4px 10px; }
+#aipanel .a5-th-head > b { font: 400 24px/1 "Instrument Serif", var(--display); color: var(--a5-ink); }
+#aipanel .a5-th-clear { border: 0; background: none; padding: 6px 8px; border-radius: 8px; font: 600 11.5px/1 "Geist", var(--font); color: var(--a5-ink3); }
+#aipanel .a5-th-clear:hover { color: var(--a5-ink); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+#aipanel .a5-th-search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; margin: 0 0 10px; border-radius: 14px; background: var(--a5-card); box-shadow: inset 0 0 0 1px var(--a5-line); color: var(--a5-ink3); }
+#aipanel .a5-th-search:focus-within { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 65%, transparent), 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
+#aipanel .a5-th-search svg { width: 14px; height: 14px; flex: none; }
+#aipanel .a5-th-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: 400 13.5px/1 "Geist", var(--font); color: var(--a5-ink); }
+#aipanel .a5-th-search input::placeholder { color: var(--a5-ink3); }
+#aipanel .a5-th-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; margin: 0 -4px; padding: 0 4px; }
+#aipanel .a5-th { position: relative; display: flex; align-items: center; gap: 11px; padding: 10px 10px; border-radius: 14px; cursor: default; outline: none;
+  animation: a5rise .42s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: var(--d, 0ms); transition: background .18s; }
+#aipanel .a5-th:hover, #aipanel .a5-th:focus-visible { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+#aipanel .a5-th-fav { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--a5-card); box-shadow: inset 0 0 0 1px var(--a5-line); color: var(--a5-ink2); }
+#aipanel .a5-th-fav :is(img, .fav) { width: 16px; height: 16px; border-radius: 4px; }
+#aipanel .a5-th-fav svg { width: 15px; height: 15px; }
+#aipanel .a5-th .grow { min-width: 0; }
+#aipanel .a5-th b { display: block; font: 600 13px/1.3 "Geist", var(--font); color: var(--a5-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#aipanel .a5-th p { margin: 2px 0 0; font: 400 12px/1.35 "Geist", var(--font); color: var(--a5-ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#aipanel .a5-th em { flex: none; font: 500 11px/1 "Geist", var(--font); font-style: normal; color: var(--a5-ink3); }
+#aipanel .a5-th-del { flex: none; width: 24px; height: 24px; border: 0; border-radius: 8px; display: grid; place-items: center; background: none; color: var(--a5-ink3); opacity: 0; transition: opacity .15s, background .15s; }
+#aipanel .a5-th:hover .a5-th-del, #aipanel .a5-th:focus-within .a5-th-del { opacity: 1; }
+#aipanel .a5-th-del:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--a5-ink); }
+#aipanel .a5-th-del svg { width: 11px; height: 11px; }
+#aipanel .a5-th-empty { padding: 40px 20px; text-align: center; font: 500 13px/1.5 "Geist", var(--font); color: var(--a5-ink3); }
+#aipanel .a5-th-note { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 0 0; font: 500 11px/1.3 "Geist", var(--font); color: var(--a5-ink3); }
+#aipanel .a5-th-note svg { width: 12px; height: 12px; flex: none; }
+
+/* ---------------------------------------------------------------- no key yet */
+html body #aipanel .a4-setup { color: var(--a5-ink) !important; }
+html body #aipanel .a4-setup h4 { font: 400 28px/1.1 "Instrument Serif", var(--display) !important; color: var(--a5-ink) !important; }
+html body #aipanel .a4-setup p { color: var(--a5-ink2) !important; }
+
+/* ---------------------------------------------------------------- Do it for me: its timeline sits on the sheet too */
+html body #aipanel .ai-msg.agent { padding: 12px 13px !important; border-radius: 18px !important; background: var(--a5-card) !important; box-shadow: inset 0 0 0 1px var(--a5-line) !important; }
+html body #aipanel .ag-welcome .a4-w-t { font-size: 30px !important; }
+
+
+/* ---------------------------------------------------------------- the command bar answer: the panel's tokens and type */
+html body #cmd-ai {
+  --a5-a1: oklch(from var(--accent) calc(l + .06) c calc(h - 22));
+  --a5-a3: oklch(from var(--accent) calc(l + .1) calc(c * .9) calc(h + 22));
+  --a5-sheet: color-mix(in srgb, var(--accent) 5%, #fdfcff);
+  --a5-ink: color-mix(in srgb, var(--accent) 16%, #17131f);
+  --a5-ink2: color-mix(in srgb, var(--accent) 22%, #4b4658);
+  --a5-ink3: color-mix(in srgb, var(--accent) 24%, #625d70);
+  --a5-line: color-mix(in srgb, var(--accent) 16%, rgba(30, 20, 60, .1));
+  --a5-card: color-mix(in srgb, var(--accent) 4%, #ffffff);
+  --a5-soft: color-mix(in srgb, var(--accent) 10%, #fbfaff);
+  --a5-deep: color-mix(in srgb, var(--accent) 62%, #1c1b23);
+  --a5-pill: linear-gradient(135deg, color-mix(in srgb, var(--accent) 80%, #1d1c24), color-mix(in srgb, var(--a5-a1) 72%, #1a1920));
+  --a5-code: color-mix(in srgb, var(--accent) 22%, #15121f);
+  --a5-glow: color-mix(in srgb, var(--accent) 55%, transparent);
+  --a5-shadow: 0 1px 0 rgba(255, 255, 255, .7) inset, 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent), 0 24px 60px -22px color-mix(in srgb, var(--accent) 45%, rgba(20, 12, 40, .5)), 0 6px 18px -10px rgba(20, 12, 40, .25);
+}
+@media (prefers-color-scheme: dark) {
+  html body:not(.chrome-light) #cmd-ai {
+    --a5-a1: oklch(from var(--accent) calc(l - .02) c calc(h - 22));
+    --a5-a3: oklch(from var(--accent) calc(l + .02) calc(c * .9) calc(h + 22));
+    --a5-sheet: color-mix(in srgb, var(--accent) 11%, #110f18);
+    --a5-ink: color-mix(in srgb, var(--accent) 7%, #f5f2fc);
+    --a5-ink2: color-mix(in srgb, var(--accent) 14%, #cfc9dc);
+    --a5-ink3: color-mix(in srgb, var(--accent) 18%, #aaa3ba);
+    --a5-line: color-mix(in srgb, var(--accent) 24%, rgba(255, 255, 255, .1));
+    --a5-card: color-mix(in srgb, var(--accent) 12%, #1a1724);
+    --a5-soft: color-mix(in srgb, var(--accent) 16%, #1b1826);
+    --a5-deep: color-mix(in srgb, var(--accent) 55%, #26252e);
+    --a5-pill: linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, #1d1c24), color-mix(in srgb, var(--a5-a1) 62%, #19181f));
+    --a5-code: color-mix(in srgb, var(--accent) 16%, #0f0d16);
+    --a5-shadow: 0 1px 0 rgba(255, 255, 255, .08) inset, 0 0 0 1px color-mix(in srgb, var(--accent) 34%, transparent), 0 28px 60px -20px rgba(0, 0, 0, .7), 0 0 50px -24px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+}
+html body #cmd-ai .a4k-head { gap: 11px; padding: 6px 2px 12px; }
+html body #cmd-ai .a5-kmark { flex: none; width: 32px; height: 32px; }
+html body #cmd-ai .a5-kmark img { width: 32px; height: 32px; display: block; border-radius: 9px; box-shadow: 0 8px 18px -8px var(--a5-glow), 0 1px 3px rgba(20, 10, 40, .18); }
+html body #cmd-ai .a4k-eye { font: 650 11px/1 "Geist", var(--font) !important; letter-spacing: .02em !important; text-transform: none !important; color: color-mix(in srgb, var(--accent) 70%, var(--a5-ink)) !important; }
+html body #cmd-ai .a4k-q { font: 400 21px/1.2 "Instrument Serif", var(--display) !important; color: var(--a5-ink) !important; margin-top: 3px; }
+html body #cmd-ai .a4k-ans { background: none !important; box-shadow: none !important; padding: 2px 4px 0 !important; border: 0 !important; }
+html body #cmd-ai .a4-md { font: 400 14.5px/1.65 "Geist", var(--font) !important; color: var(--a5-ink) !important; letter-spacing: -.003em; }
+html body #cmd-ai .a4-md p { margin: 0 0 10px !important; }
+html body #cmd-ai .a4-md p:last-child { margin-bottom: 0 !important; }
+html body #cmd-ai .a4-md :is(h3, h4) { font: 400 22px/1.15 "Instrument Serif", var(--display) !important; letter-spacing: -.005em !important; margin: 14px 0 6px !important; color: var(--a5-ink) !important;
+  background: none !important; -webkit-text-fill-color: currentColor !important; }
+html body #cmd-ai .a4-md h4 { font-size: 18px !important; }
+html body #cmd-ai .a4-md > :first-child { margin-top: 0 !important; }
+html body #cmd-ai .a4-md strong { font-weight: 650; color: var(--a5-ink); }
+html body #cmd-ai .a4-md :is(ul, ol) { margin: 2px 0 10px !important; padding-left: 20px !important; }
+html body #cmd-ai .a4-md li { margin: 3px 0 !important; padding-left: 2px; }
+html body #cmd-ai .a4-md li::marker { color: color-mix(in srgb, var(--accent) 75%, var(--a5-ink)); }
+html body #cmd-ai .a4-md :not(pre) > code { font: 500 12.5px/1.4 ui-monospace, "SF Mono", Menlo, monospace !important; padding: 1px 6px !important; border-radius: 6px !important;
+  background: color-mix(in srgb, var(--accent) 12%, transparent) !important; color: color-mix(in srgb, var(--accent) 55%, var(--a5-ink)) !important; box-shadow: none !important; }
+html body #cmd-ai .a4-md blockquote { margin: 6px 0 10px !important; padding: 2px 0 2px 12px !important; border: 0 !important; box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 60%, transparent) !important; color: var(--a5-ink2) !important; font-size: 14px !important; opacity: 1 !important; background: none !important; }
+html body #cmd-ai .a4-md hr { border: 0; height: 1px; background: var(--a5-line); margin: 12px 0; }
+html body #cmd-ai .a4-md a.a4-link { color: color-mix(in srgb, var(--accent) 80%, var(--a5-ink)) !important; text-decoration: underline 1px color-mix(in srgb, var(--accent) 45%, transparent) !important; text-underline-offset: 3px; background: none !important; }
+html body #cmd-ai .a4-cite { display: inline-grid !important; place-items: center; vertical-align: super; min-width: 17px !important; height: 17px !important; padding: 0 5px !important; margin: 0 1px 0 3px !important;
+  border: 0 !important; border-radius: 999px !important; font: 700 10px/1 "Geist", var(--font) !important; color: color-mix(in srgb, var(--accent) 80%, var(--a5-ink)) !important;
+  background: color-mix(in srgb, var(--accent) 15%, transparent) !important; background-image: none !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent) !important;
+  transition: background .2s, color .2s, transform .35s cubic-bezier(.3, 1.5, .5, 1); position: relative; top: -1px; }
+html body #cmd-ai .a4-cite:hover, html body #cmd-ai .a4-cite.hit { background: var(--accent) !important; color: #fff !important; transform: scale(1.12); }
+html body #cmd-ai .a4-table { margin: 4px 0 12px !important; border-radius: 14px !important; overflow: auto; background: var(--a5-card) !important; box-shadow: inset 0 0 0 1px var(--a5-line) !important; }
+html body #cmd-ai .a4-table table { width: 100%; border-collapse: collapse; font: 400 13px/1.45 "Geist", var(--font) !important; }
+html body #cmd-ai .a4-table th { background: color-mix(in srgb, var(--accent) 12%, transparent) !important; color: var(--a5-ink) !important; font-weight: 650 !important; text-align: left; padding: 8px 11px !important; border: 0 !important; }
+html body #cmd-ai .a4-table td { padding: 8px 11px !important; border: 0 !important; border-top: 1px solid var(--a5-line) !important; color: var(--a5-ink2) !important; background: none !important; }
+html body #cmd-ai .a4-code { margin: 4px 0 12px !important; border-radius: 16px !important; overflow: hidden; background: var(--a5-code) !important; background-image: none !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, rgba(255, 255, 255, .06)), 0 14px 30px -20px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .5)) !important; }
+html body #cmd-ai .a4-code-h { display: flex; align-items: center; justify-content: space-between; padding: 7px 8px 7px 14px !important; background: color-mix(in srgb, var(--accent) 14%, transparent) !important; border: 0 !important;
+  font: 600 10.5px/1 "Geist", var(--font) !important; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--accent) 28%, #d8d2ea) !important; }
+html body #cmd-ai .a4-code-h > span { color: inherit !important; }
+html body #cmd-ai .a4-copy { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px !important; border: 0; border-radius: 8px !important; font: 600 11px/1 "Geist", var(--font) !important; letter-spacing: 0; text-transform: none;
+  color: #ece8f6 !important; background: rgba(255, 255, 255, .08) !important; box-shadow: none !important; transition: background .2s; }
+html body #cmd-ai .a4-copy:hover { background: rgba(255, 255, 255, .16) !important; }
+html body #cmd-ai .a4-copy svg { width: 12px; height: 12px; }
+html body #cmd-ai .a4-code pre { margin: 0 !important; padding: 12px 14px 14px !important; overflow: visible !important; white-space: pre-wrap !important; word-break: break-word; background: none !important; }
+html body #cmd-ai .a4-code pre code { font: 400 12.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace !important; color: #ece8f6 !important; background: none !important; padding: 0 !important; white-space: pre-wrap !important; }
+html body #cmd-ai .a4-code .tk-c { color: color-mix(in srgb, var(--accent) 22%, #9d97b0); font-style: italic; }
+html body #cmd-ai .a4-code .tk-s { color: color-mix(in srgb, var(--accent) 35%, #f1ddff); }
+html body #cmd-ai .a4-code .tk-k { color: color-mix(in srgb, oklch(from var(--accent) .82 calc(c * .9) h) 100%, #fff); font-weight: 600; }
+html body #cmd-ai .a4-code .tk-n { color: color-mix(in srgb, oklch(from var(--a5-a3) .86 calc(c * .8) h) 100%, #fff); }
+html body #cmd-ai .a4-code .tk-f { color: color-mix(in srgb, oklch(from var(--a5-a1) .86 calc(c * .7) h) 100%, #fff); }
+/* ---------------------------------------------------------------- the command bar answer: the same type */
+#cmd-ai .a5-meta { display: none; }
+#cmd-ai .a5-think { margin: 0 0 8px; }
+#cmd-ai .a5-think-h { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px 0 8px; border: 0; border-radius: 999px; font: 600 12px/1 var(--font); color: var(--m-fg2, var(--fg2)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+#cmd-ai .a5-think-h svg { width: 12px; height: 12px; }
+#cmd-ai .a5-think-ic { color: var(--accent); display: inline-grid; }
+#cmd-ai .a5-think-p { display: none; }
+#cmd-ai .a5-think-b { display: none; margin: 6px 0 0; font: 400 12.5px/1.5 var(--font); color: var(--m-fg3, var(--fg3)); white-space: pre-wrap; }
+#cmd-ai .a5-think.open .a5-think-b { display: block; }
+#cmd-ai .a5-think.live b { opacity: .8; }
+#cmd-ai .a4-md.a5-hide { display: none; }
+#cmd-ai .a5-fu { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#cmd-ai .a5-fu:empty { display: none; }
+#cmd-ai .a5-fq { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 9px; border: 0; border-radius: 999px; font: 500 12.5px/1.3 var(--font); color: var(--m-fg, var(--fg)); background: color-mix(in srgb, var(--accent) 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+#cmd-ai .a5-fq:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#cmd-ai .a5-fq svg { width: 12px; height: 12px; color: var(--accent); }
+#cmd-ai .a4-cite { display: inline-grid; place-items: center; vertical-align: super; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 3px; border: 0; border-radius: 999px; font: 700 9.5px/1 var(--font); color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
+#cmd-ai .a4-code pre, #cmd-ai .a4-code code { white-space: pre-wrap !important; word-break: break-word; }
+
+/* ---------------------------------------------------------------- Liquid Glass: the whole sheet is one lens */
+html body.liquid:not(.incognito) #aipanel {
+  background:
+    radial-gradient(120% 50% at 20% -10%, rgba(255, 255, 255, .55), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .12) 40%, rgba(255, 255, 255, .2)),
+    color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .5)) !important;
+  -webkit-backdrop-filter: var(--lg, blur(0)) blur(26px) saturate(180%) brightness(1.06) !important; backdrop-filter: var(--lg, blur(0)) blur(26px) saturate(180%) brightness(1.06) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -1px 0 rgba(255, 255, 255, .45), inset 0 0 22px 2px rgba(255, 255, 255, .3), inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, .5)),
+    0 30px 60px -24px color-mix(in srgb, var(--accent) 55%, rgba(20, 10, 40, .45)) !important; }
+html body.liquid.lg-moving:not(.incognito) #aipanel { -webkit-backdrop-filter: blur(26px) saturate(180%) brightness(1.06) !important; backdrop-filter: blur(26px) saturate(180%) brightness(1.06) !important; }
+html body.liquid:not(.incognito) #aipanel .a5-mesh { opacity: .75; }
+html body.liquid:not(.incognito) #aipanel :is(.a5-composer, .a4-sug, .a4-srcq, .a5-fq, .a4-table, .a5-th-search, .a5-menu) {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .62), rgba(255, 255, 255, .4)) !important; }
+html body.liquid:not(.incognito) #aipanel .a5-composer { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 0 0 1px rgba(255, 255, 255, .6), 0 16px 34px -20px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .3)) !important; }
+html body.liquid:not(.incognito) #aipanel .a4-sug, html body.liquid:not(.incognito) #aipanel .a4-srcq { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(255, 255, 255, .55), 0 10px 24px -18px color-mix(in srgb, var(--accent) 60%, rgba(0, 0, 0, .3)) !important; }
+@media (prefers-color-scheme: dark) {
+  html body.liquid:not(.incognito):not(.chrome-light) #aipanel {
+    background: radial-gradient(120% 50% at 20% -10%, rgba(255, 255, 255, .14), transparent 60%), linear-gradient(180deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02) 40%), color-mix(in srgb, var(--accent) 14%, rgba(14, 10, 26, .62)) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, .12)), inset 0 0 22px 2px rgba(255, 255, 255, .05), 0 30px 60px -20px rgba(0, 0, 0, .7) !important; }
+  html body.liquid:not(.incognito):not(.chrome-light) #aipanel :is(.a5-composer, .a4-sug, .a4-srcq, .a5-fq, .a4-table, .a5-th-search, .a5-menu) {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .04)), color-mix(in srgb, var(--accent) 10%, rgba(20, 16, 32, .55)) !important; }
+  html body.liquid:not(.incognito):not(.chrome-light) #aipanel .a5-composer { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 0 0 1px rgba(255, 255, 255, .1), 0 16px 34px -20px rgba(0, 0, 0, .7) !important; }
+  html body.liquid:not(.incognito):not(.chrome-light) #aipanel :is(.a4-sug, .a4-srcq) { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), inset 0 0 0 1px rgba(255, 255, 255, .08) !important; }
+}
+
+/* ---------------------------------------------------------------- still motion */
+@media (prefers-reduced-motion: reduce) {
+  #aipanel *, #aipanel *::before, #aipanel *::after { animation: none !important; }
+}
+body[data-motion="off"] #aipanel *, body[data-motion="off"] #aipanel *::before, body[data-motion="off"] #aipanel *::after { animation: none !important; }
+
+/* final tidy: no older-layer fills behind the user pill, no rule under the hero, a roomier chip row */
+html body #aipanel .ai-msg.user.user { background: none !important; background-image: none !important; box-shadow: none !important; padding: 0 !important; border: 0 !important; color: var(--a5-ink) !important; }
+html body #aipanel .ai-msg.user.user::before, html body #aipanel .ai-msg.user.user::after { display: none !important; }
+html body #aipanel .a5-head, html body #aipanel .a5-head > *, html body #aipanel .a5-head .a4-top { border: 0 !important; border-bottom: 0 !important; box-shadow: none !important; }
+html body #aipanel .a5-head::after { display: none !important; }
+html body #aipanel #ai-ctx .a4-ctx-t { max-width: 92px; }
+html body #aipanel .a5-chip { padding: 0 8px 0 6px !important; }
+/* loading indicators keep going while Wisp AI works (maison45 stops every other loop) */
+#aipanel.busy .a5-ring, #aipanel .a4-caret, #aipanel .a5-think.live b::after, #aipanel .a5-think.live .a5-think-ic, #aipanel .a4-searching:not(.done) .a4-sg { animation-iteration-count: infinite !important; }
+/* the welcome sits in the middle of the space between the header and the composer */
+html body #aipanel .a4-welcome { margin: auto 0 !important; }
+/* what scrolls up under the header fades out well before it (no ghost line, no sliver of a pill) */
+html body #aipanel .ai-log { padding-top: 20px !important; mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, .25) 8px, #000 26px, #000 calc(100% - 16px), transparent); }
+/* chips shrink with an ellipsis before anything is cut off */
+html body #aipanel .a5-chip { flex: none; }
+html body #aipanel #ai-ctx { flex: 0 1 auto; min-width: 70px; }
+html body #aipanel #ai-ctx .a4-ctx-t { min-width: 0; }
+
+/* ---------------------------------------------------------------- Do it for me and Cmd K actions: the same family */
+html body #aipanel .ag-orb { width: 22px !important; height: 22px !important; border-radius: 7px !important; overflow: hidden; background: none !important; box-shadow: 0 3px 10px -4px var(--a5-glow) !important; }
+html body #aipanel .ag-orb img { width: 100%; height: 100%; display: block; }
+html body #aipanel .ag-head b { font: 650 13px/1 "Geist", var(--font) !important; color: var(--a5-ink) !important; }
+html body #aipanel .ai-msg.agent:not([data-state]) .ag-head em { color: color-mix(in srgb, var(--accent) 75%, var(--a5-ink)) !important; background: color-mix(in srgb, var(--accent) 13%, transparent) !important; }
+html body #aipanel .ag-card.confirm { border-radius: 14px !important; background: color-mix(in srgb, var(--accent) 7%, var(--a5-card)) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 10px 24px -18px var(--a5-glow) !important; }
+html body #aipanel .ag-card .btn.primary { background: var(--accent) !important; color: #fff !important; box-shadow: 0 6px 14px -8px var(--a5-glow) !important; }
+html body #cmd-ai .a4k-reply { font: 600 14px/1.45 "Geist", var(--font) !important; color: var(--a5-ink) !important; }
+html body #cmd-ai .a4k-step { border-radius: 14px !important; background: color-mix(in srgb, var(--accent) 6%, var(--a5-card)) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent) !important; }
+html body #cmd-ai .a4k-verb { color: #fff !important; background: var(--accent) !important; background-image: none !important; letter-spacing: .06em !important; }
+html body #cmd-ai .a4k-step.s-close .a4k-verb { background: var(--a5-deep) !important; }
+html body #cmd-ai .a4k-item { color: var(--a5-ink) !important; }
+html body #cmd-ai .a4k-bar .a4-act.primary, html body #cmd-ai .a4k-go { background: var(--accent) !important; color: #fff !important; box-shadow: 0 8px 18px -10px var(--a5-glow) !important; }
+/* the chip row stays calm: chips that are off show just their icon (and the tab count), named on hover; a chip that
+   is on shows its name, so the page title has room to be read */
+html body #aipanel .a5-chip:not(.on):not(.add):not(#ai-ctx) > span { display: none; }
+html body #aipanel .a5-chip:not(.on):not(.add):not(#ai-ctx) { padding: 0 8px !important; gap: 3px; }
+html body #aipanel #ai-ctx { min-width: 96px; }
+html body #aipanel #ai-ctx .a4-ctx-t { max-width: 150px; }
+/* under the name, without a page: a quiet line, never a second title */
+html body #aipanel .a5-sub #ai-title { all: unset; display: block; font: 500 12px/1.2 "Geist", var(--font) !important; color: var(--a5-ink3) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0 !important; }
+html body #aipanel.reading .a5-sub #ai-title { display: none; }
+/* no key yet: the card sits on the sheet, its main button in your colour */
+html body #aipanel .a4-setup { background: var(--a5-card) !important; border: 0 !important; border-radius: 20px !important; box-shadow: inset 0 0 0 1px var(--a5-line), 0 18px 40px -28px var(--a5-glow) !important; }
+html body #aipanel .a4-setup .btn.primary { background: var(--accent) !important; color: #fff !important; box-shadow: 0 8px 18px -10px var(--a5-glow) !important; }
+html body #aipanel .a4-setup .btn:not(.primary) { background: color-mix(in srgb, var(--accent) 10%, transparent) !important; color: var(--a5-ink) !important; }

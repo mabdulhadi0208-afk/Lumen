@@ -8,9 +8,12 @@ const API = () => process.env.LUMEN_AI_API || 'https://api.anthropic.com/v1/mess
 const MODELS_URL = () => API().replace(/\/messages\/?$/, '/models')
 const MODELS = { fast: 'claude-haiku-5-5', smart: 'claude-sonnet-5-5', best: 'claude-opus-5-5' }
 // Effort per tier: a side panel answer should arrive quickly, Best is allowed to think harder.
-const EFFORT = { fast: 'low', smart: 'low', best: 'medium' }
-const TIER_NAMES = { fast: 'Fast', smart: 'Smart', best: 'Best' }
-
+const EFFORT = { fast: 'low', smart: 'low', best: 'high' }
+const TIER_NAMES = { auto: 'Auto', fast: 'Fast', smart: 'Smart', best: 'Best' }
+// Room for the answer (thinking counts against it too): an answer is never cut short by a small budget
+const MAX_OUT = { fast: 32000, smart: 64000, best: 64000 }
+// Auto (the default): quick, mechanical jobs go to Fast, conversation and anything that needs judgement to Smart
+const QUICK_MODES = new Set(['define', 'translate', 'rewrite', 'improve', 'shorten', 'grammar', 'explain', 'summarize', 'keypoints'])
 const key = () => { const k = D.settings.get('aiKey'); return k ? D.dec(k) : '' }
 const ready = () => !!key()
 function setKey(k) {
@@ -30,8 +33,12 @@ function markLegacyFree() {
   return true
 }
 const legacyFree = () => D.settings.get('aiLegacyFree') === true
-const tier = () => MODELS[D.settings.get('aiModel')] ? D.settings.get('aiModel') : 'fast'
-const model = () => MODELS[tier()]
+// the setting: auto | fast | smart | best (anything else reads as auto)
+const setting = () => { const v = D.settings.get('aiModel'); return MODELS[v] || v === 'auto' ? v : 'auto' }
+// the tier a request runs on: the setting, or for Auto the one that suits the job
+function tierFor(mode) { const s = setting(); if (s !== 'auto') return s; return QUICK_MODES.has(String(mode || 'chat')) ? 'fast' : 'smart' }
+const tier = () => setting()
+const model = (mode) => MODELS[tierFor(mode)]
 
 function headers(k = key(), withFallback = false) {
   const h = { 'content-type': 'application/json', 'x-api-key': k, 'anthropic-version': '2023-06-01' }
@@ -72,123 +79,204 @@ async function post(body, signal, withFallback) {
   }
 }
 
-function requestBody({ system, messages, maxTokens }, streaming) {
-  const t = tier(), body = { model: MODELS[t], max_tokens: maxTokens, system, messages, output_config: { effort: EFFORT[t] } }
-  // 4.2: Fast answers without thinking first, so the first words arrive almost at once (Haiku 5.5 thinks by default;
-  // turning it off is accepted at effort high and below). Smart and Best keep thinking, for better answers.
+function requestBody({ system, messages, maxTokens, tier: t }, streaming) {
+  t = MODELS[t] ? t : tierFor('chat')
+  const body = { model: MODELS[t], max_tokens: maxTokens || MAX_OUT[t], system, messages, output_config: { effort: EFFORT[t] } }
+  // Fast answers without thinking first, so the first words arrive almost at once (Haiku 5.5 thinks by default;
+  // turning it off is accepted at effort high and below). Smart and Best think adaptively, and the reasoning comes
+  // back as a readable summary, shown under Thinking while it happens.
   if (t === 'fast') body.thinking = { type: 'disabled' }
+  else body.thinking = { type: 'adaptive', display: 'summarized' }
   if (streaming) body.stream = true
   // the conversation so far is cached too, so a follow-up only pays for the new question
   body.cache_control = { type: 'ephemeral' }
   // Sonnet and Opus: if Claude declines on a safety classifier, the API retries on a fallback model in the same call
   if (t !== 'fast') body.fallbacks = 'default'
-  return { body, withFallback: t !== 'fast' }
+  return { body, withFallback: t !== 'fast', tier: t }
 }
 
-// Streams a reply. on({ text }) for text, on({ cite }) when a text block with citations closes. Returns the full text.
-// 4.6.2: Anthropic's web search runs on the server, in the same request, so questions about current things (ratings,
-// news, prices, scores) get real answers with sources. The dynamic-filtering version needs Sonnet or Opus; Haiku (Fast)
-// takes the basic one. A request that rejects one falls back to the other, then to no search at all.
-const SEARCH_TYPES = { fast: ['web_search_20250305'], smart: ['web_search_20260209', 'web_search_20250305'], best: ['web_search_20260209', 'web_search_20250305'] }
+// Streams a reply. on({ text }) for text, on({ thinking }) for the reasoning summary, on({ searching }) / on({ results })
+// for the web search, on({ fetching }) / on({ fetched }) for web fetch, on({ cite }) when a text block with citations
+// closes. Returns { text, stop, usage, resumes, continued, refused }.
+// Web search and web fetch run on Anthropic's servers in the same request, so questions about current things get real
+// answers with sources. Smart and Best get the newest (dynamic filtering) versions, Fast the basic search. A request
+// that rejects one set falls back to the next, then to no tools at all.
+const SEARCH = t => ({ type: t, name: 'web_search', max_uses: 5 })
+const FETCH = t => ({ type: t, name: 'web_fetch', max_uses: 3, citations: { enabled: true }, max_content_tokens: 24000 })
+const TOOLSETS = {
+  fast: [[SEARCH('web_search_20250305')]],
+  smart: [[SEARCH('web_search_20260318'), FETCH('web_fetch_20260318')], [SEARCH('web_search_20260209'), FETCH('web_fetch_20260209')], [SEARCH('web_search_20250305')]],
+}
+TOOLSETS.best = TOOLSETS.smart
 const searchOn = () => D.settings.get('aiWebSearch') !== false
-const toolRejected = (status, text) => status === 400 && /web_search|tools?\b|tool type|server tool/i.test(text || '')
+const toolRejected = (status, text) => status === 400 && /web_search|web_fetch|tools?\b|tool type|server tool/i.test(text || '')
+const sleep = (ms, signal) => new Promise((res, rej) => { const t = setTimeout(res, ms); if (signal) signal.addEventListener('abort', () => { clearTimeout(t); const a = new Error('Stopped'); a.name = 'AbortError'; rej(a) }, { once: true }) })
+const stopped = () => { const a = new Error('Stopped'); a.name = 'AbortError'; return a }
+// how long a stream may stay completely silent before it counts as dropped (the API sends pings while it thinks)
+const IDLE_MS = () => +process.env.LUMEN_AI_IDLE_MS || 120000
+const CONTINUE = 'Continue exactly where you stopped, mid-sentence if need be. Do not repeat anything you already wrote and do not mention the interruption.'
+// an answer is never cut short: a turn that pauses (a long web search), runs out of room (max_tokens) or loses its
+// connection part-way carries on in a new request, up to this many times in all
+const MAX_RESUME = 5
+
 async function stream(req, on, signal) {
   if (!ready()) throw aiError('nokey', MESSAGES.nokey)
-  const { search, ...rest } = req
-  const { body, withFallback } = requestBody({ maxTokens: 16000, ...rest }, true)
-  const kinds = search && searchOn() ? [...(SEARCH_TYPES[tier()] || SEARCH_TYPES.fast), null] : [null]
-  let res = null
-  // 4.6.3: a web search that runs long stops with stop_reason pause_turn; Lumen sends the turn back with what Claude
-  // wrote so far (every block, as it came) and the server carries on where it paused, up to MAX_RESUME times
-  const MAX_RESUME = 3, baseMessages = body.messages
-  let full = '', stop = '', usage = null, resumes = 0
-  const sent = []   // the assistant content of the paused requests so far
+  const { search, mode, ...rest } = req
+  const { body, withFallback, tier: t } = requestBody({ tier: tierFor(mode), ...rest }, true)
+  let sets = search && searchOn() ? [...(TOOLSETS[t] || TOOLSETS.fast), null] : [null]
+  const baseMessages = body.messages
+  let full = '', stop = '', usage = null, resumes = 0, continued = 0, retried = 0
+  const after = []   // assistant (and "continue") turns added after the user's question, as the API wants them back
   for (;;) {
-  if (sent.length) body.messages = [...baseMessages, ...sent.map(content => ({ role: 'assistant', content }))]
-  for (let k = 0; k < kinds.length; k++) {
-    if (kinds[k]) body.tools = [{ type: kinds[k], name: 'web_search', max_uses: 5 }]; else delete body.tools
-    res = await post(body, signal, withFallback)
-    if (res.ok) break
-    const txt = await res.text().catch(() => '')
-    if (kinds[k] && k < kinds.length - 1 && toolRejected(res.status, txt)) continue
-    throw errFor(res.status, txt, res.headers)
+    if (signal && signal.aborted) throw stopped()
+    body.messages = after.length ? [...baseMessages, ...after] : baseMessages
+    let res = null
+    for (let k = 0; k < sets.length; k++) {
+      if (sets[k]) body.tools = sets[k]; else delete body.tools
+      try { res = await post(body, signal, withFallback) }
+      catch (e) {
+        // the connection failed before anything came back: one more try after a short pause
+        if (e.kind === 'offline' && retried < 1) { retried++; await sleep(1200, signal); k--; continue }
+        throw e
+      }
+      if (res.ok) break
+      const txt = await res.text().catch(() => '')
+      if (sets[k] && k < sets.length - 1 && toolRejected(res.status, txt)) continue
+      const err = errFor(res.status, txt, res.headers)
+      if (err.kind === 'overloaded' && retried < 1) { retried++; await sleep(1500, signal); k--; continue }
+      throw err
+    }
+    // when a request worked with a tool set, the follow-up requests use the same one (and never fall back again)
+    sets = [body.tools || null]
+    const r = await readStream(res, on, signal, s => { full += s })
+    stop = r.stop; if (r.usage) usage = r.usage
+    const blocks = r.blocks
+    if (signal && signal.aborted) throw stopped()
+    // the server paused a long turn (web search): send it back as it came and it carries on
+    if (stop === 'pause_turn' && resumes < MAX_RESUME && blocks.length) {
+      resumes++
+      after.push({ role: 'assistant', content: blocks.filter(c => !(c.type === 'text' && !c.text)) })
+      continue
+    }
+    // out of room, or the connection dropped (or the service hiccupped) part-way: keep going from where it stopped
+    const cut = stop === 'max_tokens' || r.dropped
+    if (cut && continued < MAX_RESUME) {
+      const keep = whole(blocks)
+      if (!keep.length) {
+        // nothing usable came back yet: ask again from the start (once)
+        if (r.dropped && retried < 2) { retried++; await sleep(1200, signal); continue }
+      } else {
+        continued++
+        after.push({ role: 'assistant', content: keep }, { role: 'user', content: CONTINUE })
+        on({ continuing: true })
+        continue
+      }
+    }
+    if (r.dropped) throw r.dropped
+    break
   }
-  // when a request worked with a search type, the resumes use the same one (and never fall back again)
-  if (body.tools) kinds.splice(0, kinds.length, kinds.find(x => x && body.tools[0].type === x))
-  else kinds.splice(0, kinds.length, null)
+  if (stop === 'refusal' && !full.trim()) throw aiError('refusal', MESSAGES.refusal)
+  return { text: full, stop, usage, resumes, continued, refused: stop === 'refusal' }
+}
+// the blocks of a cut-off turn that can go back to the API: text, thinking that was signed, and server tool calls
+// that got their results
+function whole(blocks) {
+  const done = new Set(blocks.filter(b => /_tool_result$/.test(b.type)).map(b => b.tool_use_id))
+  const out = blocks.filter(b => (b.type === 'text' && b.text) || (b.type === 'thinking' && b.signature) || b.type === 'redacted_thinking' ||
+    (b.type === 'server_tool_use' && done.has(b.id)) || (/_tool_result$/.test(b.type) && b.tool_use_id))
+  // the turn must say something: thinking alone is not a turn
+  return out.some(b => b.type === 'text' || b.type === 'server_tool_use') ? out : []
+}
+// Reads one SSE response. Robust to events split across chunks, CRLF line ends and multi-line data fields.
+async function readStream(res, on, signal, addText) {
   const reader = res.body.getReader()
   const dec = new TextDecoder()
-  let buf = ''
-  stop = ''
-  const blocks = new Map()   // index -> { text: bool, cites: [] }
-  const raw = new Map()      // index -> the content block as the API will want it back (for pause_turn)
+  let buf = '', stop = '', usage = null, dropped = null
+  const blocks = new Map()   // index -> { type, cites: [], json: '' }
+  const raw = new Map()      // index -> the content block as the API will want it back
+  let idle = null
+  const arm = () => { clearTimeout(idle); idle = setTimeout(() => { dropped = aiError('offline', 'The connection went quiet while Claude was answering.'); try { reader.cancel() } catch {} }, IDLE_MS()) }
+  const handle = ev => {
+    if (ev.type === 'content_block_start') {
+      const cb = ev.content_block || {}
+      blocks.set(ev.index, { type: cb.type, cites: [], json: '' })
+      raw.set(ev.index, JSON.parse(JSON.stringify(cb)))
+      if (cb.type === 'server_tool_use' && cb.name === 'web_search') on({ searching: (cb.input && cb.input.query) || '' })
+      else if (cb.type === 'server_tool_use' && cb.name === 'web_fetch') on({ fetching: (cb.input && cb.input.url) || '' })
+      else if (cb.type === 'web_search_tool_result') on({ results: Array.isArray(cb.content) ? cb.content.filter(r => r && r.url).map(r => ({ url: String(r.url), title: String(r.title || '') })) : [] })
+      else if (cb.type === 'web_fetch_tool_result') { const c = cb.content || {}; if (c.url) on({ fetched: { url: String(c.url), title: String((c.content && c.content.title) || '') } }) }
+      else if (cb.type === 'thinking') on({ thinkStart: true })
+    } else if (ev.type === 'content_block_delta' && ev.delta) {
+      const b = blocks.get(ev.index) || { type: 'text', cites: [], json: '' }
+      const rb = raw.get(ev.index)
+      const d = ev.delta
+      if (rb) {
+        if (d.type === 'text_delta') rb.text = (rb.text || '') + (d.text || '')
+        else if (d.type === 'citations_delta' && d.citation) (rb.citations = rb.citations || []).push(d.citation)
+        else if (d.type === 'thinking_delta') rb.thinking = (rb.thinking || '') + (d.thinking || '')
+        else if (d.type === 'signature_delta') rb.signature = d.signature
+      }
+      if (d.type === 'text_delta' && d.text) { addText(d.text); on({ text: d.text }) }
+      else if (d.type === 'thinking_delta' && d.thinking) on({ thinking: d.thinking })
+      else if (d.type === 'citations_delta' && d.citation) b.cites.push(d.citation)
+      else if (d.type === 'input_json_delta' && b.type === 'server_tool_use') b.json += d.partial_json || ''
+      blocks.set(ev.index, b)
+    } else if (ev.type === 'content_block_stop') {
+      const b = blocks.get(ev.index), rb = raw.get(ev.index)
+      if (b && b.type === 'server_tool_use' && b.json) {
+        try { const inp = JSON.parse(b.json); if (rb) rb.input = inp; if (inp.query) on({ searching: String(inp.query) }); else if (inp.url) on({ fetching: String(inp.url) }) } catch {}
+      }
+      if (b && b.type === 'thinking') on({ thinkEnd: true })
+      if (b && b.cites.length) for (const c of b.cites) {
+        if (c.type === 'web_search_result_location' || c.url) on({ cite: { web: true, url: String(c.url || ''), title: String(c.title || ''), quote: String(c.cited_text || '').trim() } })
+        else on({ cite: { quote: String(c.cited_text || '').trim(), doc: c.document_index | 0, title: c.document_title || '' } })
+      }
+    } else if (ev.type === 'message_delta' && ev.delta) { if (ev.delta.stop_reason) stop = ev.delta.stop_reason; if (ev.usage) usage = { ...(usage || {}), ...ev.usage } }
+    else if (ev.type === 'message_start' && ev.message && ev.message.usage) usage = ev.message.usage
+    else if (ev.type === 'error') {
+      const t = ev.error && ev.error.type
+      // a hiccup on the service's side part-way: carry on from what arrived
+      if (t === 'overloaded_error' || t === 'api_error') { dropped = aiError('overloaded', MESSAGES.overloaded); return }
+      if (t === 'rate_limit_error') throw aiError('rate', MESSAGES.rate, { retryAfter: 20 })
+      throw aiError('other', (ev.error && ev.error.message) || 'The answer was cut off by an error.')
+    }
+  }
   try {
+    arm()
     for (;;) {
       const { value, done } = await reader.read()
       if (done) break
-      buf += dec.decode(value, { stream: true })
+      arm()
+      buf += dec.decode(value, { stream: true }).replace(/\r\n?/g, '\n')
       let i
       while ((i = buf.indexOf('\n\n')) >= 0) {
         const chunk = buf.slice(0, i); buf = buf.slice(i + 2)
-        const line = chunk.split('\n').find(l => l.startsWith('data:'))
-        if (!line) continue
-        let ev; try { ev = JSON.parse(line.slice(5).trim()) } catch { continue }
-        if (ev.type === 'content_block_start') {
-          const cb = ev.content_block || {}
-          blocks.set(ev.index, { text: cb.type === 'text', cites: [], type: cb.type, json: '' })
-          raw.set(ev.index, JSON.parse(JSON.stringify(cb)))
-          // the server's own tools: a search starting, and its results (a list; an error comes back as an object)
-          if (cb.type === 'server_tool_use' && cb.name === 'web_search') on({ searching: (cb.input && cb.input.query) || '' })
-          else if (cb.type === 'web_search_tool_result') on({ results: Array.isArray(cb.content) ? cb.content.filter(r => r && r.url).map(r => ({ url: String(r.url), title: String(r.title || '') })) : [] })
-        } else if (ev.type === 'content_block_delta' && ev.delta) {
-          const b = blocks.get(ev.index) || { text: true, cites: [] }
-          const rb = raw.get(ev.index)
-          if (rb) {
-            if (ev.delta.type === 'text_delta') rb.text = (rb.text || '') + (ev.delta.text || '')
-            else if (ev.delta.type === 'citations_delta' && ev.delta.citation) (rb.citations = rb.citations || []).push(ev.delta.citation)
-            else if (ev.delta.type === 'thinking_delta') rb.thinking = (rb.thinking || '') + (ev.delta.thinking || '')
-            else if (ev.delta.type === 'signature_delta') rb.signature = ev.delta.signature
-          }
-          if (ev.delta.type === 'text_delta' && ev.delta.text) { full += ev.delta.text; on({ text: ev.delta.text }) }
-          else if (ev.delta.type === 'citations_delta' && ev.delta.citation) b.cites.push(ev.delta.citation)
-          else if (ev.delta.type === 'input_json_delta' && b.type === 'server_tool_use') b.json += ev.delta.partial_json || ''
-          blocks.set(ev.index, b)
-        } else if (ev.type === 'content_block_stop') {
-          const b = blocks.get(ev.index)
-          if (b && b.type === 'server_tool_use' && b.json) { try { const inp = JSON.parse(b.json); const rb = raw.get(ev.index); if (rb) rb.input = inp; if (inp.query) on({ searching: String(inp.query) }) } catch {} }
-          if (b && b.cites.length) for (const c of b.cites) {
-            if (c.type === 'web_search_result_location' || c.url) on({ cite: { web: true, url: String(c.url || ''), title: String(c.title || ''), quote: String(c.cited_text || '').trim() } })
-            else on({ cite: { quote: String(c.cited_text || '').trim(), doc: c.document_index | 0, title: c.document_title || '' } })
-          }
-        } else if (ev.type === 'message_delta' && ev.delta) { if (ev.delta.stop_reason) stop = ev.delta.stop_reason; if (ev.usage) usage = ev.usage }
-        else if (ev.type === 'message_start' && ev.message && ev.message.usage) usage = ev.message.usage
-        else if (ev.type === 'error') {
-          const t = ev.error && ev.error.type
-          if (t === 'overloaded_error') throw aiError('overloaded', MESSAGES.overloaded)
-          if (t === 'rate_limit_error') throw aiError('rate', MESSAGES.rate, { retryAfter: 20 })
-          throw aiError('other', (ev.error && ev.error.message) || 'The answer was cut off by an error.')
-        }
+        const data = chunk.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).replace(/^ /, '')).join('\n')
+        if (!data) continue
+        let ev; try { ev = JSON.parse(data) } catch { continue }
+        handle(ev)
+        if (dropped) break
       }
+      if (dropped) break
     }
+    // a last event without the blank line after it
+    if (!dropped && buf.trim()) { const data = buf.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).replace(/^ /, '')).join('\n'); try { if (data) handle(JSON.parse(data)) } catch {} }
   } catch (e) {
-    if (e.name === 'AbortError' || (signal && signal.aborted)) { const a = new Error('Stopped'); a.name = 'AbortError'; throw a }
-    if (e.kind) throw e
-    throw aiError('offline', 'The connection dropped while Claude was answering. Try again.')
-  }
-  if (stop === 'pause_turn' && resumes < MAX_RESUME && raw.size && !(signal && signal.aborted)) {
-    resumes++
-    sent.push([...raw.keys()].sort((a, b) => a - b).map(i => raw.get(i)).filter(c => !(c.type === 'text' && !c.text)))
-    continue
-  }
-  break
-  }
-  if (stop === 'refusal' && !full.trim()) throw aiError('refusal', MESSAGES.refusal)
-  return { text: full, stop, usage, resumes }
+    if (e.name === 'AbortError' || (signal && signal.aborted)) { clearTimeout(idle); throw stopped() }
+    if (e.kind) { clearTimeout(idle); throw e }
+    dropped = aiError('offline', 'The connection dropped while Claude was answering. Try again.')
+  } finally { clearTimeout(idle) }
+  if (signal && signal.aborted) throw stopped()
+  // a stream that ended without saying why was cut off on the way
+  if (!dropped && !stop) dropped = aiError('offline', 'The connection dropped while Claude was answering. Try again.')
+  return { stop, usage, dropped, blocks: [...raw.keys()].sort((a, b) => a - b).map(i => raw.get(i)) }
 }
 
-async function once({ system, messages, maxTokens = 4000 }, signal) {
+async function once({ system, messages, maxTokens = 16000, mode = 'plan' }, signal) {
   if (!ready()) throw aiError('nokey', MESSAGES.nokey)
-  const { body, withFallback } = requestBody({ system, messages, maxTokens }, false)
+  // plans and groupings are quick jobs: Fast on Auto, the chosen model otherwise
+  const t = setting() === 'auto' ? 'fast' : setting()
+  const { body, withFallback } = requestBody({ system, messages, maxTokens, tier: t }, false)
   const res = await post(body, signal, withFallback)
   const text = await res.text()
   if (!res.ok) throw errFor(res.status, text, res.headers)
@@ -208,9 +296,9 @@ function warm() {
 
 // 4.3: one turn of Claude in Lumen (the agent): a tool-using request on Smart (Sonnet) or Best (Opus), never Fast.
 // Returns the parsed message; the caller appends its content unchanged (thinking blocks included) to the history.
-async function agentTurn({ system, tools, messages, maxTokens = 8000 }, signal) {
+async function agentTurn({ system, tools, messages, maxTokens = 16000 }, signal) {
   if (!ready()) throw aiError('nokey', MESSAGES.nokey)
-  const t = tier() === 'best' ? 'best' : 'smart'
+  const t = setting() === 'best' ? 'best' : 'smart'
   const body = { model: MODELS[t], max_tokens: maxTokens, system, tools, messages, output_config: { effort: t === 'best' ? 'medium' : 'low' }, cache_control: { type: 'ephemeral' }, fallbacks: 'default' }
   const res = await post(body, signal, true)
   const text = await res.text()
@@ -237,10 +325,12 @@ async function validate(k) {
 }
 
 const SYSTEM = `You are Wisp AI, a general AI assistant built into the Wisp web browser. Answer whatever the user asks, directly and helpfully, like any capable assistant: questions about the world, advice, writing, code, maths, ideas.
-The page or tabs the user has open may be attached as documents. They are optional context, not the topic. Use them when the question is about them (this page, this video, this article, "summarize", "explain this", a quoted passage) or when they clearly help, and then cite the passages you rely on. When the question is about something else, answer it from your own knowledge and the web, and do not mention the page at all: never say that the page does not contain the answer.
-When you can search the web, use it for anything current or specific that you are not sure of (recent releases, game and player ratings, news, prices, scores, schedules), and answer from what you find.
-Format with Markdown: short paragraphs, bullet lists only for several separate items, a table only for real comparisons, fenced code blocks for code. Use a heading only in long answers. Never use emoji.
-Be direct and concise; lead with the answer. Match the language the user writes in; when there is no user text, use the language of the page.`
+Context: the page the user is on, their open tabs, a video's transcript, their browsing history or a passage they selected may be attached as documents or quoted. They are optional context, not the topic. Use them when the question is about them (this page, this video, this article, "summarize", "explain this", a quoted passage) or when they clearly help, and then cite the passages you rely on. When the question is about something else, answer it from your own knowledge and the web, and do not mention the page at all: never say that the page does not contain the answer.
+When you can search the web, use it for anything current or specific that you are not sure of (recent releases, ratings, news, prices, scores, schedules, versions), and answer from what you find. When an answer rests on the web, say so in a few words ("According to ...") and cite the sources. You can also fetch a web address the user gives you.
+Be honest about uncertainty: if you are not sure, or sources disagree, say so plainly instead of guessing. Never invent facts, quotes, numbers or links.
+Format with Markdown: lead with the answer in the first sentence, then short paragraphs; bullet lists only for several separate items; a table only for real comparisons; fenced code blocks with the language for code. Use a heading only in long answers. Bold the one or two phrases that matter most. Never use emoji.
+Be concise: say what matters and stop. Match the language the user writes in; when there is no user text, use the language of the page.
+After a conversational answer, end with up to three short follow-up questions the user is likely to ask next, written as the user would ask them, inside <followups> tags, one per line starting with "- ". Leave the follow-ups out of translations, rewrites and corrections.`
 
 const SYSTEM_TOOL = `You are Wisp AI inside the Wisp web browser. Do exactly the task asked and reply with the result only: no preamble, no quotes around it, no notes after it, never emoji.`
 
@@ -263,7 +353,7 @@ Tabs (id, title, url):
 ${list}
 
 Reply as: {"groups":[{"name":"Work","color":"green","ids":[1,2]}]}` }],
-    maxTokens: 4000,
+    maxTokens: 8000,
   })
   const m = out.match(/\{[\s\S]*\}/)
   const j = JSON.parse(m ? m[0] : out)
@@ -275,4 +365,4 @@ Reply as: {"groups":[{"name":"Work","color":"green","ids":[1,2]}]}` }],
   })).filter(g => g.ids.length >= 2)
 }
 
-module.exports = { ready, setKey, markLegacyFree, legacyFree, warm, agentTurn, stream, once, validate, groupTabs, docBlock, SYSTEM, SYSTEM_TOOL, MODELS, TIER_NAMES, tier, model, aiError, MESSAGES }
+module.exports = { tierFor, setting, QUICK_MODES, ready, setKey, markLegacyFree, legacyFree, warm, agentTurn, stream, once, validate, groupTabs, docBlock, SYSTEM, SYSTEM_TOOL, MODELS, TIER_NAMES, tier, model, aiError, MESSAGES }

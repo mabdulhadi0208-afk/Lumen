@@ -55,11 +55,11 @@ app.whenReady().then(async () => {
   ok(c[3] && Array.isArray(c[3].content) && c[3].content[0].encrypted_content === 'e0', 'the search results go back as they came')
   ok(JSON.stringify(p2.tools) === JSON.stringify(posts[0].tools), 'the resume asks with the same web search tool')
   ok(r.stop === 'end_turn' && got === 'Part 1. Part 2. ' && r.text === got, `the reply holds the text of both parts (${JSON.stringify(r.text)})`)
-  // gives up after 3 resumes
+  // gives up after 5 resumes (Wisp AI: up from 3, so a long search is not cut short)
   posts.length = 0; pauses = 10
   ;({ r } = await ask())
-  ok(posts.length === 4 && r.stop === 'pause_turn', `it resumes at most 3 times (${posts.length} requests, stop ${r.stop})`)
-  ok(posts[3].messages.filter(x => x.role === 'assistant').length === 3, 'each resume carries every paused part so far')
+  ok(posts.length === 6 && r.stop === 'pause_turn', `it resumes at most 5 times (${posts.length} requests, stop ${r.stop})`)
+  ok(posts[5].messages.filter(x => x.role === 'assistant').length === 5, 'each resume carries every paused part so far')
   // no pause: one request, as before
   posts.length = 0; pauses = 0
   ;({ r } = await ask())

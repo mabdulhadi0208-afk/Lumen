@@ -146,7 +146,7 @@ app.whenReady().then(async () => {
   // ---- Ask still asks
   await ex(`document.querySelector('#aipanel .ag-mode button[data-m="ask"]').click(); true`); await wait(300)
   ok(!(await ex(`document.getElementById('aipanel').classList.contains('agentmode')`)), 'Ask goes back to questions')
-  ok(await ex(`document.getElementById('ai-title').textContent !== 'Do it for me' && document.getElementById('ai-tier').textContent === 'Fast'`), 'and the header goes back too')
+  ok(await ex(`document.getElementById('ai-title').textContent !== 'Do it for me' && document.getElementById('ai-tier').textContent === 'Auto'`), 'and the header goes back too (to the chosen model, Auto by default)')
 
   console.log(fails ? `AGENT43 ${fails} FAILED` : 'AGENT43 ALL PASS'); fs.appendFileSync(LOG, fails ? `${fails} FAILED\n` : 'ALL PASS\n')
   mock.close(); site.close(); app.exit(fails ? 1 : 0)

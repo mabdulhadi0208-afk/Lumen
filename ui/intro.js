@@ -7,20 +7,19 @@
    Every release rewrites WHATS_NEW with only that version's changes. */
 ;(function () {
   const ALL = [
-      { icon: 'layers', text: 'Spaces: keep Personal, School and Work tabs apart. Each space has its own colour that tints the window, switch with Ctrl Option 1 to 9, the switcher by your tabs, or the command bar' },
-      { icon: 'tabs', text: 'Move any tab to another space from its right-click menu or the command bar, and every space comes back just as you left it' },
-      { icon: 'split', text: 'Split View, easier: pick a tab from the command bar, drag the divider to resize, swap sides or close it from the toolbar' },
-      { icon: 'globe', text: 'Little windows: a link from another app opens in a small floating window. Open in Wisp moves it into your main window' },
-      { icon: 'pip', text: 'A Picture in Picture button shows up in the address bar while a video plays' },
-      { icon: 'moon', text: 'See how much memory resting tabs gave back, on the tab, in Settings and on New Tab' },
-      { icon: 'sparkle', text: 'Ask your history: "what did I read about that yesterday?" Wisp AI answers from the pages you visited, with links. The search runs on your Mac' },
-      { icon: 'phone', text: 'Handoff: tabs open on your iPhone show up in the command bar and on New Tab, and yours on your iPhone' },
+      { icon: 'sparkle', text: 'A whole new Wisp AI: a floating sheet in the colours of your app icon, a calm welcome with ideas that fit the page you are on, and answers that read like a well set article' },
+      { icon: 'globe', text: 'Answers with sources: Wisp AI searches and reads the web when it helps, numbers every fact it took from a page, and shows the sources as cards you can open, one by one or all at once' },
+      { icon: 'tabs', text: 'Pick what it reads: This page, All tabs, your History or just the text you selected, right in the box you type in. On a video it reads the captions too' },
+      { icon: 'bolt', text: 'Auto model: quick jobs like define, translate or shorten get the fast model, questions get the smart one that thinks first. You can watch it think, then fold the thoughts away' },
+      { icon: 'history', text: 'Saved chats: every conversation keeps its thread, follow-up questions are one click away, and your chats are saved on this Mac only. Chats in private windows are never saved' },
+      { icon: 'moon', text: 'The page next to Wisp AI stays bright: no dim film over it while the panel is open, and no dark flash when you close it' },
+      { icon: 'reload', text: 'Stop, regenerate, copy or edit your last question, and long answers no longer stop halfway: Wisp AI picks up where it left off, even when you switch tabs or the network blinks' },
   ]
   const WHATS_NEW = {
     version: '4.8.0',
     // the sheet's headline and the line under it: both from this release
-    title: 'Spaces, and more room to work.',
-    tagline: 'Tabs in spaces of their own, a Split View you can drag, little windows and your iPhone tabs.',
+    title: 'Wisp AI, rebuilt.',
+    tagline: 'Smarter answers with sources, a beautiful new sheet, and chats that never stop halfway.',
     // an item marked mas: true is only listed in the Mac App Store build (the tip jar lives there alone), read once
     // ui.js has marked the build (<html data-mas="1">)
     get items() { const mas = typeof document !== 'undefined' && document.documentElement && document.documentElement.dataset.mas === '1'; return ALL.filter(i => mas || !i.mas) },

@@ -49,7 +49,9 @@ app.whenReady().then(async () => {
   ok(!!ai, 'the AI panel opened with its header')
   if (ai) {
     ok(!/gradient/.test(ai.bi) && !loud(ai.bg), `AI panel header is a noir cover (${ai.bg}, ${ai.bi.slice(0, 30)})`)
-    const lk = ai.kids.filter(k => loud(k[1]) || loud(k[2]) || /gradient/.test(k[3]))
+    // ai500: the Wisp AI sheet uses gradients of the accent's own family on purpose (the owner's redesign); colours
+    // still have to stay in the accent's hue
+    const lk = ai.kids.filter(k => loud(k[1]) || loud(k[2]))
     ok(!lk.length, `AI panel header, chips, suggestions, switch and field: no loud colour or gradient left (${ai.kids.length} parts)` + (lk.length ? '\n   ' + lk.slice(0, 8).map(k => k.join(' ')).join('\n   ') : ''))
   }
   await ex(`typeof closeAI === 'function' ? closeAI() : document.querySelector('#aipanel .a4-x, #ai-close') && document.querySelector('#aipanel .a4-x, #ai-close').click()`).catch(() => {}); await wait(800)

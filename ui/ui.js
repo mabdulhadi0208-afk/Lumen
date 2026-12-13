@@ -92,7 +92,7 @@ let peeking = false
 const sideX = new Spring(0, 'calm', () => queueLayout())      // content left edge offset (sidebar visible amount)
 const findH = new Spring(0, 'calm', () => queueLayout())
 const barH = new Spring(88, 'calm', () => queueLayout())
-const AI_W = 372
+const AI_W = 440
 const aiW = new Spring(0, 'calm', () => queueLayout())     // width taken by the AI panel on the right   // height of the top bar in the tabs-on-top layout
 new ResizeObserver(() => { if (TOP) barH.to(sidebar.offsetHeight) }).observe(sidebar)
 const peekX = new Spring(0, 'calm', v => { sidebar.style.transform = `translateX(${v}px)` })

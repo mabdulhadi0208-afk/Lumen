@@ -95,7 +95,7 @@ app.whenReady().then(async () => {
   ok(/material of light/.test(doc), 'the page text went with the question (pre-read)')
   L.D.settings.set({ aiModel: 'smart' }); await ex(`aiRun('chat', 'And why?'); true`).catch(() => {}); await wait(1500)
   const last2 = hits.posts[hits.posts.length - 1] || {}
-  ok(!last2.thinking, 'Smart keeps thinking (no thinking override)')
+  ok(last2.thinking && last2.thinking.type === 'adaptive' && last2.thinking.display === 'summarized', 'Smart thinks adaptively, with a readable summary of its reasoning (' + JSON.stringify(last2.thinking) + ')')
   await ex(`closeAI(); true`)
 
   // ---- the command bar: its glass uses the last picture at once

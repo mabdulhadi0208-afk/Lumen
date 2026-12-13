@@ -4,7 +4,7 @@
 //     the What's new sheet, on demand, sits above the page with this release's WHATS_NEW and leaves the page as it was
 //   - Cmd K: the page recedes (the frame's window at .985) and comes back when it closes
 //   - the Cmd K glide: in every frame of a move the selected row's words are paper only when the ink is under them
-//   - Lumen AI: the page dims a touch while the panel is open, on the tab you are on, and not after it closes
+//   - Wisp AI: the page is never dimmed beside the panel (ai500), and nothing is left after it closes
 //   - Reader: focus mode fills the window with the page, Esc brings the tabs and toolbar back
 //   - New Tab: the numbers start at 0, never at their total
 // Run: xvfb-run -a npx electron test/immersive463.js --no-sandbox   (log: /tmp/lumen-immersive463.log)
@@ -56,7 +56,8 @@ app.whenReady().then(async () => {
   const dim = () => t.view.webContents.executeJavaScript(`getComputedStyle(document.documentElement, '::after').backgroundColor`)
   await ex(`openAI(); 1`); await wait(1500)
   const d1 = await dim()
-  ok(/rgba\(13, 12, 10, 0\.07\)|rgba\(0, 0, 0, 0\.18\)/.test(d1) && order() === base, `Lumen AI: the page dims a touch while the panel is open (${d1}), no view moved (${order()})`)
+  // ai500: the page is no longer dimmed beside the panel (the owner saw the dim as a dark film over the page)
+  ok(!/rgba\(13, 12, 10|rgba\(0, 0, 0, 0\.18/.test(d1) && order() === base, `Wisp AI: the page is not dimmed while the panel is open (${d1}), no view moved (${order()})`)
   await ex(`closeAI(); 1`); await wait(900)
   const d2 = await dim()
   ok(!/rgba\(13, 12, 10|rgba\(0, 0, 0, 0\.18/.test(d2), `Lumen AI closed: the dim is gone (${d2})`)

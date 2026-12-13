@@ -210,7 +210,7 @@ app.whenReady().then(async () => {
 
   // ================================================================ no emoji, no version numbers in what is new
   const W = await ui(`Intro.WHATS_NEW.items.map(i => i.text).join(' ') + ' ' + Intro.WHATS_NEW.title + ' ' + Intro.WHATS_NEW.tagline`)
-  ok(/Spaces/.test(W) && /Split View/.test(W) && /Little windows/.test(W) && /history/.test(W) && /iPhone/.test(W), "What's new lists these changes")
+  ok(/Wisp AI/.test(W) && /sources/.test(W) && /History/.test(W), "What's new lists the newest changes (now the Wisp AI rebuild)")
   ok(!/\d+\.\d+\.\d+/.test(W) && !/\p{Extended_Pictographic}/u.test(W) && !/Lumen/.test(W), "What's new has no version numbers, no emoji and says Wisp")
 
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED'); fs.appendFileSync(LOG, (fails ? `${fails} FAILED` : 'ALL PASSED') + '\n')

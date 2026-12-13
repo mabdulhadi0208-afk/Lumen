@@ -1,7 +1,8 @@
 // Lumen AI host (main process): turns what the user asked for in the panel, the command bar or the selection bubble
 // into Claude requests, and carries the answers back. Nothing here runs until the user asks for something:
 // no page is read and no request is made in the background.
-const { ipcMain, clipboard } = require('electron')
+const { ipcMain, clipboard, app } = require('electron')
+const fs = require('fs'), path = require('path')
 const AI = require('./ai')
 const D = require('./data')
 const Translate = require('./translate')
@@ -26,7 +27,7 @@ const PAGE_TEXT_JS = `(() => {
   const pick = document.querySelector('article') || document.querySelector('main') || document.querySelector('[role=main]') || document.body
   let t = (pick && pick.innerText || '').replace(/\\n{3,}/g, '\\n\\n').trim()
   if (t.length < 400 && pick !== document.body) t = (document.body.innerText || '').trim()
-  return { title: document.title, url: location.href, text: t.slice(0, 60000), sel: String(getSelection() || '').slice(0, 6000) }
+  return { title: document.title, url: location.href, text: t.slice(0, 60000), sel: String(getSelection() || '').slice(0, 6000), video: !!document.querySelector('video') || /(^|\\.)youtube\\.com$/.test(location.hostname) }
 })()`
 const viewOf = t => (t && t.view && !t.view.webContents.isDestroyed() ? t.view.webContents : null)
 const isWeb = u => /^https?:|^file:/.test(u || '')
@@ -61,36 +62,105 @@ async function readTabNow(t, limit = 60000) {
   } catch { return { title: wc.getTitle(), url, text: '', sel: '' } }
 }
 
+// A video's transcript, when the page has one: YouTube's caption track (the player's own response, read in the page),
+// else the cues of a <video>'s subtitle track. Read only when the user asks about the page, at most 4 seconds.
+const TRANSCRIPT_JS = `(async () => {
+  const clean = s => String(s || '').replace(/\\s+/g, ' ').trim().slice(0, 40000)
+  try {
+    const mp = document.getElementById('movie_player')
+    const pr = (mp && mp.getPlayerResponse && mp.getPlayerResponse()) || window.ytInitialPlayerResponse
+    const tracks = (pr && pr.captions && pr.captions.playerCaptionsTracklistRenderer && pr.captions.playerCaptionsTracklistRenderer.captionTracks) || []
+    if (tracks.length) {
+      const lang = String(document.documentElement.lang || navigator.language || 'en').slice(0, 2)
+      const t = tracks.find(x => x.languageCode === lang && x.kind !== 'asr') || tracks.find(x => x.languageCode === lang) || tracks.find(x => /^en/.test(x.languageCode)) || tracks[0]
+      const u = new URL(t.baseUrl, location.href); u.searchParams.set('fmt', 'json3')
+      const j = await (await fetch(u.href, { credentials: 'include' })).json()
+      const txt = clean((j.events || []).map(e => (e.segs || []).map(x => x.utf8 || '').join('')).join(' '))
+      if (txt) return txt
+    }
+  } catch {}
+  for (const v of document.querySelectorAll('video')) for (const tt of [...(v.textTracks || [])]) {
+    if (!/subtitles|captions/.test(tt.kind)) continue
+    const was = tt.mode; if (was === 'disabled') tt.mode = 'hidden'
+    for (let i = 0; i < 10 && !(tt.cues && tt.cues.length); i++) await new Promise(r => setTimeout(r, 100))
+    const c = tt.cues ? [...tt.cues].map(x => x.text).join(' ') : ''
+    tt.mode = was
+    if (c) return clean(c)
+  }
+  return ''
+})()`
+async function transcript(t) {
+  const wc = viewOf(t); if (!wc) return ''
+  try { return String(await Promise.race([wc.executeJavaScript(TRANSCRIPT_JS, true), new Promise(r => setTimeout(() => r(''), 4000))]) || '') } catch { return '' }
+}
+
 // The documents of a conversation are read once, on its first question, and reused byte for byte for every follow-up,
-// so the cached prefix (system, page) stays valid and follow-ups only pay for the new question.
-const convDocs = new Map()   // conversation id -> { docs: [{ tabId, page }] }
+// so the cached prefix (system, page) stays valid and follow-ups only pay for the new question. A conversation's
+// context is a set of chips: page (this page, and its video's transcript), tabs (every tab in this space), history.
+const convDocs = new Map()   // conversation id + context -> { docs: [{ tabId, page, kind }] }
 function rememberDocs(conv, v) { convDocs.delete(conv); convDocs.set(conv, v); while (convDocs.size > 24) convDocs.delete(convDocs.keys().next().value) }
+const CTX_KINDS = ['page', 'tabs', 'history']
+function ctxsOf(req) {
+  const list = Array.isArray(req.ctxs) ? req.ctxs : [req.ctx]
+  return CTX_KINDS.filter(k => list.includes(k))
+}
 
 async function docsFor(w, req) {
-  const conv = String(req.conv || req.id)
+  const ctxs = ctxsOf(req)
+  const conv = String(req.conv || req.id) + '|' + ctxs.join(',')
   const have = convDocs.get(conv)
   if (have && (req.history || []).length) return have
-  let v = { docs: [] }
-  if (req.ctx === 'tabs') {
-    // every tab in this window: loaded tabs give their text, sleeping ones their title and address. About 120k
-    // characters in all, so a window full of long articles still fits comfortably.
-    const ids = w.order.slice(0, 30), per = Math.max(3000, Math.floor(120000 / Math.max(1, ids.length)))
-    const pages = await Promise.all(ids.map(id => readTab(w.tabs.get(id), per).then(p => ({ tabId: id, page: p })).catch(() => null)))
-    v.docs = pages.filter(x => x && !x.page.internal && (x.page.text || x.page.url))
-      .map(x => ({ tabId: x.tabId, page: { ...x.page, text: x.page.text || `(This tab is asleep. Only its title and address are known.)` } }))
-  } else if (req.ctx === 'history') {
-    // Ask your history: the pages in local history that fit the question, as one document (built here, on this device)
-    const h = HistAsk.fromData(D, String(req.text || ''))
-    v.docs = [{ tabId: null, page: { title: 'Your browsing history', url: 'lumen://history', text: h.text } }]
-    v.hits = h.hits.length
-  } else if (req.ctx === 'page') {
+  const v = { docs: [], ctxs }
+  if (ctxs.includes('page')) {
     const t = w.tabs.get(req.tabId)
     const p = t ? await readTab(t) : null
-    if (p && p.text) v.docs = [{ tabId: req.tabId, page: p }]
+    if (p && p.text) {
+      v.docs.push({ tabId: req.tabId, page: p, kind: 'page' })
+      if (p.video) { const tr = await transcript(t); if (tr) v.docs.push({ tabId: req.tabId, kind: 'transcript', page: { title: 'Transcript: ' + (p.title || 'video'), url: p.url, text: tr } }) }
+    }
+  }
+  if (ctxs.includes('tabs')) {
+    // every tab in this space: loaded tabs give their text, sleeping ones their title and address. About 120k
+    // characters in all, so a window full of long articles still fits comfortably.
+    const order = typeof w.visibleOrder === 'function' ? w.visibleOrder() : w.order
+    const ids = order.filter(id => !(ctxs.includes('page') && id === req.tabId && v.docs.length)).slice(0, 30), per = Math.max(3000, Math.floor(120000 / Math.max(1, ids.length)))
+    const pages = await Promise.all(ids.map(id => readTab(w.tabs.get(id), per).then(p => ({ tabId: id, page: p })).catch(() => null)))
+    v.docs.push(...pages.filter(x => x && !x.page.internal && (x.page.text || x.page.url))
+      .map(x => ({ tabId: x.tabId, kind: 'tab', page: { ...x.page, text: x.page.text || `(This tab is asleep. Only its title and address are known.)` } })))
+  }
+  if (ctxs.includes('history') && !w.incognito) {
+    // Ask your history: the pages in local history that fit the question, as one document (built here, on this device)
+    const h = HistAsk.fromData(D, String(req.text || ''))
+    v.docs.push({ tabId: null, kind: 'history', page: { title: 'Your browsing history', url: 'lumen://history', text: h.text } })
+    v.hits = h.hits.length
   }
   rememberDocs(conv, v)
   return v
 }
+
+// Follow-up questions arrive at the end of an answer inside <followups> tags. They are held back from the text as it
+// streams (a tag split across chunks included) and handed over once the answer ends.
+const FU_OPEN = '<followups>'
+function followFilter(emit) {
+  let buf = '', tag = null
+  return {
+    push(t) {
+      if (tag !== null) { tag += t; return }
+      buf += t
+      const i = buf.indexOf(FU_OPEN)
+      if (i >= 0) { emit(buf.slice(0, i).replace(/\s+$/, '')); tag = buf.slice(i + FU_OPEN.length); buf = ''; return }
+      let keep = 0
+      for (let k = Math.min(FU_OPEN.length - 1, buf.length); k > 0; k--) if (FU_OPEN.startsWith(buf.slice(-k))) { keep = k; break }
+      // spaces and line breaks at the end wait too: if the tag follows them, they never reach the answer
+      keep += buf.slice(0, buf.length - keep).match(/\s*$/)[0].length
+      if (buf.length > keep) { emit(buf.slice(0, buf.length - keep)); buf = buf.slice(buf.length - keep) }
+    },
+    end() { if (tag === null && buf) emit(buf); buf = ''; return followups(tag || '') },
+  }
+}
+const followups = s => String(s || '').replace(/<\/followups>[\s\S]*$/, '').split('\n').map(l => l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim())
+  .filter(l => l.length > 3 && l.length < 140).slice(0, 3)
+const stripFollow = s => String(s || '').replace(/\s*<followups>[\s\S]*$/, '')
 
 // ---------------------------------------------------------------- prompts
 function lang() { try { return Translate.langName(Translate.target(D.settings)) } catch { return 'English' } }
@@ -128,24 +198,33 @@ async function ask(w, req) {
     } else {
       const v = await docsFor(w, req)
       docs = v.docs
-      if (req.ctx === 'page' && !docs.length && ['summarize', 'keypoints'].includes(mode)) throw AI.aiError('nopage', 'Open a web page first, then ask Wisp AI about it.')
+      if (ctxsOf(req).includes('page') && !docs.some(d => d.kind === 'page') && ['summarize', 'keypoints'].includes(mode)) throw AI.aiError('nopage', 'Open a web page first, then ask Wisp AI about it.')
       prompt = PROMPTS[mode] ? PROMPTS[mode](text) : clip(text, 8000)
       const history = (req.history || []).slice(-16).filter(m => m && (m.role === 'user' || m.role === 'assistant') && m.content)
         .map(m => ({ role: m.role, content: clip(m.content, 12000) }))
-      // the documents go into the first user turn, so every follow-up keeps them (and the cache) unchanged
+      // the documents go into the first user turn, so every follow-up keeps them (and the cache) unchanged; only the
+      // last one carries a cache mark (at most four marks in a request)
       const lead = docs.map((d, i) => AI.docBlock(d.page, i === docs.length - 1))
       const first = c => lead.length ? [...lead, { type: 'text', text: c }] : c
       messages = history.length
         ? [{ role: 'user', content: first(history[0].content) }, ...history.slice(1), { role: 'user', content: prompt }]
         : [{ role: 'user', content: first(prompt) }]
     }
-    const pg = docs[0] && docs[0].page
-    send({ start: true, docs: docs.map(d => ({ tabId: d.tabId, title: d.page.title, url: d.page.url })), title: pg ? pg.title : '', url: pg ? pg.url : '', tier: AI.tier() })
+    const tier = AI.tierFor(mode)
+    const pg = docs.find(d => d.kind === 'page')
+    send({ start: true, docs: docs.map(d => ({ tabId: d.tabId, title: d.page.title, url: d.page.url, kind: d.kind || 'page' })), title: pg ? pg.page.title : '', url: pg ? pg.page.url : '', tier, tierName: AI.TIER_NAMES[tier], model: AI.MODELS[tier] })
     const seen = new Map()
-    const res = await AI.stream({ system, messages, search: !TOOL_MODES.has(mode) }, ev => {
-      if (ev.text) send({ delta: ev.text })
+    const ff = followFilter(t => { if (t) send({ delta: t }) })
+    const res = await AI.stream({ system, messages, search: !TOOL_MODES.has(mode), mode }, ev => {
+      if (ev.text) ff.push(ev.text)
+      else if (ev.thinking) send({ thinking: clip(ev.thinking, 4000) })
+      else if (ev.thinkStart) send({ thinkStart: true })
+      else if (ev.thinkEnd) send({ thinkEnd: true })
+      else if (ev.continuing) send({ continuing: true })
       else if (ev.searching != null) send({ searching: clip(ev.searching, 200) })
+      else if (ev.fetching != null) send({ fetching: clip(ev.fetching, 600) })
       else if (ev.results) send({ results: ev.results.slice(0, 10).map(r => ({ url: clip(r.url, 2000), title: clip(r.title, 300) })) })
+      else if (ev.fetched) send({ results: [{ url: clip(ev.fetched.url, 2000), title: clip(ev.fetched.title, 300) }] })
       else if (ev.cite && ev.cite.web && /^https?:/.test(ev.cite.url)) {
         // a web source: numbered once per address, opened in a new tab when clicked
         const k = 'web|' + ev.cite.url
@@ -155,10 +234,11 @@ async function ask(w, req) {
         const d = docs[ev.cite.doc] || docs[0]
         const k = (d ? d.tabId : '') + '|' + ev.cite.quote
         if (!seen.has(k)) seen.set(k, seen.size + 1)
-        send({ cite: { n: seen.get(k), quote: clip(ev.cite.quote, 600), tabId: d ? d.tabId : req.tabId, title: d ? d.page.title : ev.cite.title } })
+        send({ cite: { n: seen.get(k), quote: clip(ev.cite.quote, 600), tabId: d ? d.tabId : req.tabId, title: d ? d.page.title : ev.cite.title, kind: d ? d.kind : 'page' } })
       }
     }, ctl.signal)
-    send({ done: true, text: res.text, prompt, stop: res.stop })
+    const fu = ff.end()
+    send({ done: true, text: stripFollow(res.text), prompt, stop: res.stop, followups: TOOL_MODES.has(mode) ? [] : fu, refused: !!res.refused, continued: res.continued || 0, usage: res.usage ? { in: res.usage.input_tokens | 0, cached: res.usage.cache_read_input_tokens | 0, out: res.usage.output_tokens | 0 } : null })
   } catch (e) {
     if (e.name === 'AbortError') send({ done: true, stopped: true })
     else send({ error: e.message || String(e), kind: e.kind || 'other', retryAfter: e.retryAfter || 0 })
@@ -251,7 +331,7 @@ ${tabs.map(t => `${t.id}\t${t.title.slice(0, 90)}\t${t.url.slice(0, 160)}${t.pin
 Recently visited, newest first (title, url):
 ${hist.map(h => `${String(h.title || '').slice(0, 80)}\t${h.url.slice(0, 160)}`).join('\n') || '(none)'}`
   let out
-  try { out = await AI.once({ system: PLAN_SYSTEM, messages: [{ role: 'user', content: body }], maxTokens: 4000 }) }
+  try { out = await AI.once({ system: PLAN_SYSTEM, messages: [{ role: 'user', content: body }], maxTokens: 8000 }) }
   catch (e) { return { error: e.message, kind: e.kind || 'other', retryAfter: e.retryAfter || 0 } }
   let j
   try { const m = out.match(/\{[\s\S]*\}/); j = JSON.parse(m ? m[0] : out) } catch { return { error: 'Wisp AI could not work out what to do. Try saying it another way.' } }
@@ -307,6 +387,50 @@ async function replace(w, { tabId, text }) {
   return true
 }
 
+// ---------------------------------------------------------------- saved chats (local, never from private windows)
+// userData/ai-threads.json: [{ id, title, url, at, tier, msgs: [{ role, text, label, quote, mode, raw, cites, followups }] }]
+// newest first, at most 100 chats of at most 60 messages; written as a temp file renamed over the old one.
+const MAX_THREADS = 100
+let threads = null, saveT = null
+const threadsFile = () => path.join(app.getPath('userData'), 'ai-threads.json')
+function loadThreads() {
+  if (threads) return threads
+  try { const j = JSON.parse(fs.readFileSync(threadsFile(), 'utf8')); threads = Array.isArray(j) ? j.filter(t => t && t.id && Array.isArray(t.msgs)) : [] } catch { threads = [] }
+  return threads
+}
+function flushThreads() {
+  clearTimeout(saveT); saveT = null
+  if (!threads) return
+  try { const f = threadsFile(), tmp = f + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(threads)); fs.renameSync(tmp, f) } catch (e) { ctx.log && ctx.log('ai threads: ' + e.message) }
+}
+const saveThreadsSoon = () => { if (!saveT) saveT = setTimeout(flushThreads, 400) }
+const str = (v, n) => String(v == null ? '' : v).slice(0, n)
+function cleanThread(t) {
+  const msgs = (Array.isArray(t.msgs) ? t.msgs : []).slice(-60).map(m => ({
+    role: m.role === 'bot' ? 'bot' : m.role === 'note' ? 'note' : 'user', text: str(m.text, 12000), label: str(m.label, 400), quote: str(m.quote, 6000), mode: str(m.mode, 20),
+    prompt: str(m.prompt, 12000), raw: str(m.raw, 40000), state: m.state === 'stopped' ? 'stopped' : 'done', think: str(m.think, 6000),
+    cites: (Array.isArray(m.cites) ? m.cites : []).slice(0, 30).map(c => ({ n: c.n | 0, web: !!c.web, url: /^https?:/.test(c.url || '') ? str(c.url, 2000) : '', title: str(c.title, 300), quote: str(c.quote, 600) })),
+    followups: (Array.isArray(m.followups) ? m.followups : []).slice(0, 3).map(x => str(x, 140)),
+  })).filter(m => m.text || m.raw || m.label)
+  return { id: str(t.id, 60), title: str(t.title, 160) || 'Chat', url: /^https?:/.test(t.url || '') ? str(t.url, 2000) : '', host: str(t.host, 120), at: Date.now(), tier: str(t.tier, 10), msgs }
+}
+function saveThread(w, t) {
+  // a private window keeps nothing: its chats are never written anywhere
+  if (!w || w.incognito || !t || !t.id) return false
+  const list = loadThreads(), c = cleanThread(t)
+  if (!c.msgs.length) return false
+  const i = list.findIndex(x => x.id === c.id); if (i >= 0) list.splice(i, 1)
+  list.unshift(c); if (list.length > MAX_THREADS) list.length = MAX_THREADS
+  saveThreadsSoon()
+  return true
+}
+const threadList = q => {
+  q = String(q || '').toLowerCase().trim()
+  return loadThreads().filter(t => !q || (t.title + ' ' + t.host + ' ' + t.msgs.map(m => m.label || m.text).join(' ')).toLowerCase().includes(q))
+    .slice(0, 100).map(t => ({ id: t.id, title: t.title, host: t.host, url: t.url, at: t.at, n: t.msgs.filter(m => m.role === 'user').length, last: str((t.msgs.filter(m => m.role === 'bot').pop() || {}).raw, 300).replace(/[-]\d*/g, '') }))
+}
+
+// ---------------------------------------------------------------- the chrome's AI actions
 // ---------------------------------------------------------------- the chrome's AI actions
 async function ui(w, action, a) {
   switch (action) {
@@ -315,7 +439,8 @@ async function ui(w, action, a) {
     case 'aiStatus': {
       const t = w.active(), wc = viewOf(t)
       const url = wc ? wc.getURL() : (t && t.url) || ''
-      const st = { ready: AI.ready(), tier: AI.tier(), tierName: AI.TIER_NAMES[AI.tier()], tabId: t ? t.id : null, title: wc ? wc.getTitle() : (t && t.title) || '', url, web: isWeb(url), tabs: w.order.length, sel: '' }
+      const n = typeof w.visibleOrder === 'function' ? w.visibleOrder().length : w.order.length
+      const st = { ready: AI.ready(), tier: AI.tier(), tierName: AI.TIER_NAMES[AI.tier()], tabId: t ? t.id : null, title: wc ? wc.getTitle() : (t && t.title) || '', url, web: isWeb(url), tabs: n, sel: '', incognito: !!w.incognito, saved: w.incognito ? 0 : loadThreads().length }
       // the panel is opening: warm the connection and read the page now, so the first question goes out at once
       if (st.ready) { AI.warm(); if (st.web && !(a[0] && a[0].noPre)) prefetch(t) }
       // the selection is only read when the panel asks for it (Explain), never on a timer
@@ -327,8 +452,19 @@ async function ui(w, action, a) {
     case 'aiAct': return act(w, a[0])
     case 'aiReplace': return replace(w, a[0] || {})
     case 'aiCopy': clipboard.writeText(String(a[0] || '')); return true
-    case 'aiForget': convDocs.delete(String(a[0] || '')); return true
+    case 'aiForget': { const k = String(a[0] || ''); for (const x of [...convDocs.keys()]) if (x === k || x.startsWith(k + '|')) convDocs.delete(x); return true }
+    case 'aiThreads': return w.incognito ? [] : threadList(a[0])
+    case 'aiThreadGet': return w.incognito ? null : (loadThreads().find(t => t.id === String(a[0] || '')) || null)
+    case 'aiThreadSave': return saveThread(w, a[0])
+    case 'aiThreadDel': { const list = loadThreads(), i = list.findIndex(t => t.id === String(a[0] || '')); if (i >= 0) { list.splice(i, 1); saveThreadsSoon() } return i >= 0 }
+    case 'aiThreadsClear': threads = []; flushThreads(); return true
+    case 'aiOpenLinks': {
+      // the sources of an answer, opened in new tabs behind the current one (web addresses only, at most 10)
+      const urls = [...new Set((Array.isArray(a[0]) ? a[0] : []).map(String).filter(u => /^https?:\/\/[^\s]+$/i.test(u)))].slice(0, 10)
+      for (const u of urls) w.createTab(u, { active: false })
+      return urls.length
+    }
   }
 }
 
-module.exports = { init, ui, tabClosed, readTab, __docsFor: docsFor, __runs: runs, __plans: plans, __convDocs: convDocs, PROMPTS }
+module.exports = { init, ui, tabClosed, readTab, flushThreads, __threads: () => loadThreads(), __followFilter: followFilter, __docsFor: docsFor, __runs: runs, __plans: plans, __convDocs: convDocs, PROMPTS }

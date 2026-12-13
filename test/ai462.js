@@ -14,7 +14,7 @@ const LOG = '/tmp/lumen-ai462.log'; fs.writeFileSync(LOG, '')
 let fails = 0; const ok = (c, m) => { const l = (c ? 'PASS ' : 'FAIL ') + m; console.log(l); fs.appendFileSync(LOG, l + '\n'); if (!c) fails++ }
 const wait = ms => new Promise(r => setTimeout(r, ms))
 app.on('window-all-closed', () => {}); app.quit = () => {}
-const posts = []; let reject20260209 = false
+const posts = []; let reject20260318 = false
 const textOf = c => typeof c === 'string' ? c : (c || []).filter(b => b.type === 'text').map(b => b.text).join('\n')
 const sse = (res, ev) => res.write(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`)
 const mock = http.createServer((req, res) => {
@@ -22,7 +22,7 @@ const mock = http.createServer((req, res) => {
   let b = ''; req.on('data', d => b += d); req.on('end', async () => {
     const body = JSON.parse(b); posts.push(body)
     const tool = (body.tools || []).find(t => t.name === 'web_search')
-    if (tool && tool.type === 'web_search_20260209' && reject20260209) { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: "tools.0: 'web_search_20260209' is not supported on this model" } })); return }
+    if (tool && tool.type === 'web_search_20260318' && reject20260318) { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: "tools.0: 'web_search_20260318' is not supported on this model" } })); return }
     const last = textOf(body.messages[body.messages.length - 1].content)
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     sse(res, { type: 'message_start', message: { usage: { input_tokens: 10 } } })
@@ -72,11 +72,12 @@ app.whenReady().then(async () => {
   // ---- Smart: the dynamic-filtering version, and the fallback when the API rejects it
   await ex(`lumenUI.do('setSetting', 'aiModel', 'smart')`); L.D.settings.set({ aiModel: 'smart' }); await wait(300)
   p = await askQ('and in FC 26, who had the most shot power?')
-  ok(p.some(x => (x.tools || []).some(t => t.type === 'web_search_20260209')), 'Smart: the request carries web_search_20260209')
-  reject20260209 = true
+  // Wisp AI: Smart and Best carry the newest server tools, web search and web fetch (dynamic filtering)
+  ok(p.some(x => (x.tools || []).some(t => t.type === 'web_search_20260318') && (x.tools || []).some(t => t.type === 'web_fetch_20260318')), 'Smart: the request carries web_search_20260318 and web_fetch_20260318')
+  reject20260318 = true
   p = await askQ('which goalkeeper has the most shot power?')
-  ok(p.length === 2 && p[0].tools[0].type === 'web_search_20260209' && p[1].tools[0].type === 'web_search_20250305', 'a rejected web_search_20260209 is retried once with web_search_20250305: ' + p.map(x => x.tools && x.tools[0].type).join(' then '))
-  reject20260209 = false; L.D.settings.set({ aiModel: 'fast' })
+  ok(p.length === 2 && p[0].tools[0].type === 'web_search_20260318' && p[1].tools[0].type === 'web_search_20260209', 'a rejected web_search_20260318 is retried once with the previous version: ' + p.map(x => x.tools && x.tools[0].type).join(' then '))
+  reject20260318 = false; L.D.settings.set({ aiModel: 'fast' })
   // ---- the setting off: no tool
   L.D.settings.set({ aiWebSearch: false })
   p = await askQ('who won the last world cup?')

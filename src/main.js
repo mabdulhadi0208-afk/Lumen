@@ -1926,7 +1926,7 @@ class BrowserWin {
         const t = this.tabs.get(id)
         return { id: t.id, title: t.title, url: t.url, favicon: t.favicon, pinned: t.pinned, loading: t.loading, audible: t.audible, muted: t.muted, asleep: t.asleep, crashed: t.crashed, hung: !!t.hung, playing: !!t.playing, mediaAt: t.mediaAt || 0, group: t.group || null, bgPaused: !!(t.bgPaused && t.bgAway), bgMuted: !!(t.autoMuted && t.bgAway), keepBg: !!t.keepBg }
       }),
-      activeId: this.activeId, splitId: this.splitId, incognito: this.incognito, groups: [...this.groups.values()],
+      activeId: this.activeId, allIds: [...this.tabs.keys()], splitId: this.splitId, incognito: this.incognito, groups: [...this.groups.values()],
       splitRatio: this.splitRatio, splitFlip: this.splitFlip, splitLeft: this.splitLeftId(),
       spaces: this.little || this.incognito ? [] : Spaces.list().map(sp => ({ ...sp, icon: Spaces.icon(sp.id, D.settings.get('appIcon')), n: [...this.tabs.values()].filter(x => x.space === sp.id).length })),
       spaceId: this.spaceId, spaceAccent: this.incognito ? '' : Spaces.accent(this.spaceId), little: this.little,
@@ -2774,7 +2774,7 @@ ipcMain.handle('ui', async (e, action, ...a) => {
       case 'agentStop': Agent.stop(String(a[0] || '')); return true
       case 'agentHints': return Agent.hints(w)
       case 'agentReply': Agent.reply(String(a[0] || ''), String(a[1] || ''), a[2] || {}); return true
-      case 'aiAsk': case 'aiStop': case 'aiStatus': case 'aiCite': case 'aiPlan': case 'aiAct': case 'aiReplace': case 'aiCopy': case 'aiForget': return AIHost.ui(w, action, a)
+      case 'aiAsk': case 'aiStop': case 'aiStatus': case 'aiCite': case 'aiPlan': case 'aiAct': case 'aiReplace': case 'aiCopy': case 'aiForget': case 'aiThreads': case 'aiThreadGet': case 'aiThreadSave': case 'aiThreadDel': case 'aiThreadsClear': case 'aiOpenLinks': return AIHost.ui(w, action, a)
       case 'ungroupAll': return w.ungroup(null)
       case 'groupToggle': { const g = w.groups.get(a[0]); if (g) w.setGroup(a[0], { collapsed: !g.collapsed }); return }
       case 'groupRename': return w.setGroup(a[0], { name: String(a[1] || '').slice(0, 40) || 'Group' })
@@ -3754,6 +3754,9 @@ setInterval(() => { try { archiveIdleTabs() } catch (e) { log('archive failed', 
 const PAGE_DIM_CSS = `html::after{content:"";position:fixed;inset:0;z-index:2147483646;pointer-events:none;background:rgba(13,12,10,.07);animation:lumen-dim-in .32s cubic-bezier(.2,.8,.2,1) both}@keyframes lumen-dim-in{from{opacity:0}to{opacity:1}}@media (prefers-color-scheme:dark){html::after{background:rgba(0,0,0,.18)}}`
 async function pageDim(t, on) {
   for (const w of windows) for (const x of w.tabs.values()) if (x.dimKey && (x !== t || !on)) { const k = x.dimKey; x.dimKey = null; if (x.view && !x.view.webContents.isDestroyed()) x.view.webContents.removeInsertedCSS(k).catch(() => {}) }
+  // ai500: the page is never dimmed any more (the owner saw it as a dark film over the page, and as a full-window
+  // flash when the panel closed); the call only clears a dim an older interface may have left
+  on = false
   if (!on || !t || !t.view || t.dimKey) return !!(t && t.dimKey)
   const wc = t.view.webContents
   try { const k = await wc.insertCSS(PAGE_DIM_CSS, { cssOrigin: 'user' }); if (t.dimKey || !t.view || t.view.webContents !== wc) wc.removeInsertedCSS(k).catch(() => {}); else t.dimKey = k } catch {}
@@ -3860,6 +3863,7 @@ function setupDockAndJumpList() {
 // ---------------------------------------------------------------- lifecycle
 let quitting = false
 function flushAll() {
+  try { AIHost.flushThreads() } catch {}
   saveSessionNow()
   for (const s of [D.settings, D.bookmarks, D.passwords, D.permissions, D.session, D.readLater, D.archive, D.highlights, Parcels.store]) s.flush()
   try { if (closedStore) { saveClosed(); closedStore.flush() } } catch {}

@@ -602,31 +602,34 @@ if (location.protocol === 'lumen:') {
       spark: '<path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z"/>',
     }
     const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`
+    // ai500: the Wisp AI look, in your accent: a solid accent tile with the spark (the mini state), a paper or ink
+    // capsule, labels that fill with the accent on hover. Solid colours only (the Maison in-page layer drops gradients).
     const CSS = () => `${novaCSS()}
-      .nv{--accent:#ff4fb8}
       .bub{position:absolute;left:0;top:0;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;white-space:nowrap;
         transform-origin:50% 100%;animation:in .62s var(--jelly) both}
+      .nv .bub.glass{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 26%,var(--line)),0 1px 2px rgba(0,0,0,.08),0 14px 34px -14px color-mix(in srgb,var(--accent) 45%,rgba(0,0,0,.4))!important}
       .bub.below{transform-origin:14px 0}
       .bub.above{transform-origin:14px 100%}
       .bub>button,.bub>.sep{max-width:140px;overflow:hidden;transition:max-width .55s var(--jelly),opacity .25s,padding .55s var(--jelly),margin .55s var(--jelly),background .18s,color .18s,transform .45s var(--jelly)}
       .bub.mini{padding:3px;gap:0}
       .bub.nt,.bub.nt>*{transition:none!important}
       .bub.mini>button,.bub.mini>.sep{max-width:0;opacity:0;padding-left:0;padding-right:0;margin:0;pointer-events:none}
-      .bub.mini .orb{margin-right:0;box-shadow:0 0 0 0 rgba(255,79,184,.5);animation:pulse 2.4s ease-out .7s 2}
-      @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,79,184,.45)}100%{box-shadow:0 0 0 12px rgba(255,79,184,0)}}
+      .bub.mini .wsp{margin-right:0;animation:pulse 2.4s ease-out .7s 2}
+      @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 12px transparent}}
       .bub.out{animation:out .16s ease-in both}
       @keyframes in{0%{opacity:0;transform:translateY(8px) scale(.82)}35%{opacity:1}100%{opacity:1;transform:none}}
       @keyframes out{to{opacity:0;transform:scale(.92)}}
-      .orb{width:28px;height:28px;border-radius:50%;margin-right:3px;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.75),transparent 42%),linear-gradient(135deg,#ff4fb8,#a24bff 60%,#5b8cff)}
-      .orb svg{width:15px;height:15px;stroke-width:1.6}
+      .wsp{display:inline-grid;place-items:center;flex:none;width:28px;height:28px;border-radius:50%;margin-right:3px;background:var(--accent);color:#fff;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 12px -4px color-mix(in srgb,var(--accent) 70%,transparent)}
+      .wsp svg{width:15px;height:15px;stroke-width:1.7;color:#fff}
       button{all:unset;position:relative;z-index:4;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border-radius:999px;
-        font:650 12.5px/1 var(--sans);color:var(--fg);cursor:default;transition:background .18s,color .18s,transform .45s var(--jelly)}
-      button svg{width:14px;height:14px;color:color-mix(in srgb,#ff4fb8 80%,var(--fg))}
-      button:hover{background:linear-gradient(135deg,#ff4fb8,#c040ff);color:#fff;transform:translateY(-1px) scale(1.04)}
-      button:hover svg{color:#fff}
+        font:600 12.5px/1 var(--sans);color:var(--fg);cursor:default;transition:background .18s,color .18s,transform .45s var(--jelly)}
+      button svg{width:14px;height:14px;color:color-mix(in srgb,var(--accent) 85%,var(--fg))}
+      button:hover,button:focus-visible{background:var(--accent)!important;color:#fff!important;transform:translateY(-1px) scale(1.04)}
+      button:hover svg,button:focus-visible svg{color:#fff}
       button:active{transform:scale(.94);transition-duration:.08s}
       .sep{width:1px;height:18px;background:var(--line);margin:0 2px}
-      ${STILL ? '.bub,.orb{animation:none!important}.bub>button,.bub>.sep{transition:none}' : ''}`
+      ${STILL ? '.bub,.wsp{animation:none!important}.bub>button,.bub>.sep{transition:none}' : ''}`
     let cur = null, pending = 0
     const editable = n => { const el = n && (n.nodeType === 1 ? n : n.parentElement); return !!(el && el.closest && el.closest('input,textarea,select,[contenteditable=""],[contenteditable=true],[contenteditable=plaintext-only]')) }
     const close = quick => {
@@ -651,7 +654,7 @@ if (location.protocol === 'lumen:') {
       const words = text.split(/\s+/).length
       const acts = [['explain', 'Explain'], words <= 4 ? ['define', 'Define'] : words >= 25 ? ['summarize', 'Summarize'] : null, ['translate', 'Translate'], ['rewrite', 'Rewrite'], ['ask', 'Ask']].filter(Boolean)
       const { host, sh } = surface()
-      sh.innerHTML = `<style>${CSS()}</style><div class="nv"><div class="bub glass" role="toolbar" aria-label="Wisp AI"><span class="orb tile">${svg(IC.spark)}</span>${acts.map(([k, l], i) => `${i === acts.length - 1 ? '<span class="sep"></span>' : ''}<button data-a="${k}" title="${l} with Wisp AI">${svg(IC[k])}${l}</button>`).join('')}</div></div>`
+      sh.innerHTML = `<style>${CSS()}</style><div class="nv"><div class="bub glass" role="toolbar" aria-label="Wisp AI"><span class="wsp">${svg(IC.spark)}</span>${acts.map(([k, l], i) => `${i === acts.length - 1 ? '<span class="sep"></span>' : ''}<button data-a="${k}" title="${l} with Wisp AI">${svg(IC[k])}${l}</button>`).join('')}</div></div>`
       const bub = sh.querySelector('.bub')
       host.style.visibility = 'hidden'
       document.documentElement.appendChild(host)

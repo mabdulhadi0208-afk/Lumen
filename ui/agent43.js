@@ -73,7 +73,7 @@ paintCtx = function () {
 function agentEl(m) {
   const el = document.createElement('div')
   el.className = 'ai-msg agent'
-  el.innerHTML = `<div class="ag-head"><span class="ag-orb" aria-hidden="true">${AI_IC.spark}</span><b>Claude in Wisp</b><em class="ag-state">Working</em></div><ol class="ag-flow"></ol>`
+  el.innerHTML = `<div class="ag-head"><span class="ag-orb" aria-hidden="true">${typeof markSrc === 'function' ? `<img class="a5-avi" src="${esc(markSrc())}" alt="">` : AI_IC.spark}</span><b>Claude in Wisp</b><em class="ag-state">Working</em></div><ol class="ag-flow"></ol>`
   m.el = el; m.flow = el.querySelector('.ag-flow'); m.stateEl = el.querySelector('.ag-state')
   return el
 }

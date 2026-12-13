@@ -282,6 +282,9 @@ html, body { font: 13px/1.3 var(--font); color: var(--m-fg); }
 @media (prefers-reduced-motion: reduce) { .row, .row::before, .row .ic, .row kbd { transition: none !important; } :root { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; } }
 .off { --flow-in: 0s; --flow-out: 0s; --flow-flip: 0s; --flow-flip-at: 0s; --flow-flip-out: 0s; }
 .off .row.on, .off .row.on::before, .off .row.on .ic, .off .row.on kbd, .off .row.on .chev { transition: none; }
+/* ai500: the submenu arrow had no size of its own and was squeezed to nothing; it always shows now */
+.row .chev { flex: none; width: 14px; height: 14px; place-items: center; }
+.row .chev svg { width: 14px; height: 14px; display: block; }
 </style>
 <link rel="stylesheet" href="wisp481.css">
 </head>
@@ -419,7 +422,7 @@ const RULES = [
   [/^undo$/i, 'undo'], [/^redo$/i, 'redo'], [/^select all/i, 'selectAll'], [/new private window|private window/i, 'mask'], [/new window|move to new window/i, 'window'],
   [/split view/i, 'split'], [/peek/i, 'eye'], [/open link in new tab|new tab|duplicate/i, 'tab'], [/lens/i, 'lens'], [/image in new tab/i, 'image'],
   [/save .*as|save image/i, 'download'], [/copy image address|copy link|copy all tab links|link to highlight/i, 'link'], [/markdown/i, 'markdown'], [/qr code|phone/i, 'qr'],
-  [/^search /i, 'search'], [/lumen ai/i, 'sparkle'], [/translate/i, 'translate'], [/reader/i, 'book'], [/screenshot/i, 'camera'], [/print/i, 'printer'],
+  [/^search /i, 'search'], [/lumen ai|wisp ai|ask about|^explain$|^define$|^summarize$/i, 'sparkle'], [/translate/i, 'translate'], [/^rewrite|^improve writing|^make shorter|spelling and grammar/i, 'rename'], [/reader/i, 'book'], [/screenshot/i, 'camera'], [/print/i, 'printer'],
   [/page source/i, 'code'], [/^inspect/i, 'inspect'], [/ad blocker/i, 'shield'], [/highlight color|^color$/i, 'palette'], [/^highlight$/i, 'marker'], [/remove highlight|close group/i, 'trash'],
   [/strong password|passwords/i, 'key'], [/dictionary/i, 'dict'], [/^pin$|^unpin$/i, 'pin'], [/^mute|mute other/i, 'muted'], [/^unmute/i, 'speaker'], [/sleep/i, 'sleep'],
   [/bookmark/i, 'star'], [/^close tabs|^close other|^close tab/i, 'close'], [/new group|move to group|in group/i, 'folder'], [/remove from group|^ungroup/i, 'ungroup'],

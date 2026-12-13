@@ -407,7 +407,7 @@ async function aiPage(m) {
     <div class="ai4-msg" id="aikeymsg" role="status"></div>
   </div>
   <div class="card fcard"><h3>MODEL</h3>
-    ${vrow('Which Claude answers', 'Fast is quick and costs very little. Smart writes deeper answers. Best is the most capable and takes a little longer.', vchoice('aiModel', [['fast', 'Fast', 'mdl', 'Claude Haiku, quick and cheap', `<em>Fast</em>${bars([14, 22, 18, 28])}`], ['smart', 'Smart', 'mdl', 'Claude Sonnet, deeper answers', `<em>Smart</em>${bars([24, 36, 46, 56])}`], ['best', 'Best', 'mdl', 'Claude Opus, the most capable', `<em>Best</em>${bars([34, 48, 60, 72])}`]], st.tier || S.aiModel || 'fast'))}
+    ${vrow('Which Claude answers', 'Auto picks for you: Fast for quick jobs like Define and Translate, Smart for conversation. Fast is quick and costs very little. Smart thinks before it answers. Best is the most capable and takes a little longer.', vchoice('aiModel', [['auto', 'Auto', 'mdl', 'The right Claude for each job', `<em>Auto</em>${bars([14, 30, 22, 50])}`], ['fast', 'Fast', 'mdl', 'Claude Haiku, quick and cheap', `<em>Fast</em>${bars([14, 22, 18, 28])}`], ['smart', 'Smart', 'mdl', 'Claude Sonnet, deeper answers', `<em>Smart</em>${bars([24, 36, 46, 56])}`], ['best', 'Best', 'mdl', 'Claude Opus, the most capable', `<em>Best</em>${bars([34, 48, 60, 72])}`]], st.tier || S.aiModel || 'auto'))}
   </div>
   <div class="card fcard"><h3>OPTIONS</h3><div class="ftiles">
     ${ft('aiWebSearch', S.aiWebSearch !== false, 'Search the web', 'Wisp AI looks things up on the web when a question needs current facts, like news, prices, scores or game ratings, and shows where each answer came from. Searches are billed to your API key.', 'globe', 200, '<span class="ai4-bub"><i></i><i></i><i></i><i></i></span>')}

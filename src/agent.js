@@ -73,7 +73,7 @@ const READ_JS = `(() => {
   }
   walk(document)
   let ftext = ''
-  for (const f of document.querySelectorAll('iframe, frame')) { try { const d = f.contentDocument; if (d && d.body) ftext += '\n' + d.body.innerText } catch {} }
+  for (const f of document.querySelectorAll('iframe, frame')) { try { const d = f.contentDocument; if (d && d.body) ftext += '\\n' + d.body.innerText } catch {} }
   const text = ((document.body ? document.body.innerText : '') + ftext).replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim()
   return { url: location.href, title: document.title, scroll: Math.round(scrollY) + ' of ' + Math.max(0, document.scrollingElement.scrollHeight - H), controls: lines.join('\\n'), text: text.slice(0, 5000) }
 })()`

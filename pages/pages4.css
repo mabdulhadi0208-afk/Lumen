@@ -649,7 +649,8 @@ input[type=date]::-webkit-datetime-edit-month-field:focus, input[type=date]::-we
   background: color-mix(in srgb, var(--accent) 6%, var(--hover)); box-shadow: var(--rim); transition: background .2s, color .2s; }
 .hmore:hover { background: var(--a12); color: var(--fg); }
 .hmore .fav { width: 20px !important; height: 20px !important; border-radius: 6px !important; }
-.hmore span { flex: 1; text-align: left; }
+.hmore span:not(.fav) { flex: 1; text-align: left; }
+.hmore .fav { flex: none; }   /* a letter tile (no favicon) is a span too: it stretched across the row */
 .hmore svg { width: 14px; height: 14px; transform: rotate(90deg); color: var(--accent); }
 
 /* ---------------------------------------------------------------- passwords: the strength meter */

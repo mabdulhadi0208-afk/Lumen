@@ -365,7 +365,9 @@ browser-action-list::part(badge) { font: 700 9px var(--font); border-radius: 5px
 body.toplayout #sidebar {
   right: 0; bottom: auto; width: auto !important; transform: none !important;
   display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; grid-template-rows: 44px 40px auto auto;
-  grid-template-areas: "lights pins tabs tabs tabs newtab" "nav url url np ext bottom" "prompts prompts prompts prompts prompts prompts";
+  grid-template-areas: "lights pins tabs tabs tabs tabs" "nav url url np ext bottom" "prompts prompts prompts prompts prompts prompts";
+  /* the new tab button rides in the strip (#plusdock), so the tabs take the whole row: with "newtab" here the strip
+     ended where the toolbar's right cluster (spaces, Update) began on the row below, leaving a dead gap */
   column-gap: 8px; align-items: center; padding: 0 8px 4px 10px; -webkit-app-region: drag;
 }
 body.toplayout .topbar { display: contents; }
@@ -2042,7 +2044,7 @@ body.incognito .res.sel { background: radial-gradient(70% 160% at 0% 50%, rgba(1
 
 /* ------------------------------------------------------------- popovers */
 .popover { border-radius: 28px; padding: 10px; box-shadow: var(--lg-rim), 0 0 0 1px color-mix(in srgb, var(--accent) 16%, transparent), var(--lg-drop-lg); }
-.popover.wide { width: 352px; }
+.popover.wide:not(.sheet) { width: 352px; }   /* not the Keyboard shortcuts sheet (wide + sheet): it was squeezed to 352 px with a sideways scrollbar */
 /* grouped cards: the main menu's sections sit in recessed glass wells, each with a coloured label */
 .mm-card { position: relative; margin: 0 0 8px; padding: 3px 4px 4px; border-radius: 20px; background: var(--well); box-shadow: inset 0 1px 2px rgba(14, 18, 40, .06), 0 1px 0 rgba(255, 255, 255, .5); }
 @media (prefers-color-scheme: dark) { .mm-card { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3), 0 1px 0 rgba(255, 255, 255, .04); } }

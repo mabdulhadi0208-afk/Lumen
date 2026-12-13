@@ -44,6 +44,14 @@ protocol.registerSchemesAsPrivileged([
 // Private windows are always deep violet ink; Lumen's own pages paint porcelain or ink, web pages white or ink.
 const NOVA_BG = { light: '#f5f6fb', dark: '#0a0c15', private: '#0c081a' }
 const winBg = (incognito = false) => incognito ? NOVA_BG.private : nativeTheme.shouldUseDarkColors ? NOVA_BG.dark : NOVA_BG.light
+// a web page with no background of its own on the dark base: give it the white canvas Chromium draws it for
+const LIGHT_BASE_JS = `(() => { const clear = c => !c || c === 'transparent' || /^rgba\\(.*,\\s*0\\)$/.test(c); const r = getComputedStyle(document.documentElement), b = document.body ? getComputedStyle(document.body) : r; return clear(r.backgroundColor) && clear(b.backgroundColor) && !/dark/.test(r.colorScheme + ' ' + (document.querySelector('meta[name=color-scheme]') || {}).content) })()`
+function lightBaseCheck(view) {
+  try {
+    const wc = view.webContents; if (wc.isDestroyed() || !nativeTheme.shouldUseDarkColors || !/^(https?|file|data):/.test(wc.getURL())) return
+    wc.executeJavaScriptInIsolatedWorld(1026, [{ code: LIGHT_BASE_JS }]).then(light => { if (light && !wc.isDestroyed() && nativeTheme.shouldUseDarkColors) { view.__lightBase = true; view.setBackgroundColor('#ffffff') } }, () => {})
+  } catch {}
+}
 const tabBg = (url = '', incognito = false) => {
   const own = !url || /^(lumen|about|chrome):/.test(url)
   if (incognito && own) return NOVA_BG.private
@@ -1430,7 +1438,10 @@ class BrowserWin {
     const wc = view.webContents
     { const id = wc.id; wcOwner.set(id, this); wc.once('destroyed', () => { if (wcOwner.get(id) === this) wcOwner.delete(id) }) }
     // the colour under the page follows what it is (a Lumen page or a web page), so nothing flashes on the way in
-    wc.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) { try { view.setBackgroundColor(tabBg(e.url, this.incognito)) } catch {} } })
+    wc.on('did-start-navigation', e => { if (e.isMainFrame && !e.isSameDocument) { view.__lightBase = false; try { view.setBackgroundColor(tabBg(e.url, this.incognito)) } catch {} } })
+    // ...but a web page that paints no background of its own and does not ask for dark (color-scheme) is drawn for a
+    // white canvas, like in Chrome: on the dark base its black text sat on near-black and could not be read
+    wc.on('dom-ready', () => lightBaseCheck(view))
     // the extensions library marks every added tab as active; ignore that so background tabs stay in the background
     if (extensions && !this.incognito && !t.spare) { addingTab = true; try { extensions.addTab(wc, this.win) } catch {} finally { addingTab = false } }
     const upd = () => { if (!t.spare) this.pushStateSoon(this.activeId === t.id || this.splitId === t.id) }
@@ -1883,12 +1894,18 @@ class BrowserWin {
   switchSpace(id) {
     if (!Spaces.has(id) || this.little) return false
     if (id === this.spaceId && this.active() && this.active().space === id) return true
+    // Split View belongs to the space it was opened in: leaving keeps it, coming back brings it back
+    if (!this.spaceSplit) this.spaceSplit = new Map()
+    if (this.splitId && this.activeId) this.spaceSplit.set(this.spaceId, { a: this.activeId, b: this.splitId, r: this.splitRatio, f: this.splitFlip })
+    else this.spaceSplit.delete(this.spaceId)
     this.spaceId = id
     const vis = this.visibleOrder()
     const last = this.spaceLast.get(id)
     const pick = vis.includes(last) ? last : vis.slice().sort((a, b) => (this.tabs.get(b).lastActive || 0) - (this.tabs.get(a).lastActive || 0))[0]
-    if (this.splitId && !vis.includes(this.splitId)) this.splitId = null
+    if (this.splitId && !vis.includes(this.splitId)) { this.splitId = null; this.splitFlip = false }
     if (pick) this.activate(pick); else this.createTab('lumen://newtab')
+    const sv = this.spaceSplit.get(id)
+    if (sv && pick && sv.a === pick && sv.b !== pick && vis.includes(sv.b) && this.activeId === pick) { this.splitId = sv.b; this.splitRatio = sv.r || 0.5; this.splitFlip = !!sv.f; this.layout(); this.pushState() }
     saveSession()
     return true
   }
@@ -3971,7 +3988,7 @@ app.whenReady().then(async () => {
   setTimeout(() => Handoff.writeNow(), 3000)
   // others' tabs are read again every minute, but only while a Wisp window is in front (nothing runs while idle)
   setInterval(() => { if (windows.some(x => !x.win.isDestroyed() && x.win.isFocused())) Handoff.read() }, 60000).unref?.()
-  nativeTheme.on('updated', () => { applyAppIcon(); broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)) } catch {} } })
+  nativeTheme.on('updated', () => { applyAppIcon(); broadcast('theme', nativeTheme.shouldUseDarkColors); for (const w of windows) { try { Nova.retheme(w) } catch {} try { w.win.setBackgroundColor(winBg(w.incognito)); for (const t of w.tabs.values()) if (t.view && !t.view.webContents.isDestroyed()) { t.view.__lightBase = false; t.view.setBackgroundColor(tabBg(t.view.webContents.getURL() || t.url, w.incognito)); lightBaseCheck(t.view) } } catch {} } })
   powerMonitor.on('resume', () => Sync.syncNow().catch(() => {}))
 })
 

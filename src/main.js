@@ -1720,6 +1720,7 @@ class BrowserWin {
   // chrome, which paints it mirrored under the toolbar so the page reads as carrying on beneath the glass. Never
   // changes the views or their order; nothing runs unless Liquid Glass is on and the tabs are on top.
   glassFeed(wc) {
+    return   // the page-colour wash under the bar is off: it greyed whichever part of the bar sat over a white page (the owner saw the left side go grey)
     if (D.settings.get('browserTheme') !== 'liquid' || this.incognito) { if (this.glassFed) { this.glassFed = false; this.send('glass-bg', null) } return }
     const a = this.active(); if (!a || !a.view || a.asleep) return
     if (wc && a.view.webContents !== wc) return

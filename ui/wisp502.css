@@ -48,3 +48,5 @@ body.liquid:not(.incognito) :is(.tab.active, .tab.on, .tab.sel) {
 }
 /* the tabs behind: no box, just their text, brightening on hover */
 body.liquid:not(.incognito) .tab:not(.active):not(.on):not(.sel):hover { background: color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, .18)) !important; }
+/* one even colour across the whole bar: no wash of the page's colours under part of it */
+body.liquid #glass-under { display: none !important; }
